@@ -5,7 +5,6 @@ import { assertCronAuthorized, CronUnauthorizedError } from "@/lib/cron/auth";
 import { getSupabaseServerClient } from "@/lib/db/server";
 import { upsertMatchEvents } from "@/lib/ingestion/events";
 import { fetchLeagueOneMatchDetail } from "@/lib/scrapers/league-one-match";
-import { fetchLeagueOnePlayoffMatchRefs } from "@/lib/scrapers/wikipedia-league-one-playoffs";
 
 import type { Json } from "@/lib/db/types";
 import type { LeagueOneEvent } from "@/lib/scrapers/league-one-match";
@@ -14,6 +13,8 @@ import type { ParsedMatchEvent } from "@/lib/scrapers/wikipedia-match-events";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+const MAX_MATCHES_PER_RUN = 6;
+
 type CompetitionRow = {
   id: string;
   season: string;
@@ -21,6 +22,10 @@ type CompetitionRow = {
 };
 
 type MatchRow = {
+  away_score: number | null;
+  competition_id: string;
+  home_score: number | null;
+  kickoff_at: string;
   away_team_id: string;
   external_ids: Json;
   home_team_id: string;
@@ -161,6 +166,10 @@ async function loadMatches(competitionId: string): Promise<MatchRow[]> {
       `
         id,
         status,
+        competition_id,
+        home_score,
+        away_score,
+        kickoff_at,
         home_team_id,
         away_team_id,
         external_ids,
@@ -168,7 +177,10 @@ async function loadMatches(competitionId: string): Promise<MatchRow[]> {
       `,
     )
     .eq("competition_id", competitionId)
-    .eq("status", "finished");
+    .eq("status", "finished")
+    .not("home_score", "is", null)
+    .not("away_score", "is", null)
+    .order("kickoff_at", { ascending: false });
 
   if (error) {
     throw error;
@@ -233,27 +245,34 @@ export async function POST(request: Request) {
     );
   }
 
-  let refs: Awaited<ReturnType<typeof fetchLeagueOnePlayoffMatchRefs>>;
   let matches: MatchRow[];
 
   try {
-    [refs, matches] = await Promise.all([
-      fetchLeagueOnePlayoffMatchRefs(season),
-      loadMatches(competition.id),
-    ]);
+    matches = await loadMatches(competition.id);
   } catch (error) {
     return NextResponse.json({ error: String(error), season }, { status: 500 });
   }
 
-  const matchesByLeagueOneId = new Map<number, MatchRow>();
+  const candidates = matches
+    .flatMap((match) => {
+      const leagueOneMatchId = extractLeagueOneMatchId(match.external_ids);
 
-  for (const match of matches) {
-    const leagueOneMatchId = extractLeagueOneMatchId(match.external_ids);
+      if (
+        match.competition_id !== competition.id ||
+        match.status !== "finished" ||
+        match.home_score === null ||
+        match.away_score === null ||
+        match.match_events.length > 0 ||
+        leagueOneMatchId === null
+      ) {
+        return [];
+      }
 
-    if (leagueOneMatchId !== null) {
-      matchesByLeagueOneId.set(leagueOneMatchId, match);
-    }
-  }
+      return [{ match, leagueOneMatchId }];
+    })
+    .sort(
+      (a, b) => Date.parse(b.match.kickoff_at) - Date.parse(a.match.kickoff_at),
+    );
 
   let eventsInserted = 0;
   let processed = 0;
@@ -265,25 +284,12 @@ export async function POST(request: Request) {
     reason: "fixture_conflict" | "score_mismatch" | "third_team";
   }> = [];
 
-  for (const ref of refs) {
-    if (ref.homeScore === null || ref.awayScore === null) {
-      skipped += 1;
-      continue;
-    }
-
-    const match = matchesByLeagueOneId.get(ref.leagueOneMatchId);
-
-    if (
-      !match ||
-      match.status !== "finished" ||
-      match.match_events.length > 0
-    ) {
-      skipped += 1;
-      continue;
-    }
-
+  for (const { match, leagueOneMatchId } of candidates.slice(
+    0,
+    MAX_MATCHES_PER_RUN,
+  )) {
     try {
-      const detail = await fetchLeagueOneMatchDetail(ref.leagueOneMatchId);
+      const detail = await fetchLeagueOneMatchDetail(leagueOneMatchId);
       const events = detail.events.map(mapLeagueOneEvent);
 
       if (events.length === 0) {
@@ -309,13 +315,14 @@ export async function POST(request: Request) {
         }
       }
     } catch (error) {
-      errors.push(`${ref.leagueOneMatchId}: ${String(error)}`);
+      errors.push(`${leagueOneMatchId}: ${String(error)}`);
     } finally {
       await sleep(1_500);
     }
   }
 
   const responseBody = {
+    candidates: candidates.length,
     errors,
     eventsInserted,
     processed,
