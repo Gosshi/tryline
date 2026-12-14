@@ -37,6 +37,8 @@ export const TEAM_SLUG_BY_LEAGUE_ONE_NAME: Record<string, string> = {
   "Toshiba Brave Lupus Tokyo": "toshiba-brave-lupus",
   "Toyota Verblitz": "toyota-verblitz",
   "Urayasu D-Rocks": "urayasu-d-rocks",
+  // league-one.jp switched to this name during 2026-27 round 1 (2026-12-13).
+  "Yamaha Shizuoka BlueRevs": "shizuoka-blue-revs",
   "Yokohama Canon Eagles": "canon-eagles",
 };
 
