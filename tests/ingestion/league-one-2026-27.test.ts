@@ -94,6 +94,26 @@ describe("League One 2026-27 acceptance", () => {
     }
   });
 
+  it("resolves the YAMAHA-prefixed Shizuoka name to the existing slug", () => {
+    const card = cards(1).find((c) => c.html.includes("SHIZUOKA BlueRevs"));
+    expect(card).toBeDefined();
+    const renamed = card!.html.replaceAll(
+      "SHIZUOKA BlueRevs",
+      "YAMAHA SHIZUOKA BlueRevs",
+    );
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const [match] = parse(renamed);
+    expect(error).not.toHaveBeenCalled();
+    expect(match).toBeDefined();
+    const isHome = match!.homeTeamName === "YAMAHA SHIZUOKA BlueRevs";
+    expect(isHome || match!.awayTeamName === "YAMAHA SHIZUOKA BlueRevs").toBe(
+      true,
+    );
+    expect(isHome ? match!.homeTeamSlug : match!.awayTeamSlug).toBe(
+      "shizuoka-blue-revs",
+    );
+  });
+
   it("AC5: returns 101 dated Division 1 cards with no unresolved names", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const matches = parse();
