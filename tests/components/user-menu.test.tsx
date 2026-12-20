@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { UserMenu } from "@/components/user-menu";
@@ -32,6 +32,13 @@ vi.mock("@/components/team-picker", () => ({
 }));
 
 describe("UserMenu", () => {
+  it.each([false, true])("hides upgrade and retains the subscriber portal (premium=%s)", (premium) => {
+    render(<UserMenu allTeams={[]} favoriteTeamSlugs={[]} isPremium={premium} user={{email: "fan@example.com", id:"user-1"} as User} />);
+    fireEvent.click(screen.getByRole("button", { name: /fan/ }));
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
+    expect(Boolean(document.querySelector('a[href="/api/stripe/portal"]'))).toBe(premium);
+  });
+
   afterEach(() => {
     navigationMocks.useSearchParams.mockReturnValue(new URLSearchParams());
   });

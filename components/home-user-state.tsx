@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useUserState } from "@/components/user-state-provider";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 
 import { FavoriteTeamsBanner } from "./favorite-teams-banner";
 import { MatchCard } from "./match-card";
@@ -114,7 +115,7 @@ export function HomepageFavoriteTeams({
 export function HomepagePremiumCta() {
   const userState = useUserState();
 
-  if (userState?.isPremium) {
+  if (!PREMIUM_SALES_ENABLED || userState?.isPremium) {
     return null;
   }
 

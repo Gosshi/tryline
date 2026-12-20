@@ -18,6 +18,7 @@ import { SampleRecapCta } from "@/components/sample-recap-cta";
 import { StandingsTable } from "@/components/standings-table";
 import { TouchlineMotion } from "@/components/touchline-motion";
 import { UserStateProvider } from "@/components/user-state-provider";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { getPublishedContentForMatch } from "@/lib/db/queries/match-content";
 import { getMatchEventsForMatch } from "@/lib/db/queries/match-events";
 import { getMatchLineupsForMatch } from "@/lib/db/queries/match-lineups";
@@ -281,7 +282,7 @@ export default async function MatchDetailPage({
   const isSample = await isSampleMatch(id);
   const isFreeSampleRecap =
     isSample && publishedContent.recap !== null;
-  const recapSplit = publishedContent.recap
+  const recapSplit = PREMIUM_SALES_ENABLED && publishedContent.recap
     ? splitRecapForPaywall(publishedContent.recap.contentMdJa)
     : null;
   const freeRecapContent =
@@ -539,7 +540,7 @@ export default async function MatchDetailPage({
                   isPremium={true}
                   match={match}
                 />
-                <SampleRecapCta matchId={id} />
+                {PREMIUM_SALES_ENABLED && <SampleRecapCta matchId={id} />}
               </>
             ) : (
               <PremiumRecapSection

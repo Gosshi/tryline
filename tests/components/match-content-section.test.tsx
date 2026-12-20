@@ -10,6 +10,8 @@ import { MatchContentSection } from "@/components/match-content-section";
 import type { PublishedMatchContent } from "@/lib/db/queries/match-content";
 import type { MatchDetail } from "@/lib/db/queries/matches";
 
+vi.mock("@/lib/billing/paywall", () => ({ PREMIUM_SALES_ENABLED: true }));
+
 const match: MatchDetail = {
   awayScore: null,
   awayTeam: {

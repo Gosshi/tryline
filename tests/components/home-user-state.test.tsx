@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { HomepageFavoriteTeams } from "@/components/home-user-state";
+import { HomepageFavoriteTeams, HomepagePremiumCta } from "@/components/home-user-state";
 import { UserStateProvider } from "@/components/user-state-provider";
 
 import type { User } from "@supabase/supabase-js";
@@ -23,6 +23,11 @@ vi.mock("@/components/match-card", () => ({
 }));
 
 describe("HomepageFavoriteTeams", () => {
+  it("hides the Premium promotion for anonymous readers", () => {
+    render(<HomepagePremiumCta />);
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
+  });
+
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { getClientUserState, type ClientUserState } from "@/lib/auth/client";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 
 import { TrackedLink } from "./tracked-link";
 import { UserMenu } from "./user-menu";
@@ -45,7 +46,7 @@ export function HeaderUserControls({ allTeams }: HeaderUserControlsProps) {
 
   return (
     <div className="hidden items-center gap-2 md:flex">
-      {!userState.user && (
+      {PREMIUM_SALES_ENABLED && !userState.user && (
         <TrackedLink
           analytics={{
             cta_id: "site_header_pricing",

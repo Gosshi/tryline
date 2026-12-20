@@ -4,6 +4,7 @@ import { NoteIcon } from "@/components/icons/note-icon";
 import { XIcon } from "@/components/icons/x-icon";
 import { PaywallViewBoundary } from "@/components/paywall-view-tracker";
 import { TrackedLink } from "@/components/tracked-link";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { parseMarkdown, selectMatchLead } from "@/lib/match-content/markdown";
 
 import type { PublishedMatchContent } from "@/lib/db/queries/match-content";
@@ -394,7 +395,7 @@ export function MatchContent({
           <div className="h-3 w-2/3 animate-pulse rounded bg-slate-200" />
         </div>
       )}
-      {hasLockedBlocks && showCta && !lockedLoading && (
+      {PREMIUM_SALES_ENABLED && hasLockedBlocks && showCta && !lockedLoading && (
         <PaywallViewBoundary
           contentType={contentType}
           isSample={isSample}

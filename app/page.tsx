@@ -23,6 +23,7 @@ import {
 } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
 import { UserStateProvider } from "@/components/user-state-provider";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import {
   listFamilies,
@@ -693,37 +694,41 @@ export default async function HomePage() {
                   </div>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-[var(--color-rule)] pt-2">
-                {sampleMatch && (
-                  <TrackedLink
-                    analytics={{
-                      content_type: "recap",
-                      cta_id: "home_recent_reviews_sample_recap",
-                      cta_location: "home_recent_reviews",
-                      destination: "sample_match",
-                      is_sample: true,
-                      label: "無料サンプルを読む",
-                      match_id: sampleMatch.id,
-                    }}
-                    className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-                    href={`/matches/${sampleMatch.id}`}
-                  >
-                    無料サンプルを読む →
-                  </TrackedLink>
-                )}
-                <TrackedLink
-                  analytics={{
-                    cta_id: "home_recent_reviews_pricing",
-                    cta_location: "home_recent_reviews",
-                    destination: "pricing",
-                    label: "他のレビューも7日間無料で読む",
-                  }}
-                  className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-                  href="/pricing"
-                >
-                  他のレビューも 7 日間無料で読む
-                </TrackedLink>
-              </div>
+              {(sampleMatch || PREMIUM_SALES_ENABLED) && (
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-[var(--color-rule)] pt-2">
+                  {sampleMatch && (
+                    <TrackedLink
+                      analytics={{
+                        content_type: "recap",
+                        cta_id: "home_recent_reviews_sample_recap",
+                        cta_location: "home_recent_reviews",
+                        destination: "sample_match",
+                        is_sample: true,
+                        label: "無料サンプルを読む",
+                        match_id: sampleMatch.id,
+                      }}
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+                      href={`/matches/${sampleMatch.id}`}
+                    >
+                      無料サンプルを読む →
+                    </TrackedLink>
+                  )}
+                  {PREMIUM_SALES_ENABLED && (
+                    <TrackedLink
+                      analytics={{
+                        cta_id: "home_recent_reviews_pricing",
+                        cta_location: "home_recent_reviews",
+                        destination: "pricing",
+                        label: "他のレビューも7日間無料で読む",
+                      }}
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+                      href="/pricing"
+                    >
+                      他のレビューも 7 日間無料で読む
+                    </TrackedLink>
+                  )}
+                </div>
+              )}
             </section>
           )}
 

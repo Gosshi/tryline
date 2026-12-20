@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 
+const sales = vi.hoisted(() => ({ enabled: true as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MatchContent } from "@/components/match-content";
 import { splitRecapForPaywall } from "@/lib/match-content/markdown";
@@ -21,6 +27,16 @@ const baseContent: PublishedMatchContent = {
 describe("MatchContent", () => {
   afterEach(() => {
     cleanup();
+  });
+
+  it("hides the locked content pricing CTA while sales are closed", () => {
+    sales.enabled = undefined;
+    try {
+      render(<MatchContent content={{ ...baseContent, contentMdJa: "# 無料部分\n\n公開本文" }} contentType="recap" hasLockedContent isPremium={false} />);
+      expect(document.querySelector('a[href="/pricing"]')).toBeNull();
+    } finally {
+      sales.enabled = true;
+    }
   });
 
   it("renders markdown with GFM structures", () => {

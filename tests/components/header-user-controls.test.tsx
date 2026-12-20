@@ -2,8 +2,8 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HeaderUserControls } from "@/components/header-user-controls";
 
@@ -27,6 +27,14 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("HeaderUserControls", () => {
+  afterEach(cleanup);
+  it("hides pricing for signed-out readers", async () => {
+    authClientMocks.getClientUserState.mockResolvedValue({favoriteTeamSlugs: [], isPremium: false, spoilerGuardEnabled: false, user: null});
+    render(<HeaderUserControls allTeams={[]} />);
+    await screen.findByRole("button", { name: "ログイン" });
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
+  });
+
   it("shows the signed-in user's premium badge and favorite teams after loading", async () => {
     authClientMocks.getClientUserState.mockResolvedValue({
       favoriteTeamSlugs: ["japan"],
