@@ -345,10 +345,15 @@ describe("HomePage", () => {
     vi.restoreAllMocks();
   });
 
-  it("hides both pricing calls to action while sales are closed", async () => {
+  it.each([false, true])("hides pricing without an empty divider (sample=%s)", async (hasSample) => {
     sales.enabled = undefined;
+    if (!hasSample) matchMocks.getRecentlyReviewedMatchById.mockResolvedValue(null);
     render(await HomePage());
     expect(document.querySelector('a[href="/pricing"]')).toBeNull();
+    if (!hasSample) {
+      const section = screen.getByRole("heading", { name: "最近のレビュー" }).closest("section");
+      expect(section?.querySelector(".gap-x-6.border-t")).toBeNull();
+    }
   });
 
   it("uses the configured free sample match for homepage sample links", async () => {
