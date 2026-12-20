@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 
+const sales = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import "@testing-library/jest-dom/vitest";
 
 import {
@@ -215,6 +221,7 @@ function createStanding(
 
 describe("HomePage", () => {
   beforeEach(() => {
+    sales.enabled = true;
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-17T03:00:00.000Z"));
     authMocks.getUser.mockResolvedValue(null);
@@ -336,6 +343,12 @@ describe("HomePage", () => {
     cleanup();
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("hides both pricing calls to action while sales are closed", async () => {
+    sales.enabled = undefined;
+    render(await HomePage());
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
   });
 
   it("uses the configured free sample match for homepage sample links", async () => {

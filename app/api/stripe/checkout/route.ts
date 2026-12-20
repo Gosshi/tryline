@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
 import { isPremium, requireUser } from "@/lib/auth/server";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { BILLING_TERMS } from "@/lib/billing/terms";
 import { SITE_URL } from "@/lib/site";
 
@@ -16,6 +17,10 @@ function getStripe() {
 }
 
 export async function POST() {
+  if (!PREMIUM_SALES_ENABLED) {
+    return NextResponse.json({ error: "sales_closed" }, { status: 410 });
+  }
+
   const user = await requireUser();
   if (await isPremium(user.id)) {
     return NextResponse.redirect(`${SITE_URL}/pricing?already_premium=1`, {

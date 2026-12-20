@@ -23,6 +23,7 @@ import {
 } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
 import { UserStateProvider } from "@/components/user-state-provider";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import {
   listFamilies,
@@ -711,18 +712,20 @@ export default async function HomePage() {
                     無料サンプルを読む →
                   </TrackedLink>
                 )}
-                <TrackedLink
-                  analytics={{
-                    cta_id: "home_recent_reviews_pricing",
-                    cta_location: "home_recent_reviews",
-                    destination: "pricing",
-                    label: "他のレビューも7日間無料で読む",
-                  }}
-                  className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-                  href="/pricing"
-                >
-                  他のレビューも 7 日間無料で読む
-                </TrackedLink>
+                {PREMIUM_SALES_ENABLED && (
+                  <TrackedLink
+                    analytics={{
+                      cta_id: "home_recent_reviews_pricing",
+                      cta_location: "home_recent_reviews",
+                      destination: "pricing",
+                      label: "他のレビューも7日間無料で読む",
+                    }}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+                    href="/pricing"
+                  >
+                    他のレビューも 7 日間無料で読む
+                  </TrackedLink>
+                )}
               </div>
             </section>
           )}
