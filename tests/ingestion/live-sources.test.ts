@@ -803,6 +803,64 @@ describe("live competition source adapters", () => {
     });
   });
 
+  it("keeps Super Rugby Pacific fixtures with and without a confirmed time", () => {
+    const withoutTime = SUPER_RUGBY_PACIFIC_HTML.replace(
+      "Round_1",
+      "Round_12",
+    )
+      .replace("Crusaders_v_Hurricanes", "Waratahs_v_Force")
+      .replace(
+        "13 February 202619:05 NZDT (UTC+13)",
+        "2 May 2027TBC AEST (UTC+10)",
+      )
+      .replace("<a>Crusaders</a>", "<a>Waratahs</a>")
+      .replace("<a>Hurricanes</a>", "<a>Force</a>")
+      .replace("Apollo Projects Stadium", "Allianz Stadium, Sydney[a]");
+    const matches = parseSuperRugbyPacificLiveHtml({
+      regularHtml: SUPER_RUGBY_PACIFIC_HTML + withoutTime,
+      seasonHtml: "",
+    });
+
+    expect(matches).toHaveLength(2);
+    expect(matches[0]).toMatchObject({ kickoffTimeTbd: false });
+    expect(matches[1]).toMatchObject({
+      homeTeamSlug: "waratahs",
+      kickoffAt: "2027-05-02T02:00:00.000Z",
+      kickoffTimeTbd: true,
+      round: 12,
+      venue: "Allianz Stadium, Sydney",
+    });
+  });
+
+  it("numbers the 2027 finals after round 17 and skips undecided slots", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stage = (id: string) =>
+      SUPER_RUGBY_PACIFIC_HTML.replace("Round_1", id);
+    const undecided = stage("Final")
+      .replace("<a>Crusaders</a>", "TBD")
+      .replace("<a>Hurricanes</a>", "TBD")
+      .replace("13 February 202619:05 NZDT (UTC+13)", "26 June");
+    const matches = parseSuperRugbyPacificLiveHtml({
+      regularHtml: "",
+      seasonHtml:
+        stage("Elimination_finals") +
+        stage("Semi-finals") +
+        stage("Final") +
+        undecided,
+    });
+
+    expect(matches.map((match) => match.round)).toEqual([18, 19, 20]);
+    warn.mockRestore();
+  });
+
+  it("registers the 2027 Super Rugby Pacific season only", () => {
+    expect(
+      LIVE_COMPETITION_SOURCES.filter(
+        (source) => source.family === "super-rugby-pacific",
+      ).map((source) => source.competitionSlug),
+    ).toEqual(["super-rugby-pacific-2027"]);
+  });
+
   it("keeps Premiership scheduled vevents instead of dropping scoreless matches", () => {
     const wikipediaUrl =
       "https://en.wikipedia.org/wiki/2025–26_Premiership_Rugby";

@@ -28,7 +28,7 @@ import { fetchPnc2026 } from "@/lib/ingestion/sources/wikipedia-pnc";
 import { fetchPumaTrophy2026 } from "@/lib/ingestion/sources/wikipedia-puma-trophy";
 import { fetchRugbyChampionship2026 } from "@/lib/ingestion/sources/wikipedia-rugby-championship";
 import { fetchSixNations2027 } from "@/lib/ingestion/sources/wikipedia-six-nations-2027-live";
-import { fetchSuperRugbyPacific2026 } from "@/lib/ingestion/sources/wikipedia-super-rugby-pacific";
+import { fetchSuperRugbyPacific2027 } from "@/lib/ingestion/sources/wikipedia-super-rugby-pacific";
 import { fetchJrfuScheduleResults } from "@/lib/scrapers/jrfu-schedule-results";
 
 export const LIVE_COMPETITION_SOURCES: LiveCompetitionSource[] = [
@@ -41,11 +41,11 @@ export const LIVE_COMPETITION_SOURCES: LiveCompetitionSource[] = [
     sourceLabel: "wikipedia",
   },
   {
-    competitionName: "Super Rugby Pacific 2026",
-    competitionSlug: "super-rugby-pacific-2026",
+    competitionName: "Super Rugby Pacific 2027",
+    competitionSlug: "super-rugby-pacific-2027",
     family: "super-rugby-pacific",
-    fetch: fetchSuperRugbyPacific2026,
-    season: "2026",
+    fetch: fetchSuperRugbyPacific2027,
+    season: "2027",
     sourceLabel: "wikipedia",
   },
   {

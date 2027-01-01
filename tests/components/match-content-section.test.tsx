@@ -60,6 +60,39 @@ describe("MatchContentSection", () => {
     vi.useRealTimers();
   });
 
+  it.each(["super-rugby-pacific", "premiership", "urc", "top-14"])(
+    "does not promise upcoming articles for %s but keeps published ones",
+    (family) => {
+      const articleFreeMatch = {
+        ...match,
+        competition: { ...match.competition, family },
+      };
+      const { rerender } = render(
+        <MatchContentSection
+          content={null}
+          contentType="preview"
+          isPremium
+          match={articleFreeMatch}
+        />,
+      );
+
+      expect(
+        screen.getByText("この大会の試合ごとの記事は掲載していません"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/公開予定|準備中/)).not.toBeInTheDocument();
+
+      rerender(
+        <MatchContentSection
+          content={content}
+          contentType="preview"
+          isPremium
+          match={articleFreeMatch}
+        />,
+      );
+      expect(screen.getByText("本文コンテンツ")).toBeInTheDocument();
+    },
+  );
+
   it("renders MatchContent when published content exists", () => {
     render(
       <MatchContentSection

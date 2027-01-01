@@ -1,5 +1,6 @@
 import { ContentPlaceholder } from "@/components/content-placeholder";
 import { MatchContent } from "@/components/match-content";
+import { publishesMatchArticles } from "@/lib/competitions/article-policy";
 import { parseMarkdown, selectMatchLead } from "@/lib/match-content/markdown";
 import { deriveContentState } from "@/lib/match-content/state";
 
@@ -77,12 +78,14 @@ export function MatchContentSection({
   nextLockedHeading,
   showCta,
 }: MatchContentSectionProps) {
-  const state = deriveContentState({
-    contentType,
-    kickoffAt: new Date(match.kickoffAt),
-    matchStatus: match.status,
-    now: new Date(),
-  });
+  const state = publishesMatchArticles(match.competition.family)
+    ? deriveContentState({
+        contentType,
+        kickoffAt: new Date(match.kickoffAt),
+        matchStatus: match.status,
+        now: new Date(),
+      })
+    : "not_covered";
   const matchTitle =
     language === "en"
       ? `${match.homeTeam.englishName ?? match.homeTeam.name} vs ${match.awayTeam.englishName ?? match.awayTeam.name}`

@@ -135,6 +135,38 @@ describe("/api/cron/audit-prekickoff-readiness", () => {
     expect(matchesMock.getMatchesInRange).not.toHaveBeenCalled();
   });
 
+  it("does not expect previews for competitions without articles", async () => {
+    const leagueOne = createMatch("league-one");
+    const superRugby = createMatch("super-rugby");
+    matchesMock.getMatchesInRange.mockResolvedValue([
+      {
+        ...leagueOne,
+        competition: { ...leagueOne.competition, family: "league-one" },
+      },
+      {
+        ...superRugby,
+        competition: {
+          ...superRugby.competition,
+          family: "super-rugby-pacific",
+        },
+      },
+    ]);
+    const { POST } = await import(
+      "@/app/api/cron/audit-prekickoff-readiness/route"
+    );
+
+    await POST(
+      new Request("http://localhost/api/cron/audit-prekickoff-readiness", {
+        method: "POST",
+      }),
+    );
+
+    expect(notifyMock.notifyPrekickoffReadinessAudit).toHaveBeenCalledOnce();
+    expect(
+      notifyMock.notifyPrekickoffReadinessAudit.mock.calls[0]?.[0],
+    ).toEqual([expect.objectContaining({ matchId: "league-one" })]);
+  });
+
   it("reports deterministic preview, lineup, and sourced-fact gaps", async () => {
     const published = createMatch("published");
     const draft = createMatch("draft");

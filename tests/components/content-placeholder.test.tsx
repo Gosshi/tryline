@@ -13,6 +13,8 @@ describe("ContentPlaceholder", () => {
   });
 
   it.each([
+    ["preview", "not_covered", "この大会の試合ごとの記事は掲載していません"],
+    ["recap", "not_covered", "この大会の試合ごとの記事は掲載していません"],
     ["preview", "pre_window", "プレビューは試合開始 48 時間前に公開予定"],
     ["preview", "preparing", "プレビューを準備中です"],
     ["preview", "unavailable", "このプレビューは公開されませんでした"],

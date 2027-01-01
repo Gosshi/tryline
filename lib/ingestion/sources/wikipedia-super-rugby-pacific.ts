@@ -13,11 +13,14 @@ import type { ParsedLiveMatch } from "@/lib/ingestion/sources/live-source-utils"
 type Stage = { id: string; round: number };
 type SectionRoundResolver = (id: string | undefined) => number | null;
 
+// Noon local time keeps the JST calendar date of a fixture without a time.
+const PROVISIONAL_KICKOFF_TIME = "12:00";
+const FOOTNOTE_MARK_PATTERN = /\[[a-z\d]+\]/gi;
 const ROUND_ID_PATTERN = /^Round_(\d+)(?:_|$)/;
 const FINALS_STAGES: Stage[] = [
-  { id: "Qualifying_finals", round: 17 },
-  { id: "Semi-finals", round: 18 },
-  { id: "Final", round: 19 },
+  { id: "Elimination_finals", round: 18 },
+  { id: "Semi-finals", round: 19 },
+  { id: "Final", round: 20 },
 ];
 const TEAM_SLUG_BY_WIKIPEDIA_NAME: Record<string, string> = {
   Blues: "blues",
@@ -41,10 +44,10 @@ function buildRegularMatchesUrl(season: string) {
   return `https://en.wikipedia.org/wiki/List_of_${season}_Super_Rugby_Pacific_matches`;
 }
 
-function parseKickoffAtFromBlockText(blockText: string) {
+function parseKickoffFromBlockText(blockText: string) {
   const normalized = normalizeWhitespace(blockText);
   const matched = normalized.match(
-    /(\d{1,2} [A-Za-z]+ \d{4})\s*(\d{1,2}:\d{2})\s+(?:[A-Z]+\s+)?\(UTC([+-]\d{1,2})\)/,
+    /(\d{1,2} [A-Za-z]+ \d{4})\s*(\d{1,2}:\d{2}|TB[AC])\s+(?:[A-Z]+\s+)?\(UTC([+-]\d{1,2})\)/,
   );
 
   if (!matched) {
@@ -53,11 +56,16 @@ function parseKickoffAtFromBlockText(blockText: string) {
     );
   }
 
-  return buildUtcIsoString({
-    dateText: matched[1]!,
-    offsetHours: Number(matched[3]),
-    timeText: matched[2]!,
-  });
+  const kickoffTimeTbd = !matched[2]!.includes(":");
+
+  return {
+    kickoffAt: buildUtcIsoString({
+      dateText: matched[1]!,
+      offsetHours: Number(matched[3]),
+      timeText: kickoffTimeTbd ? PROVISIONAL_KICKOFF_TIME : matched[2]!,
+    }),
+    kickoffTimeTbd,
+  };
 }
 
 function parseVeventSectionsHtml(
@@ -112,14 +120,20 @@ function parseVeventSectionsHtml(
       homeScore: score.homeScore,
       homeTeamName,
       homeTeamSlug,
-      kickoffAt: parseKickoffAtFromBlockText(dateTable.text()),
+      ...parseKickoffFromBlockText(dateTable.text()),
       lineupTableHtml: null,
       rawHtml: $.html(block),
       round: currentRound,
       roundName: null,
       status: score.status,
       venue:
-        normalizeWhitespace(block.find(".location").first().text()) || null,
+        normalizeWhitespace(
+          block
+            .find(".location")
+            .first()
+            .text()
+            .replace(FOOTNOTE_MARK_PATTERN, ""),
+        ) || null,
       wikipediaUrl,
     });
   });
@@ -153,9 +167,9 @@ export function parseSuperRugbyPacificLiveHtml(params: {
   ];
 }
 
-export async function fetchSuperRugbyPacific2026(): Promise<ParsedLiveMatch[]> {
-  const seasonUrl = buildSeasonUrl("2026");
-  const regularSourceUrl = buildRegularMatchesUrl("2026");
+export async function fetchSuperRugbyPacific2027(): Promise<ParsedLiveMatch[]> {
+  const seasonUrl = buildSeasonUrl("2027");
+  const regularSourceUrl = buildRegularMatchesUrl("2027");
 
   try {
     const [regularResponse, seasonResponse] = await Promise.all([
