@@ -9,6 +9,7 @@ import {
   getCompetitionBySlug,
   getCompetitionGuide,
 } from "@/lib/db/queries/competitions";
+import { getMatchBroadcastsForMatches } from "@/lib/db/queries/match-broadcasts";
 import { getContentStatusMap } from "@/lib/db/queries/match-content";
 import {
   listMatchesForCompetition,
@@ -20,6 +21,10 @@ import {
   formatKickoffJstTime,
 } from "@/lib/format/kickoff";
 import { groupMatchesByRound } from "@/lib/format/match-groups";
+import {
+  formatCompetitionBroadcastSentence,
+  getSeasonBroadcastGuide,
+} from "@/lib/format/season-summary";
 
 import type { Metadata } from "next";
 
@@ -33,6 +38,7 @@ const RWC2027_TOURNAMENT_MATCH_COUNT = 52;
 export async function generateMetadata(): Promise<Metadata> {
   const title =
     "ラグビーワールドカップ2027 日程（日本時間）・日本代表の試合・出場国";
+  let matchIds: string[] = [];
   let japanSentence = "";
   try {
     const matches = await listMatchesForCompetition("rwc-2027");
@@ -57,13 +63,23 @@ export async function generateMetadata(): Promise<Metadata> {
       });
       japanSentence = `日本代表は${opponents.join("・")}と対戦。`;
     }
+    matchIds = matches.map((match) => match.id);
   } catch (error) {
     console.error("[rwc-2027-metadata] Failed to load matches", error);
   }
-  return {
-    title,
-    description: `${RWC2027_TOURNAMENT_DATES}にオーストラリアで開催。${japanSentence}全${RWC2027_TOURNAMENT_MATCH_COUNT}試合の日程を日本時間で掲載し、プール順位表・決勝トーナメント表も確認できます。`,
-  };
+
+  let description = `${RWC2027_TOURNAMENT_DATES}にオーストラリアで開催。${japanSentence}全${RWC2027_TOURNAMENT_MATCH_COUNT}試合の日程を日本時間で掲載し、プール順位表・決勝トーナメント表も確認できます。`;
+  if (matchIds.length > 0) {
+    try {
+      const broadcastsByMatch = await getMatchBroadcastsForMatches(matchIds);
+      const broadcastSentence =
+        formatCompetitionBroadcastSentence(broadcastsByMatch);
+      if (broadcastSentence) description += broadcastSentence;
+    } catch (error) {
+      console.error("[rwc-2027-metadata] Failed to load broadcasts", error);
+    }
+  }
+  return { title, description };
 }
 
 function isJapanMatch(match: MatchListItem): boolean {
@@ -164,9 +180,12 @@ export default async function RWC2027Page() {
   const tournamentStarted = matches.some(
     (match) => match.status === "finished" || match.status === "in_progress",
   );
-  const contentStatusMap = await getContentStatusMap(
-    matches.map((match) => match.id),
-  );
+  const matchIds = matches.map((match) => match.id);
+  const [contentStatusMap, broadcastsByMatch] = await Promise.all([
+    getContentStatusMap(matchIds),
+    getMatchBroadcastsForMatches(matchIds),
+  ]);
+  const seasonBroadcastGuide = getSeasonBroadcastGuide(broadcastsByMatch);
   const groupedMatches = groupMatchesByRound(matches);
   const venues = [
     ...new Set(
@@ -186,8 +205,7 @@ export default async function RWC2027Page() {
       question: "ラグビーワールドカップ2027はどこで開催されますか？",
     },
     {
-      answer:
-        "日本国内の放送予定は未発表です。発表後に大会公式サイトとこのページで最新情報を確認してください。",
+      answer: seasonBroadcastGuide.answer,
       question: "ラグビーワールドカップ2027はどこで見られますか？",
     },
     {
@@ -309,18 +327,28 @@ export default async function RWC2027Page() {
           >
             日本での視聴方法
           </h2>
-          <p className="mt-2">
-            日本国内の放送予定は未発表です。決定次第更新します。最新情報は
+          <p className="mt-2">{seasonBroadcastGuide.answer}</p>
+          <div className="flex flex-wrap gap-x-4">
+            {seasonBroadcastGuide.services.map((service) => (
+              <a
+                className="inline-flex min-h-11 items-center text-[var(--color-accent)] underline underline-offset-4"
+                href={service.url}
+                key={service.serviceName}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {service.serviceName}
+              </a>
+            ))}
             <a
-              className="text-[var(--color-accent)] underline underline-offset-4"
+              className="inline-flex min-h-11 items-center text-[var(--color-accent)] underline underline-offset-4"
               href={RWC2027_OFFICIAL_URL}
               rel="noopener noreferrer"
               target="_blank"
             >
               大会公式サイト
             </a>
-            をご確認ください。
-          </p>
+          </div>
         </section>
 
         <div className="tl-rwc-guide p-5 sm:p-6">
