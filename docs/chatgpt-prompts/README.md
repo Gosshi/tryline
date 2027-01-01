@@ -25,7 +25,7 @@
 | プレビュー | 手動の事実が無い試合は前日 22:00 以降（`lib/cron/preview-research-hold.ts`） | その場で作る。記事があれば作り直す |
 | レビュー | 試合開始の 12 時間後と、20:30 の締切の両方を過ぎた後（`lib/cron/content-windows.ts`） | 記事があればその場で作り直す。無ければ次の定期の生成で使う |
 
-- 定期の生成は GitHub Actions で動き、数時間遅れることがある。前日 22:05・22:20 に確実に動かす変更は `specs/fix-content-generation-waste.md`（実装待ち）
+- 定期の生成は GitHub Actions で動き、数時間遅れることがある。プレビューは Vercel cron で前日 22:05・22:20 にも動く（2027-01-01 から、PR #970、`specs/fix-content-generation-waste.md`）
 - **月曜・火曜のレビューの自動作り直しはやめる**（同じ仕様。マージされるまでは動く）
 
 ## 入力した事実は消えません
