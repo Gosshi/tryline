@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+<rect width="452" height="620" fill="#ffffff">
+</rect>
+<rect x="450" width="450" height="620" fill="#00553b">
+</rect>
+<rect y="316" width="900" height="300" fill="#2c6344">
+</rect>
+<path d="M0 336H900" stroke="#f5f2eb" stroke-width="10">
+</path>
+<path d="M336 58V336M564 58V336M336 220H564" fill="none" stroke="#f5f2eb" stroke-width="12">
+</path>
+<path d="M336 58V331M450 220H330" fill="none" stroke="#c8102e" stroke-width="12">
+</path>
+<path d="M564 58V331M450 220H570" fill="none" stroke="#ffb81c" stroke-width="12">
+</path>
+<path d="M450 336V526" stroke="#f5f2eb" stroke-width="2">
+</path>
+<text x="366" y="42" text-anchor="middle" font-family="'Noto Sans JP', sans-serif" font-weight="700" font-size="22" fill="#c8102e">イングランド</text>
+<text x="534" y="42" text-anchor="middle" font-family="'Noto Sans JP', sans-serif" font-weight="700" font-size="22" fill="#ffb81c">南アフリカ</text>
+<ellipse transform="translate(374 86) rotate(-18)" rx="23" ry="16.1" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="374" y="94" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">2</text>
+<ellipse transform="translate(423 86) rotate(-18)" rx="23" ry="16.1" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="423" y="94" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">10</text>
+<ellipse transform="translate(374 130) rotate(-18)" rx="23" ry="16.1" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="374" y="138" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">24</text>
+<ellipse transform="translate(423 130) rotate(-18)" rx="23" ry="16.1" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="423" y="138" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">38</text>
+<ellipse transform="translate(423 174) rotate(-18)" rx="23" ry="16.1" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="423" y="182" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">53</text>
+<text x="423" y="212" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#c8102e">DG</text>
+<ellipse transform="translate(477 86) rotate(-18)" rx="23" ry="16.1" fill="#ffb81c" stroke="#ffb81c" stroke-width="2.5">
+</ellipse>
+<text x="477" y="94" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">21</text>
+<ellipse transform="translate(526 86) rotate(-18)" rx="23" ry="16.1" fill="#ffb81c" stroke="#ffb81c" stroke-width="2.5">
+</ellipse>
+<text x="526" y="94" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">35</text>
+<ellipse transform="translate(477 130) rotate(-18)" rx="23" ry="16.1" fill="#ffb81c" stroke="#ffb81c" stroke-width="2.5">
+</ellipse>
+<text x="477" y="138" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">78</text>
+<ellipse transform="translate(480 362) rotate(-18)" rx="23" ry="16.1" fill="#ffb81c" stroke="#ffb81c" stroke-width="2.5">
+</ellipse>
+<text x="480" y="370" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">69</text>
+<text x="480" y="399" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffcf5c">+2</text>
+<rect y="524" width="900" height="96" fill="#17191f">
+</rect>
+<path d="M438 574H462" stroke="#ffffff" stroke-width="8">
+</path>
+<text x="424" y="602" text-anchor="end" font-family="Outfit, sans-serif" font-weight="700" font-size="80" letter-spacing="-3" fill="#ffffff">15</text>
+<text x="474" y="602" text-anchor="start" font-family="Outfit, sans-serif" font-weight="700" font-size="80" letter-spacing="-3" fill="#ffffff">16</text>
+</svg>
