@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+<rect width="452" height="620" fill="#74acdf">
+</rect>
+<rect x="450" width="450" height="620" fill="#000000">
+</rect>
+<rect y="372" width="900" height="300" fill="#2c6344">
+</rect>
+<path d="M0 392H900" stroke="#f5f2eb" stroke-width="10">
+</path>
+<path d="M264 58V392M636 58V392M264 199H636" fill="none" stroke="#f5f2eb" stroke-width="12">
+</path>
+<path d="M264 58V387M450 199H258" fill="none" stroke="#ffffff" stroke-width="12">
+</path>
+<path d="M636 58V387M450 199H642" fill="none" stroke="#ffffff" stroke-width="12">
+</path>
+<path d="M450 392V526" stroke="#f5f2eb" stroke-width="2">
+</path>
+<text x="360" y="42" text-anchor="middle" font-family="'Noto Sans JP', sans-serif" font-weight="700" font-size="22" fill="#17191f">アルゼンチン</text>
+<text x="540" y="42" text-anchor="middle" font-family="'Noto Sans JP', sans-serif" font-weight="700" font-size="22" fill="#ffffff">NZ</text>
+<ellipse transform="translate(362 90) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="362" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">5</text>
+<ellipse transform="translate(418 90) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="418" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">35</text>
+<ellipse transform="translate(482 90) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="482" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">38</text>
+<ellipse transform="translate(484 426) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="484" y="434" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">11</text>
+<text x="484" y="463" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffcf5c">+2</text>
+<ellipse transform="translate(540 426) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="540" y="434" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">17</text>
+<ellipse transform="translate(596 426) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="596" y="434" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">40</text>
+<ellipse transform="translate(652 426) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="652" y="434" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">42</text>
+<text x="652" y="463" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffcf5c">+2</text>
+<ellipse transform="translate(708 426) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="708" y="434" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">49</text>
+<text x="708" y="463" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffcf5c">+2</text>
+<ellipse transform="translate(764 426) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="764" y="434" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">62</text>
+<ellipse transform="translate(820 426) rotate(-18)" rx="26" ry="18.2" fill="#ffffff" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="820" y="434" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">73</text>
+<rect y="524" width="900" height="96" fill="#17191f">
+</rect>
+<path d="M438 574H462" stroke="#ffffff" stroke-width="8">
+</path>
+<text x="424" y="602" text-anchor="end" font-family="Outfit, sans-serif" font-weight="700" font-size="80" letter-spacing="-3" fill="#ffffff">6</text>
+<text x="474" y="602" text-anchor="start" font-family="Outfit, sans-serif" font-weight="700" font-size="80" letter-spacing="-3" fill="#ffffff">44</text>
+</svg>
