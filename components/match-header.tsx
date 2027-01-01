@@ -1,8 +1,12 @@
 import Link from "next/link";
 
+import { ScoringFigure } from "@/components/scoring-figure";
 import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
-import { MotionNumber } from "@/components/touchline-motion";
-import { formatBroadcastVerifiedDate, getBroadcastKindLabel } from "@/lib/format/broadcast";
+import { MotionCountGate, MotionNumber } from "@/components/touchline-motion";
+import {
+  formatBroadcastVerifiedDate,
+  getBroadcastKindLabel,
+} from "@/lib/format/broadcast";
 import { formatCompetitionTitle } from "@/lib/format/competition";
 import {
   formatKickoffJst,
@@ -11,7 +15,7 @@ import {
 } from "@/lib/format/kickoff";
 import { getMatchOutcome } from "@/lib/format/match-outcome";
 import { formatRoundLabel } from "@/lib/format/round-label";
-import { getTeamColor } from "@/lib/format/team-identity";
+import { resolveMatchKits } from "@/lib/format/team-kit";
 import {
   formatVenueDisplay,
   resolveVenueTimezone,
@@ -24,6 +28,7 @@ import { TeamBadge } from "./team-badge";
 
 import type { MatchBroadcast } from "@/lib/db/queries/match-broadcasts";
 import type { MatchDetail } from "@/lib/db/queries/matches";
+import type { ScoringFigureData } from "@/lib/format/scoring-figure";
 
 type MatchHeaderProps = {
   awayDisplayName?: string;
@@ -31,6 +36,7 @@ type MatchHeaderProps = {
   homeDisplayName?: string;
   language?: "ja" | "en";
   match: MatchDetail;
+  scoring?: ScoringFigureData | null;
 };
 
 function buildYouTubeSearchUrl(
@@ -44,36 +50,19 @@ function buildYouTubeSearchUrl(
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
-function getTeamForegroundColor(color: string): string {
-  const luminance = (hex: string) => {
-    const rgb = Number.parseInt(hex.slice(1), 16);
-    const linear = [rgb >> 16, (rgb >> 8) & 255, rgb & 255].map((channel) => {
-      const value = channel / 255;
-      return value <= 0.04045
-        ? value / 12.92
-        : ((value + 0.055) / 1.055) ** 2.4;
-    });
-    const [red = 0, green = 0, blue = 0] = linear;
-    return red * 0.2126 + green * 0.7152 + blue * 0.0722;
-  };
-  const background = luminance(color);
-  if (1.05 / (background + 0.05) >= 4.5) return "#ffffff";
-  return (background + 0.05) / (luminance("#17191f") + 0.05) >= 4.5
-    ? "#17191f"
-    : "#000000";
-}
-
 export function MatchHeader({
   awayDisplayName,
   headToHeadHref,
   homeDisplayName,
   language = "ja",
   match,
+  scoring,
 }: MatchHeaderProps) {
   const localTimezone = resolveVenueTimezone(match.venue);
   const outcome = getMatchOutcome(match);
-  const homeColor = getTeamColor(match.homeTeam.slug);
-  const awayColor = getTeamColor(match.awayTeam.slug);
+  const kits = resolveMatchKits(match.homeTeam.slug, match.awayTeam.slug);
+  const homeColor = kits.home.ground;
+  const awayColor = kits.away.ground;
   const homeName = homeDisplayName ?? match.homeTeam.name;
   const awayName = awayDisplayName ?? match.awayTeam.name;
   const matchupConnector = language === "en" ? "vs" : "対";
@@ -82,12 +71,122 @@ export function MatchHeader({
     match.homeScore !== null &&
     match.awayScore !== null;
   const verifiedDate = formatBroadcastVerifiedDate(match.broadcasts);
+  const actionFocusRing = scoring
+    ? "focus-visible:ring-[var(--color-accent)]"
+    : "focus-visible:ring-white";
+
+  const competitionLabel =
+    formatCompetitionTitle(match.competition, match.competition.season) +
+    (match.round !== null
+      ? ` · ${formatRoundLabel(match.round, match.competition.family)}`
+      : "");
+  const teamBackground = (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 -z-10 grid grid-cols-2"
+    >
+      <span data-tl-team="home" style={{ backgroundColor: homeColor }} />
+      <span data-tl-team="away" style={{ backgroundColor: awayColor }} />
+    </div>
+  );
+  const scoreBand = (
+    <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:mt-8 sm:gap-5">
+      <TeamBlock
+        background={homeColor}
+        foreground={kits.home.nameColor}
+        dimmed={outcome === "away_win"}
+        isWinner={outcome === "home_win"}
+        name={homeName}
+        slug={match.homeTeam.slug}
+        shortCode={match.homeTeam.shortCode}
+      />
+
+      <div className="tl-score-box flex h-[104px] min-w-[5.5rem] items-center justify-center rounded-sm bg-[var(--color-ink-strong)] px-2 text-center sm:h-[116px] sm:min-w-[10rem] sm:px-4">
+        {showScore ? (
+          <SpoilerScore
+            className="min-h-11 max-w-[9rem] text-white sm:max-w-[12rem]"
+            location="match_header"
+          >
+            <p className="flex items-center justify-center gap-1.5 font-number text-[clamp(2.25rem,10vw,4rem)] font-bold tabular-nums leading-none sm:gap-3">
+              <ScoreNumber
+                isWinner={outcome === "home_win"}
+                score={match.homeScore ?? 0}
+              />
+              <span className="text-xl font-medium text-white/55 sm:text-2xl">
+                –
+              </span>
+              <ScoreNumber
+                isWinner={outcome === "away_win"}
+                score={match.awayScore ?? 0}
+              />
+            </p>
+          </SpoilerScore>
+        ) : (
+          <p className="font-number text-xl font-bold text-white/80">VS</p>
+        )}
+      </div>
+
+      <TeamBlock
+        background={awayColor}
+        foreground={kits.away.nameColor}
+        dimmed={outcome === "home_win"}
+        isWinner={outcome === "away_win"}
+        name={awayName}
+        slug={match.awayTeam.slug}
+        shortCode={match.awayTeam.shortCode}
+      />
+    </div>
+  );
+  const spoilerToggle = match.status === "finished" && (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <SpoilerGuardToggle location="match_header" />
+      <p
+        className={cn(
+          "text-xs",
+          scoring ? "text-[var(--color-ink-muted)]" : "text-white/80",
+        )}
+      >
+        録画を見る前なら、スコアを隠せます
+      </p>
+    </div>
+  );
+  const kickoff = (
+    <time
+      className={
+        scoring
+          ? undefined
+          : "rounded-none bg-[var(--color-ink-strong)] px-3 py-1.5 backdrop-blur-sm"
+      }
+      dateTime={
+        match.kickoffTimeTbd
+          ? formatKickoffJstDate(match.kickoffAt).slice(0, 10)
+          : match.kickoffAt
+      }
+    >
+      {formatKickoffJst(match.kickoffAt, match.kickoffTimeTbd)}
+    </time>
+  );
+  const venue = match.venue && (
+    <span
+      className={
+        scoring
+          ? undefined
+          : "rounded-none bg-[var(--color-ink-strong)] px-3 py-1.5 backdrop-blur-sm"
+      }
+    >
+      {formatVenueDisplay(match.venue)}
+    </span>
+  );
 
   return (
     <section
-      data-tl-motion="score"
-      data-tl-score
-      className="tl-score-hero relative isolate overflow-hidden rounded-[var(--radius-md)] bg-[var(--color-ink-strong)] px-4 py-5 text-white shadow-[var(--shadow)] sm:px-7 sm:py-7"
+      data-tl-motion={scoring ? undefined : "score"}
+      data-tl-score={scoring ? undefined : true}
+      className={
+        scoring
+          ? "min-w-0 text-[var(--color-ink)]"
+          : "tl-score-hero relative isolate overflow-hidden rounded-[var(--radius-md)] bg-[var(--color-ink-strong)] px-4 py-5 text-white shadow-[var(--shadow)] sm:px-7 sm:py-7"
+      }
       style={
         {
           "--team-away": awayColor,
@@ -95,103 +194,96 @@ export function MatchHeader({
         } as React.CSSProperties
       }
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 grid grid-cols-2"
-      >
-        <span data-tl-team="home" style={{ backgroundColor: homeColor }} />
-        <span data-tl-team="away" style={{ backgroundColor: awayColor }} />
-      </div>
+      {!scoring && teamBackground}
       <h1 className="sr-only font-heading">
         {homeName} {matchupConnector} {awayName}
       </h1>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="rounded-none bg-[var(--color-ink-strong)] px-3 py-1.5 text-[11px] font-bold backdrop-blur-sm sm:text-xs">
-          {formatCompetitionTitle(match.competition, match.competition.season)}
-          {match.round !== null
-            ? ` · ${formatRoundLabel(match.round, match.competition.family)}`
-            : ""}
-        </p>
-        {match.status === "in_progress" ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-3 py-1 text-[11px] font-black text-white shadow-sm">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-            LIVE
-          </span>
-        ) : (
-          <StatusBadge status={match.status} />
-        )}
-      </div>
-
-      {match.status === "finished" && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <SpoilerGuardToggle location="match_header" />
-          <p className="text-xs text-white/80">録画を見る前なら、スコアを隠せます</p>
-        </div>
-      )}
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:mt-8 sm:gap-5">
-        <TeamBlock
-          background={homeColor}
-          foreground={getTeamForegroundColor(homeColor)}
-          dimmed={outcome === "away_win"}
-          isWinner={outcome === "home_win"}
-          name={homeName}
-          slug={match.homeTeam.slug}
-          shortCode={match.homeTeam.shortCode}
-        />
-
-        <div className="tl-score-box flex h-[104px] min-w-[5.5rem] items-center justify-center rounded-sm bg-[var(--color-ink-strong)] px-2 text-center sm:h-[116px] sm:min-w-[10rem] sm:px-4">
-          {showScore ? (
-            <SpoilerScore
-              className="min-h-11 max-w-[9rem] text-white sm:max-w-[12rem]"
-              location="match_header"
-            >
-              <p className="flex items-center justify-center gap-1.5 font-number text-[clamp(2.25rem,10vw,4rem)] font-bold tabular-nums leading-none sm:gap-3">
-                <ScoreNumber
-                  isWinner={outcome === "home_win"}
-                  score={match.homeScore ?? 0}
-                />
-                <span className="text-xl font-medium text-white/55 sm:text-2xl">
-                  –
-                </span>
-                <ScoreNumber
-                  isWinner={outcome === "away_win"}
-                  score={match.awayScore ?? 0}
-                />
-              </p>
-            </SpoilerScore>
+      {!scoring && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="rounded-none bg-[var(--color-ink-strong)] px-3 py-1.5 text-[11px] font-bold backdrop-blur-sm sm:text-xs">
+            {competitionLabel}
+          </p>
+          {match.status === "in_progress" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)] px-3 py-1 text-[11px] font-black text-white shadow-sm">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              LIVE
+            </span>
           ) : (
-            <p className="font-number text-xl font-bold text-white/80">VS</p>
+            <StatusBadge status={match.status} />
           )}
         </div>
+      )}
 
-        <TeamBlock
-          background={awayColor}
-          foreground={getTeamForegroundColor(awayColor)}
-          dimmed={outcome === "home_win"}
-          isWinner={outcome === "away_win"}
-          name={awayName}
-          slug={match.awayTeam.slug}
-          shortCode={match.awayTeam.shortCode}
-        />
-      </div>
+      {scoring && (
+        <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 border-y border-t-[3px] border-b-[var(--color-rule)] border-t-[var(--color-ink)] py-2 text-xs font-semibold [border-top-style:double]">
+          <span>{competitionLabel}</span>
+          {kickoff}
+          {venue}
+        </div>
+      )}
+      {!scoring && spoilerToggle}
+      {scoring ? (
+        <>
+          <ScoringFigure
+            data={scoring}
+            home={{
+              name: homeName,
+              shortCode: match.homeTeam.shortCode,
+              kit: kits.home,
+            }}
+            away={{
+              name: awayName,
+              shortCode: match.awayTeam.shortCode,
+              kit: kits.away,
+            }}
+            language={language}
+          />
+          <div
+            data-spoiler-fallback
+            className="tl-score-hero relative isolate overflow-hidden px-3 pb-4 text-white"
+          >
+            {teamBackground}
+            <MotionCountGate disabled>{scoreBand}</MotionCountGate>
+          </div>
+          <div data-scoring-team-links className="mt-3 grid grid-cols-2 gap-3">
+            <Link
+              className="inline-flex min-h-11 items-center justify-center text-center text-sm font-bold underline underline-offset-4"
+              href={`/teams/${match.homeTeam.slug}`}
+            >
+              {homeName}
+            </Link>
+            <Link
+              className="inline-flex min-h-11 items-center justify-center text-center text-sm font-bold underline underline-offset-4"
+              href={`/teams/${match.awayTeam.slug}`}
+            >
+              {awayName}
+            </Link>
+          </div>
+          {spoilerToggle}
+        </>
+      ) : (
+        scoreBand
+      )}
 
-      <div className="mt-6 flex flex-wrap gap-2 text-[11px] font-bold text-white/95 sm:mt-7 sm:text-xs">
-        <time
-          className="rounded-none bg-[var(--color-ink-strong)] px-3 py-1.5 backdrop-blur-sm"
-          dateTime={
-            match.kickoffTimeTbd
-              ? formatKickoffJstDate(match.kickoffAt).slice(0, 10)
-              : match.kickoffAt
-          }
-        >
-          {formatKickoffJst(match.kickoffAt, match.kickoffTimeTbd)}
-        </time>
+      <div
+        className={cn(
+          "flex flex-wrap gap-2 text-[11px] font-bold sm:text-xs",
+          scoring
+            ? "mt-2 text-[var(--color-ink-muted)]"
+            : "mt-6 text-white/95 sm:mt-7",
+        )}
+      >
+        {!scoring && kickoff}
         {!match.kickoffTimeTbd &&
           localTimezone !== null &&
           localTimezone !== "Asia/Tokyo" && (
             <time
-              className="rounded-none bg-[var(--color-ink-strong)] px-3 py-1.5 backdrop-blur-sm"
+              className={
+                scoring
+                  ? undefined
+                  : "rounded-none bg-[var(--color-ink-strong)] px-3 py-1.5 backdrop-blur-sm"
+              }
               dateTime={
                 match.kickoffTimeTbd
                   ? formatKickoffJstDate(match.kickoffAt).slice(0, 10)
@@ -206,24 +298,35 @@ export function MatchHeader({
               )}
             </time>
           )}
-        {match.venue && (
-          <span className="rounded-none bg-[var(--color-ink-strong)] px-3 py-1.5 backdrop-blur-sm">
-            {formatVenueDisplay(match.venue)}
-          </span>
-        )}
+        {!scoring && venue}
       </div>
 
       {match.broadcasts.length > 0 && (
         <div
-          className="mt-5 rounded-sm border border-white/20 bg-[var(--color-ink-strong)] p-4 backdrop-blur-sm"
+          className={cn(
+            "mt-5 rounded-sm border p-4",
+            scoring
+              ? "border-[var(--color-rule)]"
+              : "border-white/20 bg-[var(--color-ink-strong)] backdrop-blur-sm",
+          )}
           id="broadcasts"
         >
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="font-heading text-base font-extrabold text-white">
+            <h2
+              className={cn(
+                "font-heading text-base font-extrabold",
+                !scoring && "text-white",
+              )}
+            >
               視聴方法
             </h2>
             {verifiedDate && (
-              <p className="text-[11px] font-bold text-white/80">
+              <p
+                className={cn(
+                  "text-[11px] font-bold",
+                  scoring ? "text-[var(--color-ink-muted)]" : "text-white/80",
+                )}
+              >
                 確認日: {verifiedDate}
               </p>
             )}
@@ -231,7 +334,10 @@ export function MatchHeader({
           <div className="mt-3 flex flex-wrap gap-2">
             {match.broadcasts.map((broadcast) => (
               <a
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[var(--color-ink)] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98]"
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[var(--color-ink)] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 active:scale-[0.98]",
+                  actionFocusRing,
+                )}
                 href={broadcast.url}
                 key={`${broadcast.kind}:${broadcast.serviceName}`}
                 rel="noopener noreferrer"
@@ -251,7 +357,12 @@ export function MatchHeader({
             match.broadcasts.every(
               (broadcast) => broadcast.scope === "competition",
             ) && (
-              <p className="mt-3 text-[11px] text-white/80">
+              <p
+                className={cn(
+                  "mt-3 text-[11px]",
+                  scoring ? "text-[var(--color-ink-muted)]" : "text-white/80",
+                )}
+              >
                 大会の全試合を中継するサービスです。チャンネル・配信ページは各サービスの番組表でご確認ください。
               </p>
             )}
@@ -259,10 +370,18 @@ export function MatchHeader({
       )}
 
       {(match.status === "finished" || headToHeadHref) && (
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-white/15 pt-4">
+        <div
+          className={cn(
+            "mt-4 flex flex-wrap gap-2 border-t pt-4",
+            scoring ? "border-[var(--color-rule)]" : "border-white/15",
+          )}
+        >
           {match.status === "finished" && (
             <a
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#b4232a] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98]"
+              className={cn(
+                "inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#b4232a] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 active:scale-[0.98]",
+                actionFocusRing,
+              )}
               href={buildYouTubeSearchUrl(homeName, awayName, match.kickoffAt)}
               rel="noreferrer noopener"
               target="_blank"
@@ -281,7 +400,13 @@ export function MatchHeader({
           )}
           {headToHeadHref && (
             <Link
-              className="inline-flex min-h-11 items-center rounded-full border border-white/30 bg-[var(--color-ink-strong)] px-4 py-2 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-[#262930] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className={cn(
+                "inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2",
+                scoring
+                  ? "border-[var(--color-rule)] bg-white hover:bg-[var(--color-panel)]"
+                  : "border-white/30 bg-[var(--color-ink-strong)] text-white backdrop-blur-sm hover:bg-[#262930]",
+                actionFocusRing,
+              )}
               href={headToHeadHref}
             >
               両者の対戦成績

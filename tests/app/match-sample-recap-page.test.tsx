@@ -94,18 +94,29 @@ vi.mock("@/components/lang-toggle", () => ({
   LangToggle: () => <div data-testid="lang-toggle" />,
 }));
 
-vi.mock("@/components/match-events-section", () => ({
-  MatchEventsSection: () => <div data-testid="match-events" />,
-}));
+const scoringUi = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@/components/match-events-section", async (original) => {
+  const { MatchEventsSection } = await original<typeof import("@/components/match-events-section")>();
+  return {
+    MatchEventsSection: (props: React.ComponentProps<typeof MatchEventsSection>) =>
+      scoringUi.enabled ? <MatchEventsSection {...props} /> : <div data-testid="match-events" />,
+  };
+});
 
-vi.mock("@/components/match-header", () => ({
-  MatchHeader: ({ spoilerGuardEnabled }: { spoilerGuardEnabled?: boolean }) => (
-    <div
-      data-spoiler-guard-enabled={String(spoilerGuardEnabled ?? false)}
-      data-testid="match-header"
-    />
-  ),
-}));
+vi.mock("@/components/match-header", async (original) => {
+  const { MatchHeader } = await original<typeof import("@/components/match-header")>();
+  return {
+    MatchHeader: (props: React.ComponentProps<typeof MatchHeader> & { spoilerGuardEnabled?: boolean }) =>
+      scoringUi.enabled ? (
+        <MatchHeader {...props} />
+      ) : (
+        <div
+          data-spoiler-guard-enabled={String(props.spoilerGuardEnabled ?? false)}
+          data-testid="match-header"
+        />
+      ),
+  };
+});
 
 vi.mock("@/components/match-lineups-section", () => ({
   MatchLineupsSection: () => <div data-testid="match-lineups" />,
@@ -271,12 +282,49 @@ describe("match sample recap page", () => {
 
   afterEach(() => {
     cleanup();
+    scoringUi.enabled = false;
   });
 
   beforeEach(() => {
     sales.enabled = true;
     vi.clearAllMocks();
     setCommonMocks({});
+  });
+
+  it.each([
+    { language: "ja", finalScore: 5 },
+    { language: "en", finalScore: 5 },
+    { language: "ja", finalScore: 8 },
+    { language: "en", finalScore: 8 },
+  ])("renders the $language match score with server-side event validation (final=$finalScore)", async ({ language, finalScore }) => {
+    scoringUi.enabled = true;
+    setCommonMocks({
+      match: { homeScore: finalScore, awayScore: 0 },
+      publishedContent: { preview: null, recap: null },
+      englishContent: { preview: null, recap: sampleRecap },
+    });
+    matchEventMocks.getMatchEventsForMatch.mockResolvedValue([
+      { id: "try", type: "try", teamId: match.homeTeamId, minute: 12,
+        isPenaltyTry: false, playerName: "Fixture", points: null },
+    ]);
+    const Page = language === "ja" ? MatchDetailPage : MatchEnglishPage;
+    const { container } = render(await Page({ params: Promise.resolve({ id: sampleMatchId }) }));
+    const figures = container.querySelectorAll("[data-scoring-layout]");
+    const headline = container.querySelector("[data-scoring-headline]");
+    if (finalScore === 5) {
+      expect(figures).toHaveLength(2);
+      expect(figures[0]).toHaveAccessibleName(language === "ja"
+        ? "サンプルホーム5、サンプルアウェイ0。サンプルホームはトライ12分。サンプルアウェイは得点なし。"
+        : "Sample Home 5, Sample Away 0. Sample Home: Try at 12 min. Sample Away did not score.");
+      if (language === "ja") expect(headline).toHaveTextContent("HME5点差で勝利");
+      else expect(headline).toBeNull();
+    } else {
+      expect(figures).toHaveLength(0);
+      expect(headline).toBeNull();
+      expect(container.querySelector(".tl-score-box")).toHaveTextContent("8");
+      expect(screen.getByText(/得点経過は確認中です/)).toBeInTheDocument();
+    }
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
 
   it("prerenders only recent content matches and their league-one English pages", async () => {

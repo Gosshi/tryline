@@ -42,6 +42,7 @@ import {
 import { formatKickoffJstDate } from "@/lib/format/kickoff";
 import { buildMatchEventPlayerLinks } from "@/lib/format/match-event-player-links";
 import { formatRoundLabel } from "@/lib/format/round-label";
+import { buildScoringFigure } from "@/lib/format/scoring-figure";
 import { formatVenueDisplay } from "@/lib/format/venue-timezone";
 import { isUuid } from "@/lib/ids";
 import {
@@ -283,6 +284,14 @@ export default async function MatchDetailPage({
     englishContent.preview !== null || englishContent.recap !== null;
   const hasConfirmedLineups = lineups.length > 0;
   const eventPlayerLinks = buildMatchEventPlayerLinks(events, lineups);
+  const scoring = buildScoringFigure({
+    awayScore: match.awayScore,
+    awayTeamId: match.awayTeamId,
+    events,
+    homeScore: match.homeScore,
+    homeTeamId: match.homeTeamId,
+    status: match.status,
+  });
   const isSample = await isSampleMatch(id);
   const isFreeSampleRecap =
     isSample && publishedContent.recap !== null;
@@ -431,7 +440,23 @@ export default async function MatchDetailPage({
           <MatchDetailHeader
             headToHeadHref={headToHeadHref}
             match={match}
+            scoring={scoring}
           />
+
+          {!publishedContent.recap && recapEventIntegrity === "mismatch" && (
+            <MatchEventsSection
+              awayTeamId={match.awayTeamId}
+              awayTeamName={match.awayTeam.name}
+              awayTeamSlug={match.awayTeam.slug}
+              events={events}
+              finalAwayScore={match.awayScore}
+              finalHomeScore={match.homeScore}
+              homeTeamId={match.homeTeamId}
+              homeTeamName={match.homeTeam.name}
+              homeTeamSlug={match.homeTeam.slug}
+              status={match.status}
+            />
+          )}
 
           <MatchFavoriteTeamControls
             teams={[

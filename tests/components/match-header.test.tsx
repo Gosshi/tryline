@@ -12,6 +12,9 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MatchHeader } from "@/components/match-header";
+import { MatchSpoilerBoundary } from "@/components/match-spoiler-boundary";
+import { TouchlineMotion } from "@/components/touchline-motion";
+import { buildScoringFigure } from "@/lib/format/scoring-figure";
 import { writeSpoilerGuard } from "@/lib/spoiler-guard";
 
 import type { MatchDetail } from "@/lib/db/queries/matches";
@@ -148,10 +151,10 @@ describe("MatchHeader", () => {
     const { container } = render(<MatchHeader match={match} />);
     const hero = container.querySelector("section");
 
-    expect(hero).toHaveStyle("--team-home: #009A44");
-    expect(hero).toHaveStyle("--team-away: #002395");
-    expect(hero?.getAttribute("style")).toContain("#009A44");
-    expect(hero?.getAttribute("style")).toContain("#002395");
+    expect(hero).toHaveStyle("--team-home: #00804c");
+    expect(hero).toHaveStyle("--team-away: #1f3f93");
+    expect(hero?.getAttribute("style")).toContain("#00804c");
+    expect(hero?.getAttribute("style")).toContain("#1f3f93");
   });
 
   it("renders separate team faces and the ink score box for unknown teams", () => {
@@ -168,25 +171,25 @@ describe("MatchHeader", () => {
       />,
     );
     expect(container.querySelector("section")).toHaveStyle(
-      "--team-home: #94a3b8",
+      "--team-home: #475467",
     );
     expect(container.querySelector("section")).toHaveStyle(
-      "--team-away: #94a3b8",
+      "--team-away: #ffffff",
     );
     const panels = container.querySelector("section > [aria-hidden]")!;
-    expect(panels.children[0]).toHaveStyle("background-color: #94a3b8");
-    expect(panels.children[1]).toHaveStyle("background-color: #94a3b8");
+    expect(panels.children[0]).toHaveStyle("background-color: #475467");
+    expect(panels.children[1]).toHaveStyle("background-color: #ffffff");
     expect(screen.getByText("24").closest("div")).toHaveClass(
       "bg-[var(--color-ink-strong)]",
     );
   });
 
   it.each([
-    ["australia", "#FFD700"],
-    ["france", "#002395"],
-    ["south-africa", "#007A4D"],
-    ["toulouse", "#E30613"],
-    ["unknown-team", "#94a3b8"],
+    ["australia", "#ffb81c"],
+    ["france", "#1f3f93"],
+    ["south-africa", "#00553b"],
+    ["toulouse", "#000000"],
+    ["unknown-team", "#475467"],
   ])(
     "keeps %s team text above 4.5:1 on its actual team face",
     (slug, background) => {
@@ -222,7 +225,7 @@ describe("MatchHeader", () => {
       expect(
         container.querySelector("section > [aria-hidden]")?.children,
       ).toHaveLength(2);
-      if (slug === "australia") expect(color).toBe("rgb(23, 25, 31)");
+      if (slug === "australia") expect(color).toBe("rgb(0, 67, 47)");
       expect(team).not.toHaveClass("opacity-95");
     },
   );
@@ -550,4 +553,76 @@ describe("MatchHeader competition broadcast explanation", () => {
         ).toHaveAttribute("href", broadcast.url);
     }
   });
+});
+
+describe("scoring figure in the match header", () => {
+  const finished: MatchDetail = {
+    ...match, status: "finished", homeScore: 5, awayScore: 0,
+    broadcasts: [{ kind: "tv", serviceName: "J SPORTS", sourceUrl: null,
+      scope: "match", url: "https://example.test", displayOrder: 0, verifiedAt: "2027-01-01T00:00:00Z" }],
+  };
+  const events = [{ id: "try", type: "try", minute: 20, teamId: match.homeTeamId,
+    playerName: "Fixture", isPenaltyTry: false, points: null }];
+  const scoring = buildScoringFigure({ ...finished, events });
+
+  it.each([false, true])("uses a focus ring that contrasts with the header (figure=%s)", (hasFigure) => {
+    render(<MatchHeader match={finished} scoring={hasFigure ? scoring : null} headToHeadHref="/h2h/france-vs-ireland" />);
+    const expected = hasFigure ? "focus-visible:ring-[var(--color-accent)]" : "focus-visible:ring-white";
+    const opposite = hasFigure ? "focus-visible:ring-white" : "focus-visible:ring-[var(--color-accent)]";
+    for (const name of [/J SPORTS/, /YouTube/, /両者の対戦成績/]) {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveClass(expected);
+      expect(link).not.toHaveClass(opposite);
+    }
+  });
+
+  it("shows only the hidden score band until revealing the figure, then restores it when the guard is toggled", () => {
+    writeSpoilerGuard(true);
+    const { container } = render(
+      <TouchlineMotion page="match">
+        <MatchSpoilerBoundary finished>
+          <MatchHeader match={finished} scoring={scoring} />
+        </MatchSpoilerBoundary>
+      </TouchlineMotion>,
+    );
+    const figure = container.querySelector("[data-scoring-layout=narrow]")!;
+    const headline = container.querySelector("[data-scoring-headline]")!;
+    const guide = screen.getByText(/ポールの間が/);
+    const fallback = container.querySelector("[data-spoiler-fallback]")!;
+    expect(figure).not.toBeVisible();
+    expect(headline).not.toBeVisible();
+    expect(guide).not.toBeVisible();
+    expect(fallback).toBeVisible();
+    expect(fallback.querySelector('[data-tl-motion="count"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "スコアを表示" }));
+    expect(figure).toBeVisible();
+    expect(headline).toBeVisible();
+    expect(guide).toBeVisible();
+    expect(fallback).not.toBeVisible();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(container.querySelectorAll("#broadcasts")).toHaveLength(1);
+    for (const name of ["Ireland", "France"]) {
+      expect(screen.getAllByRole("link", { name })).toHaveLength(1);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "スコアを隠す オン" }));
+    expect(figure).toBeVisible();
+    expect(fallback).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "スコアを隠す オフ" }));
+    expect(figure).not.toBeVisible();
+    expect(fallback).toBeVisible();
+    writeSpoilerGuard(false);
+  });
+
+  it.each(["scheduled", "in_progress", "cancelled"] as const)(
+    "preserves the previous header for %s matches",
+    (status) => {
+      const current = { ...finished, status };
+      const { container } = render(<MatchHeader match={current}
+        scoring={buildScoringFigure({ ...current, events })} />);
+      expect(container.querySelector(".tl-score-box")).toBeVisible();
+      expect(container.querySelector("[data-scoring-layout]")).toBeNull();
+      expect(container.querySelector("[data-spoiler-fallback]")).toBeNull();
+      expect(container.querySelector(".tl-score-box")).toHaveTextContent(status === "in_progress" ? "5" : "VS");
+    },
+  );
 });
