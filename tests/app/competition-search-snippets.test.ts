@@ -326,7 +326,7 @@ describe("season metadata descriptions", () => {
   it("appends the competition sentence to the exact League One season description", async () => {
     const description = leagueDescription + broadcastSentence;
     expect(await generateSeasonMetadata(seasonParams())).toMatchObject({
-      title: "ジャパンラグビー リーグワン 2026-27 日程・見どころ",
+      title: "ジャパンラグビー リーグワン 2026-27 日程・放送予定・見どころ",
       description,
       openGraph: { description },
     });
@@ -350,9 +350,10 @@ describe("season metadata descriptions", () => {
               ],
             ]),
       );
-      expect((await generateSeasonMetadata(seasonParams())).description).toBe(
-        leagueDescription,
-      );
+      expect(await generateSeasonMetadata(seasonParams())).toMatchObject({
+        title: "ジャパンラグビー リーグワン 2026-27 日程・見どころ",
+        description: leagueDescription,
+      });
     },
   );
   it("keeps the original description and logs once if the broadcast read fails", async () => {
@@ -360,6 +361,7 @@ describe("season metadata descriptions", () => {
     mocks.broadcasts.mockRejectedValue(error);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await generateSeasonMetadata(seasonParams())).toMatchObject({
+      title: "ジャパンラグビー リーグワン 2026-27 日程・見どころ",
       description: leagueDescription,
       openGraph: { description: leagueDescription },
     });

@@ -16,12 +16,14 @@ import { TeamBadge } from "./team-badge";
 
 import type { MatchContentStatus } from "@/lib/db/queries/match-content";
 import type { MatchListItem } from "@/lib/db/queries/matches";
+import type { SeasonMatchNote } from "@/lib/format/season-summary";
 
 type MatchCardProps = {
   contentStatus?: MatchContentStatus;
   href?: string;
   match: MatchListItem;
   layout?: "card" | "row";
+  note?: SeasonMatchNote;
 };
 
 export function MatchCard({
@@ -29,10 +31,11 @@ export function MatchCard({
   href,
   match,
   layout = "card",
+  note,
 }: MatchCardProps) {
   if (layout === "row")
     return (
-      <MatchListRow contentStatus={contentStatus} href={href} match={match} />
+      <MatchListRow contentStatus={contentStatus} href={href} match={match} note={note} />
     );
   const outcome = getMatchOutcome(match);
   const homeWon = outcome === "home_win";
@@ -225,7 +228,7 @@ export function MatchCard({
   );
 }
 
-function MatchListRow({ contentStatus, href, match }: MatchCardProps) {
+function MatchListRow({ contentStatus, href, match, note }: MatchCardProps) {
   const showScore =
     (match.status === "finished" || match.status === "in_progress") &&
     match.homeScore !== null &&
@@ -279,6 +282,14 @@ function MatchListRow({ contentStatus, href, match }: MatchCardProps) {
             <span className="break-words">{match.awayTeam.name}</span>
           </span>
         </span>
+        {note?.reason && (
+          <span className="mt-1 block text-xs text-[var(--color-brass)]">{note.reason}</span>
+        )}
+        {note?.broadcast && (
+          <span className="mt-1 block break-words text-xs text-[var(--color-ink-muted)]">
+            {`視聴: ${note.broadcast}`}
+          </span>
+        )}
         {contentStatus &&
           (contentStatus.hasPreview || contentStatus.hasRecap) && (
             <span className="mt-1 block text-[10px] text-[var(--color-brass)]">

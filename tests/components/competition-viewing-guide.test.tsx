@@ -53,6 +53,27 @@ describe("CompetitionViewingGuide", () => {
     expect(screen.getByText(/放送・配信情報は確認中です/)).toBeInTheDocument();
   });
 
+  it("omits services and the pending notice when the page shows them elsewhere", () => {
+    const { container, rerender } = render(
+      <CompetitionViewingGuide
+        broadcastServices={[{ serviceName: "Lemino", url: "https://example.com/l" }]}
+        hideBroadcastServices
+        markdown={"## 見どころ\n\n注目です。\n\n## 日本での視聴方法\n\n- **DAZN**: 全試合ライブ配信。"}
+      />,
+    );
+    expect(screen.getByText("注目です。")).toBeInTheDocument();
+    expect(screen.queryByText(/Lemino/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/確認中です/)).not.toBeInTheDocument();
+    rerender(
+      <CompetitionViewingGuide
+        broadcastServices={[{ serviceName: "Lemino", url: "https://example.com/l" }]}
+        hideBroadcastServices
+        markdown={null}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("renders deduplicated verified match broadcast services instead of the notice", () => {
     render(
       <CompetitionViewingGuide

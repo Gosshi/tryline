@@ -11,12 +11,14 @@ import { formatPoolName } from "@/lib/format/competition";
 import type { MatchContentStatus } from "@/lib/db/queries/match-content";
 import type { MatchListItem } from "@/lib/db/queries/matches";
 import type { GroupKey } from "@/lib/format/match-groups";
+import type { SeasonMatchNote } from "@/lib/format/season-summary";
 
 type SeasonMatchGroupsProps = {
   contentStatusMap: Record<string, MatchContentStatus>;
   family?: string;
   groupedMatches: Array<[GroupKey, MatchListItem[]]>;
   initialNow?: string;
+  matchNotes?: Record<string, SeasonMatchNote>;
   roundHubBasePath?: string;
 };
 
@@ -129,6 +131,7 @@ export function SeasonMatchGroups({
   family,
   groupedMatches,
   initialNow,
+  matchNotes,
   roundHubBasePath,
 }: SeasonMatchGroupsProps) {
   const pathname = usePathname();
@@ -297,6 +300,7 @@ export function SeasonMatchGroups({
                         family={family}
                         key={match.id}
                         match={match}
+                        note={matchNotes?.[match.id]}
                       />
                     ))}
                   </div>
@@ -334,6 +338,7 @@ export function SeasonMatchGroups({
                         family={family}
                         key={match.id}
                         match={match}
+                        note={matchNotes?.[match.id]}
                       />
                     ))}
                   </div>
@@ -454,10 +459,12 @@ function ClassifiedMatchCard({
   contentStatus,
   family,
   match,
+  note,
 }: {
   contentStatus: MatchContentStatus | undefined;
   family: string | undefined;
   match: MatchListItem;
+  note?: SeasonMatchNote;
 }) {
   const classification = getMatchClassification(family, match);
   const defaultContentStatus = {
@@ -471,6 +478,7 @@ function ClassifiedMatchCard({
         contentStatus={contentStatus ?? defaultContentStatus}
         layout="row"
         match={match}
+        note={note}
       />
     );
   }
@@ -506,6 +514,7 @@ function ClassifiedMatchCard({
         contentStatus={contentStatus ?? defaultContentStatus}
         layout="row"
         match={match}
+        note={note}
       />
     </div>
   );

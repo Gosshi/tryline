@@ -18,3 +18,7 @@ export function formatBroadcastVerifiedDate(
     timeZone: "Asia/Tokyo",
   }).format(new Date(latestVerifiedAt));
 }
+
+export function getBroadcastKindLabel(kind: MatchBroadcast["kind"]): string {
+  return kind === "tv" ? "放送" : "配信";
+}

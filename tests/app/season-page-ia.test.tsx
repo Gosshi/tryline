@@ -8,7 +8,7 @@ vi.mock("@/lib/billing/paywall", async (original) => {
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,10 @@ import SeasonPage, {
   generateMetadata,
   generateStaticParams,
 } from "@/app/c/[competition]/[season]/page";
+import * as analytics from "@/lib/analytics";
 import { isSeasonNotStarted } from "@/lib/season-standings";
+
+import { priorWatchMatches, rwcWatchMatches, watchBroadcasts, watchMatches } from "../fixtures/season-watch-guide";
 
 import type { MatchContentStatus } from "@/lib/db/queries/match-content";
 import type { MatchListItem } from "@/lib/db/queries/matches";
@@ -53,8 +56,8 @@ const standingsMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/link", () => ({
-  default: ({ children, href }: { children: ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
+  default: ({ children, ...props }: React.ComponentProps<"a">) => (
+    <a {...props}>{children}</a>
   ),
 }));
 
@@ -76,14 +79,16 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/competition-viewing-guide", () => ({
   CompetitionViewingGuide: ({
     broadcastServices = [],
+    hideBroadcastServices,
     markdown,
   }: {
     broadcastServices?: Array<{ serviceName: string; url: string }>;
+    hideBroadcastServices?: boolean;
     markdown: string | null;
   }) => (
     <article data-testid="competition-guide">
       {markdown}
-      {broadcastServices.map((service) => (
+      {!hideBroadcastServices && broadcastServices.map((service) => (
         <a href={service.url} key={service.serviceName}>
           {service.serviceName}
         </a>
@@ -379,7 +384,7 @@ describe("season page information architecture", () => {
     const faq = getFaqJsonLd(container);
 
     expect(screen.queryByText("首位")).not.toBeInTheDocument();
-    const heroBand = screen.getByText("進行").closest(".grid");
+    const heroBand = screen.getByText("開幕戦").closest(".grid");
     expect(heroBand).not.toBeNull();
     expect(heroBand).not.toHaveClass("sm:grid-cols-2", "sm:grid-cols-3");
     expect(standingsSection).toHaveTextContent("参加チーム");
@@ -435,6 +440,132 @@ describe("season page information architecture", () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  function setupWatchSeason() {
+    const sixNations = {
+      ...competition, family: "six-nations", season: "2027", slug: "six-nations-2027",
+      name: "Six Nations", startDate: "2027-02-05", endDate: "2027-03-13", totalRounds: 5,
+    };
+    competitionMocks.getCompetitionBySlug.mockResolvedValue(sixNations);
+    competitionMocks.listSeasonsByFamily.mockResolvedValue([
+      sixNations, { ...sixNations, slug: "six-nations-2026", season: "2026" },
+    ]);
+    matchesMocks.listMatchesForCompetition.mockImplementation(async (slug) => {
+      if (slug === "six-nations-2026") return priorWatchMatches;
+      if (slug === "rwc-2027") return rwcWatchMatches;
+      return watchMatches;
+    });
+    broadcastMocks.getMatchBroadcastsForMatches.mockResolvedValue(watchBroadcasts);
+    standingsMocks.getStandingsForCompetition.mockResolvedValue([]);
+    return { params: Promise.resolve({ competition: "six-nations", season: "2027" }) };
+  }
+
+  it("places the watch guide between the hero and calendar, with the same answer as the FAQ", async () => {
+    const props = setupWatchSeason();
+    const track = vi.spyOn(analytics, "trackCtaClick").mockImplementation(() => {});
+    try {
+      const { container } = render(await SeasonPage(props));
+      const guide = screen.getByRole("region", { name: "日本での視聴方法" });
+      const calendar = guide.nextElementSibling!;
+      expect(calendar).toHaveTextContent("今週の全試合を見る");
+      expect(guide.previousElementSibling?.tagName).toBe("HEADER");
+      expect(calendar.compareDocumentPosition(screen.getByTestId("season-match-groups")) &
+        Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getAllByRole("heading", { level: 2, name: "日本での視聴方法" })).toHaveLength(1);
+      expect(container.querySelector("#guide a")).toBeNull();
+      expect(screen.getByTestId("competition-guide")).toHaveTextContent("観戦ガイド全文");
+      const answer = "このシーズンはLeminoで全試合を視聴できます（1月1日確認）。試合ごとのチャンネルや配信ページは各サービスの番組表でご確認ください。一部の試合はWOWOWプライム・WOWOWライブ・WOWOWオンデマンドでも視聴できます（1月1日確認）。";
+      expect(within(guide).getByText(answer)).toBeInTheDocument();
+      expect(getFaqJsonLd(container)?.mainEntity[1]?.acceptedAnswer.text).toBe(answer);
+      expect(getFaqJsonLd(container)?.mainEntity[0]?.acceptedAnswer.text).toContain("2027年2月6日 〜 2027年3月14日");
+      expect(within(container.querySelector("header")!).getByText("2027年2月6日 〜 2027年3月14日")).toBeInTheDocument();
+      expect(within(container.querySelector("header")!).getByRole("link", { name: /アイルランド 対 イングランド.*05:10/ }))
+        .toHaveAttribute("href", "/matches/six-nations-watch-1");
+      expect(screen.queryByText("進行")).not.toBeInTheDocument();
+      const links = within(guide).getAllByRole("link");
+      expect(links).toHaveLength(4);
+      for (const link of links) {
+        expect(link).toHaveAttribute("href", link.textContent?.includes("Lemino")
+          ? "https://lemino.docomo.ne.jp/" : "https://www.wowow.co.jp/sports/rugby/");
+        expect(link).toHaveAttribute("target", "_blank");
+        expect(link).toHaveAttribute("rel", "noopener noreferrer");
+        expect(link).toHaveClass("min-h-11");
+        link.addEventListener("click", (event) => event.preventDefault());
+        fireEvent.click(link);
+      }
+      expect(track.mock.calls.map(([params]) => params)).toEqual(
+        ["WOWOWプライム", "WOWOWライブ", "WOWOWオンデマンド", "Lemino"].map((label) => ({
+          label, cta_id: "hub_watch_service", cta_location: "hub_watch_guide",
+          destination: "broadcast_service", competition_slug: "six-nations", season: "2027",
+        })),
+      );
+      expect(matchesMocks.listMatchesForCompetition.mock.calls.flat()).toEqual([
+        "six-nations-2027", "six-nations-2026", "rwc-2027",
+      ]);
+    } finally {
+      track.mockRestore();
+    }
+  });
+
+  it.each([false, true])("keeps the watch guide in its original position (finished=%s)", async (finished) => {
+    const props = setupWatchSeason();
+    if (finished) {
+      matchesMocks.listMatchesForCompetition.mockResolvedValueOnce(
+        watchMatches.map((match) => ({ ...match, status: "finished" })),
+      );
+    } else {
+      broadcastMocks.getMatchBroadcastsForMatches.mockResolvedValue(new Map());
+    }
+    const { container } = render(await SeasonPage(props));
+    expect(container.querySelector("#season-watch-guide-heading")).toBeNull();
+    const guide = container.querySelector("#guide");
+    expect(guide?.querySelector("#season-broadcast-guide-heading")).not.toBeNull();
+    expect(guide).toHaveTextContent(finished ? "このシーズンはLeminoで全試合を視聴できます" : "このシーズンの放送・配信情報は確認中です。");
+    if (finished) {
+      expect(screen.getByText("進行")).toBeInTheDocument();
+      expect(matchesMocks.listMatchesForCompetition).toHaveBeenCalledExactlyOnceWith("six-nations-2027");
+    }
+  });
+
+  it("returns to the progress bar once a match has finished", async () => {
+    const props = setupWatchSeason();
+    matchesMocks.listMatchesForCompetition.mockResolvedValueOnce(
+      watchMatches.map((entry, index) =>
+        index === 0 ? { ...entry, status: "finished" as const, homeScore: 20, awayScore: 10 } : entry,
+      ),
+    );
+    render(await SeasonPage(props));
+    expect(screen.getByText("進行")).toBeInTheDocument();
+    expect(screen.queryByText("開幕戦")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "日本での視聴方法" })).toBeInTheDocument();
+  });
+
+  it("does not read other seasons for competitions other than the Six Nations", async () => {
+    const props = setupWatchSeason();
+    const premiership = { ...competition, family: "premiership", slug: "premiership-2027" };
+    competitionMocks.getCompetitionBySlug.mockResolvedValue(premiership);
+    competitionMocks.listSeasonsByFamily.mockResolvedValue([
+      premiership, { ...premiership, slug: "premiership-2026" },
+    ]);
+    render(await SeasonPage(props));
+    expect(matchesMocks.listMatchesForCompetition).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders when a watch-reason data read fails and logs once", async () => {
+    const props = setupWatchSeason();
+    matchesMocks.listMatchesForCompetition.mockImplementation(async (slug) => {
+      if (slug === "six-nations-2026") throw new Error("unavailable");
+      return slug === "rwc-2027" ? rwcWatchMatches : watchMatches;
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(await SeasonPage(props));
+      expect(screen.getByRole("region", { name: "日本での視聴方法" })).toBeInTheDocument();
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("places schedule and standings before summary and iOS CTA while keeping the guide expanded", async () => {
@@ -597,7 +728,7 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(screen.getByText("0節 / 全26節")).toBeInTheDocument();
+    expect(screen.getByText("開幕戦")).toBeInTheDocument();
     expect(screen.getByLabelText("日程掲載状況")).toHaveTextContent(
       "トップ14 2026-27",
     );
@@ -628,7 +759,7 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(screen.getByText("0節 / 全18節")).toBeInTheDocument();
+    expect(screen.getByText("開幕戦")).toBeInTheDocument();
     expect(screen.queryByLabelText("日程掲載状況")).not.toBeInTheDocument();
   });
 
@@ -646,8 +777,8 @@ describe("season page information architecture", () => {
       "data-src",
       "/visuals/premiership.jpg",
     );
-    expect(screen.getByText("進行")).toBeInTheDocument();
-    expect(screen.getByText("0節 / 全1節")).toBeInTheDocument();
+    expect(screen.queryByText("進行")).not.toBeInTheDocument();
+    expect(screen.getByText("開幕戦")).toBeInTheDocument();
     const scrimStyle = container
       .querySelector("header > div > .absolute.inset-0")
       ?.getAttribute("style");
@@ -813,7 +944,7 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(screen.getByRole("link", { name: "J SPORTS 3" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "放送 J SPORTS 3" })).toHaveAttribute(
       "href",
       "https://example.com/j-sports-3",
     );

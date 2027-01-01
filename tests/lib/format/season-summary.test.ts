@@ -8,6 +8,8 @@ import {
   getLeaderLabel,
   getMatchLabel,
   getSeasonBroadcastGuide,
+  getSeasonDisplayDates,
+  getSeasonMatchNotes,
   getSeasonPeriodLabel,
   isJapanMatch,
   selectStandingsExcerpt,
@@ -341,14 +343,14 @@ describe("season broadcast scopes", () => {
       },
     ]);
   });
-  it("appends the unchanged match-specific clause listing only match services", () => {
+  it("appends the shorter clause listing only match services", () => {
     const result = getSeasonBroadcastGuide(
       new Map([
         ["A", competitionRows],
         ["B", [manualRow]],
       ]),
     );
-    expect(result.answer).toBe(competitionAnswer + manualAnswer);
+    expect(result.answer).toBe(competitionAnswer + "一部の試合はJ SPORTS 1でも視聴できます（11月20日確認）。");
     expect(result.services.map((service) => service.serviceName)).toEqual([
       "J SPORTS（BS）",
       "J SPORTS 1",
@@ -356,7 +358,7 @@ describe("season broadcast scopes", () => {
       "DAZN",
     ]);
   });
-  it("retains both scope statements when the same service appears in both scopes", () => {
+  it("omits the additional clause when the same service appears in both scopes", () => {
     const manualDazn = {
       ...competitionRows[2]!,
       scope: "match" as const,
@@ -369,10 +371,7 @@ describe("season broadcast scopes", () => {
         ["B", [manualDazn]],
       ]),
     );
-    expect(result.answer).toBe(
-      competitionAnswer +
-        "掲載中の一部試合に視聴情報があります。対象試合の案内をご確認ください。確認済みのサービス: DAZN（2026-11-20確認）。",
-    );
+    expect(result.answer).toBe(competitionAnswer);
     expect(result.services).toHaveLength(3);
     expect(
       result.services.find((service) => service.serviceName === "DAZN")?.url,
@@ -390,6 +389,39 @@ describe("season broadcast scopes", () => {
         ["B", [manualRow]],
       ]),
     );
-    expect(result.answer).toBe(competitionAnswer + manualAnswer);
+    expect(result.answer).toBe(competitionAnswer + "一部の試合はJ SPORTS 1でも視聴できます（11月20日確認）。");
   });
+});
+
+describe("season match notes", () => {
+  const upcoming = [{ ...baseMatch, id: "a" }, { ...baseMatch, id: "b" }];
+  const rows: MatchBroadcast[] = [{
+    scope: "match", displayOrder: 10, kind: "tv", serviceName: "WOWOW",
+    sourceUrl: null, url: "https://example.test", verifiedAt: "2027-01-01T03:00:00Z",
+  }];
+  it("suppresses repeated broadcast groups when all upcoming matches share them", () => {
+    expect(getSeasonMatchNotes(upcoming, new Map([["a", rows], ["b", rows]]))).toEqual({
+      a: { broadcast: null, reason: null }, b: { broadcast: null, reason: null },
+    });
+  });
+  it("counts missing broadcasts as a group and excludes finished matches", () => {
+    expect(getSeasonMatchNotes(
+      [...upcoming, { ...baseMatch, id: "finished", status: "finished" }],
+      new Map([["a", rows], ["finished", rows]]),
+    )).toEqual({ a: { broadcast: "WOWOW", reason: null }, b: { broadcast: null, reason: null } });
+  });
+});
+
+it.each([
+  { start: "2027-02-05", end: "2027-03-13", incomplete: false, expected: ["2027-02-06", "2027-03-14"] },
+  { start: "2027-02-04", end: "2027-03-13", incomplete: false, expected: ["2027-02-04", "2027-03-13"] },
+  { start: "2027-02-05", end: "2027-03-12", incomplete: false, expected: ["2027-02-05", "2027-03-12"] },
+  { start: "2027-02-05", end: "2027-03-13", incomplete: true, expected: ["2027-02-05", "2027-03-13"] },
+])("chooses season dates for $start / $end with incomplete=$incomplete", ({ start, end, incomplete, expected }) => {
+  const matches = [
+    { ...baseMatch, kickoffAt: "2027-02-05T20:10:00Z" },
+    { ...baseMatch, kickoffAt: "2027-03-13T20:10:00Z" },
+    { ...baseMatch, kickoffAt: "2027-04-01T00:00:00Z", status: "cancelled" as const },
+  ];
+  expect(getSeasonDisplayDates(matches, start, end, incomplete)).toEqual(expected);
 });
