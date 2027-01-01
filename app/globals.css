@@ -1319,10 +1319,6 @@
   border-top: 1px solid var(--color-rule);
   padding-top: 24px;
 }
-.tl-scope .tl-calendar-subscribe {
-  border-left: 1px solid var(--color-brass);
-  background: #fffdf880;
-}
 @media (max-width: 699px) {
   .tl-scope .tl-calendar-title {
     flex-basis: 100%;

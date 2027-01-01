@@ -223,6 +223,10 @@ describe("TeamPage", () => {
       "_blank",
     );
     expect(container.querySelector("a a")).toBeNull();
+    expect(screen.getByRole("link", { name: "iPhone・Mac" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^webcal:.*\/team-bath\.ics$/),
+    );
   });
 
   it.each([
@@ -263,6 +267,7 @@ describe("TeamPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Bathを追う" })).toBeInTheDocument();
     expect(screen.queryByText("次戦")).not.toBeInTheDocument();
+    expect(screen.queryByText("iPhone・Mac")).not.toBeInTheDocument();
   });
 
   it("returns team metadata", async () => {

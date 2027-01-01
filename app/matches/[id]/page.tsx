@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 import { LangToggle } from "@/components/lang-toggle";
 import { MatchContentSection } from "@/components/match-content-section";
 import { MatchContentTrustStrip } from "@/components/match-content-trust-strip";
@@ -19,7 +20,9 @@ import { StandingsTable } from "@/components/standings-table";
 import { TouchlineMotion } from "@/components/touchline-motion";
 import { UserStateProvider } from "@/components/user-state-provider";
 import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
+import { JAPAN_SUBSCRIPTION, JAPAN_TEAM_SLUG } from "@/lib/calendar/subscribe";
 import { publishesMatchArticles } from "@/lib/competitions/article-policy";
+import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import { getPublishedContentForMatch } from "@/lib/db/queries/match-content";
 import { getMatchEventsForMatch } from "@/lib/db/queries/match-events";
 import { getMatchLineupsForMatch } from "@/lib/db/queries/match-lineups";
@@ -306,6 +309,21 @@ export default async function MatchDetailPage({
     match.competition,
     match.competition.season,
   );
+  const hasMoreMatchesInCompetition =
+    match.status === "scheduled" ||
+    match.status === "in_progress" ||
+    nextMatches.some(
+      (entry) => entry.match.competition.slug === match.competition.slug,
+    );
+  const calendarSubscription = isRetiredCompetitionFamily(
+    match.competition.family,
+  )
+    ? null
+    : [match.homeTeam.slug, match.awayTeam.slug].includes(JAPAN_TEAM_SLUG)
+      ? JAPAN_SUBSCRIPTION
+      : hasMoreMatchesInCompetition
+        ? { feed: match.competition.slug, subject: competitionTitle }
+        : null;
   const matchupTitle = `${match.homeTeam.name} 対 ${match.awayTeam.name}`;
   const pageUrl = `${SITE_URL}/matches/${id}`;
   const score =
@@ -671,6 +689,14 @@ export default async function MatchDetailPage({
               },
             ]}
           />
+
+          {calendarSubscription && (
+            <CalendarSubscribe
+              compact
+              location="match_detail"
+              subscription={calendarSubscription}
+            />
+          )}
 
           <MatchLineupsSection
             awayTeamName={match.awayTeam.name}

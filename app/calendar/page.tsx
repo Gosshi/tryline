@@ -2,10 +2,15 @@ import Link from "next/link";
 
 import { EmptyWeekMessage } from "@/components/calendar/empty-week-message";
 import { WeekSchedule } from "@/components/calendar/week-schedule";
+import { CalendarSubscribePicker } from "@/components/calendar-subscribe";
 import { IosAppCta } from "@/components/ios-app-cta";
 import { NewsletterSignup } from "@/components/newsletter-signup";
 import { ScheduleCoverageNotice } from "@/components/schedule-coverage-notice";
 import { TrackedLink } from "@/components/tracked-link";
+import {
+  getTeamSubscription,
+  LEAGUE_ONE_TEAM_SLUGS,
+} from "@/lib/calendar/subscribe";
 import { listCompetitionScheduleCoverage } from "@/lib/db/queries/competitions";
 import {
   getMatchesInRange,
@@ -14,6 +19,7 @@ import {
 import { getStandingPositionLookupForCompetitions } from "@/lib/db/queries/standings";
 import { selectCalendarFocusMatchId } from "@/lib/format/calendar-focus";
 import { formatCompetitionTitle } from "@/lib/format/competition";
+import { getTeamKitOrNull } from "@/lib/format/team-kit";
 import {
   addJstDays,
   formatJstWeekRangeLabel,
@@ -28,7 +34,14 @@ import type { Metadata } from "next";
 
 export const revalidate = 1800;
 
-const CALENDAR_TITLE = "今週の試合カレンダー｜海外ラグビー 日本時間";
+const CALENDAR_TITLE =
+  "今週のラグビー日程・放送予定｜日本代表・リーグワン・海外（日本時間）";
+const CALENDAR_DESCRIPTION =
+  "今週のラグビーの試合を、日本時間のキックオフ時刻と視聴方法つきで一覧にしています。日本代表・リーグワン・シックス・ネーションズなど。自分のカレンダーへの自動登録もできます。";
+
+const LEAGUE_ONE_SUBSCRIPTIONS = LEAGUE_ONE_TEAM_SLUGS.map((slug) =>
+  getTeamSubscription({ name: getTeamKitOrNull(slug)?.label ?? slug, slug }),
+);
 
 type CalendarSearchParams = {
   week?: string | string[];
@@ -62,10 +75,6 @@ function getCalendarHref(weekStartJst: string): string {
     : "/calendar?week=" + weekStartJst;
 }
 
-function getWebcalUrl(url: string): string {
-  return url.replace(/^https?:/, "webcal:");
-}
-
 export async function generateMetadata({
   searchParams,
 }: CalendarPageProps): Promise<Metadata> {
@@ -90,11 +99,9 @@ export async function generateMetadata({
 
   return {
     alternates: { canonical: SITE_URL + "/calendar" },
-    description:
-      "今週開催される海外ラグビーの試合を全大会横断で確認できます。JSTの曜日別にキックオフ時刻、状態、日本語レビュー・プレビューの有無をまとめています。",
+    description: CALENDAR_DESCRIPTION,
     openGraph: {
-      description:
-        "今週開催される海外ラグビーの試合を全大会横断で確認できます。JSTの曜日別にキックオフ時刻、状態、日本語レビュー・プレビューの有無をまとめています。",
+      description: CALENDAR_DESCRIPTION,
       images: [
         createCalendarOgImage({
           competitionCount,
@@ -153,7 +160,6 @@ export default async function CalendarPage({
   ).map(([, competition]) => competition);
   const previousWeek = addJstDays(range.weekStartJst, -7);
   const nextWeek = addJstDays(range.weekStartJst, 7);
-  const allCalendarFeedUrl = `${SITE_URL}/api/calendar/all.ics`;
   const incompleteCompetitionsOutsideSelectedWeek =
     incompleteCompetitions.filter(
       (competition) =>
@@ -191,7 +197,7 @@ export default async function CalendarPage({
                 </p>
                 <div
                   className="mt-3 flex flex-wrap gap-2"
-                  aria-label="週を移動"
+                  aria-label="週の移動とカレンダー登録"
                 >
                   <Link
                     className="inline-flex min-h-11 items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
@@ -211,6 +217,12 @@ export default async function CalendarPage({
                   >
                     翌週
                   </Link>
+                  <a
+                    className="inline-flex min-h-11 items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
+                    href="#subscribe"
+                  >
+                    カレンダーに追加
+                  </a>
                 </div>
               </div>
             </div>
@@ -257,30 +269,12 @@ export default async function CalendarPage({
       </section>
 
       <section className="tl-calendar-follow mx-auto max-w-6xl px-4 pb-10 sm:px-6 md:px-8">
-        <p className="max-w-2xl text-sm leading-6 text-[var(--color-ink-muted)]">
+        <CalendarSubscribePicker teams={LEAGUE_ONE_SUBSCRIPTIONS} />
+        <p className="mt-6 max-w-2xl text-sm leading-6 text-[var(--color-ink-muted)]">
           月曜 00:00 JST から翌月曜 00:00 JST
           までの試合を、全大会横断で曜日ごとにまとめています。レビュー・プレビューが公開済みの試合にはバッジが付きます。
         </p>
-        <div className="mt-6 grid gap-4 lg:grid-cols-3">
-          <div className="tl-calendar-subscribe border-l-4 border-[var(--color-accent)] bg-slate-50 px-4 py-4">
-            <p className="text-sm font-bold text-[var(--color-ink)]">
-              カレンダー購読
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link
-                className="inline-flex min-h-11 items-center rounded-full bg-[var(--color-accent)] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[var(--color-ink)]"
-                href={getWebcalUrl(allCalendarFeedUrl)}
-              >
-                全大会を購読
-              </Link>
-              <Link
-                className="inline-flex min-h-11 items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
-                href={allCalendarFeedUrl}
-              >
-                iCal URL
-              </Link>
-            </div>
-          </div>
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
           <NewsletterSignup source="calendar" />
           <IosAppCta surface="calendar" />
         </div>

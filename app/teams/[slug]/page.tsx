@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 import { FavoriteTeamFollowButton } from "@/components/favorite-team-follow-button";
 import { MatchCard } from "@/components/match-card";
 import { TeamBadge } from "@/components/team-badge";
 import { TeamPlayersSection } from "@/components/team-players-section";
 import { TeamStatsPanel } from "@/components/team-stats-panel";
 import { getUser, getUserProfile } from "@/lib/auth/server";
+import { getTeamSubscription } from "@/lib/calendar/subscribe";
 import { getMatchBroadcastsForMatches } from "@/lib/db/queries/match-broadcasts";
 import { getContentStatusMap } from "@/lib/db/queries/match-content";
 import { getPlayersByTeamSlug } from "@/lib/db/queries/players";
@@ -199,6 +201,15 @@ export default async function TeamPage({ params }: Props) {
                 ))}
               </div>
             </section>
+          )}
+          {upcomingMatches.length > 0 && (
+            <CalendarSubscribe
+              location="team_page"
+              subscription={getTeamSubscription({
+                name: data.team.nameJa ?? data.team.name,
+                slug: data.team.slug,
+              })}
+            />
           )}
           {stats && (
             <div className="tl-team-stats">

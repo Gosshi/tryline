@@ -875,7 +875,38 @@ describe("season page information architecture", () => {
     );
   });
 
-  it("links to the competition-specific iCal subscription", async () => {
+  it.each([
+    { family: "six-nations", shown: true, status: "scheduled" as const },
+    { family: "six-nations", shown: false, status: "finished" as const },
+    { family: "premiership", shown: false, status: "scheduled" as const },
+  ])(
+    "offers the calendar subscription only while matches remain ($family, $status)",
+    async ({ family, shown, status }) => {
+      const target = { ...competition, family, slug: `${family}-2027` };
+      competitionMocks.getCompetitionBySlug.mockResolvedValue(target);
+      matchesMocks.listMatchesForCompetition.mockResolvedValue([
+        { ...match, status },
+      ]);
+
+      render(
+        await SeasonPage({
+          params: Promise.resolve({ competition: family, season: "2027" }),
+        }),
+      );
+
+      const link = screen.queryByText("iPhone・Mac");
+      if (shown) {
+        expect(link).toHaveAttribute(
+          "href",
+          "webcal://www.trylinerugby.com/api/calendar/six-nations-2027.ics",
+        );
+      } else {
+        expect(link).toBeNull();
+      }
+    },
+  );
+
+  it("links to the weekly calendar", async () => {
     render(
       await SeasonPage({
         params: Promise.resolve({
@@ -885,18 +916,6 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(
-      screen.getByRole("link", { name: "この大会の日程をカレンダーに追加" }),
-    ).toHaveAttribute(
-      "href",
-      "webcal://www.trylinerugby.com/api/calendar/premiership-2025-26.ics",
-    );
-    expect(
-      screen.getByRole("link", { name: "iCal URL を開く" }),
-    ).toHaveAttribute(
-      "href",
-      "https://www.trylinerugby.com/api/calendar/premiership-2025-26.ics",
-    );
     expect(
       screen.getByRole("link", { name: "今週の全試合を見る →" }),
     ).toHaveAttribute("href", "/calendar");

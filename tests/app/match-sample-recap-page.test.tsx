@@ -605,6 +605,37 @@ describe("match sample recap page", () => {
     expect(authServerMocks.getUserProfile).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { family: "six-nations", feed: "team-japan", home: "japan", status: "finished" },
+    { family: "six-nations", feed: "six-nations-2027", home: "wales", status: "scheduled" },
+    { family: "six-nations", feed: null, home: "wales", status: "finished" },
+    { family: "urc", feed: null, home: "japan", status: "scheduled" },
+  ] as const)(
+    "offers the calendar feed $feed for $home in $family ($status)",
+    async ({ family, feed, home, status }) => {
+      setCommonMocks({
+        match: {
+          competition: {
+            ...match.competition,
+            family,
+            slug: `${family}-2027`,
+          },
+          homeTeam: { ...match.homeTeam, slug: home },
+          status,
+        },
+      });
+      render(
+        await MatchDetailPage({
+          params: Promise.resolve({ id: nonSampleMatchId }),
+        }),
+      );
+      const link = screen.queryByText("iPhone・Mac");
+      expect(link?.getAttribute("href")?.split("/").at(-1) ?? null).toBe(
+        feed && `${feed}.ics`,
+      );
+    },
+  );
+
   it("renders next matches and related recaps before lineups and chat", async () => {
     matchMocks.getNextMatchesForTeams.mockResolvedValue([
       {
