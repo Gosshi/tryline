@@ -1,12 +1,16 @@
 import Link from "next/link";
 
+import { EmptyWeekMessage } from "@/components/calendar/empty-week-message";
 import { WeekSchedule } from "@/components/calendar/week-schedule";
 import { IosAppCta } from "@/components/ios-app-cta";
 import { NewsletterSignup } from "@/components/newsletter-signup";
 import { ScheduleCoverageNotice } from "@/components/schedule-coverage-notice";
 import { TrackedLink } from "@/components/tracked-link";
 import { listCompetitionScheduleCoverage } from "@/lib/db/queries/competitions";
-import { getMatchesInRange } from "@/lib/db/queries/matches";
+import {
+  getMatchesInRange,
+  getNextUpcomingMatch,
+} from "@/lib/db/queries/matches";
 import { getStandingPositionLookupForCompetitions } from "@/lib/db/queries/standings";
 import { selectCalendarFocusMatchId } from "@/lib/format/calendar-focus";
 import { formatCompetitionTitle } from "@/lib/format/competition";
@@ -130,6 +134,7 @@ export default async function CalendarPage({
       getMatchesInRange(range.startUtcIso, range.endUtcIso),
       listCompetitionScheduleCoverage(),
     ]);
+  const nextMatch = matches.length === 0 ? await getNextUpcomingMatch() : null;
   const competitionIds = matches
     .map((match) => match.competition.id)
     .filter((id): id is string => Boolean(id));
@@ -245,7 +250,7 @@ export default async function CalendarPage({
           competitions={incompleteCompetitionsOutsideSelectedWeek}
         />
         <WeekSchedule
-          emptyMessage="この週に表示できる試合はありません。大会ページから過去シーズンの試合を確認できます。"
+          emptyMessage={<EmptyWeekMessage nextMatch={nextMatch} />}
           highlightMatchId={focusMatchId}
           matches={matches}
         />

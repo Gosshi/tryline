@@ -17,10 +17,10 @@ import { getTeamColor } from "@/lib/format/team-identity";
 import { formatVenueDisplay } from "@/lib/format/venue-timezone";
 
 import type { CalendarMatch } from "@/lib/db/queries/matches";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 type WeekScheduleProps = {
-  emptyMessage?: string;
+  emptyMessage?: ReactNode;
   highlightMatchId?: string | null;
   matches: CalendarMatch[];
 };
