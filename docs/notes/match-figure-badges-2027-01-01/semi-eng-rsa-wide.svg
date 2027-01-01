@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+<rect width="452" height="620" fill="#ffffff">
+</rect>
+<rect x="450" width="450" height="620" fill="#00553b">
+</rect>
+<rect y="372" width="900" height="300" fill="#2c6344">
+</rect>
+<path d="M0 392H900" stroke="#f5f2eb" stroke-width="10">
+</path>
+<path d="M264 58V392M636 58V392M264 199H636" fill="none" stroke="#f5f2eb" stroke-width="12">
+</path>
+<path d="M264 58V387M450 199H258" fill="none" stroke="#c8102e" stroke-width="12">
+</path>
+<path d="M636 58V387M450 199H642" fill="none" stroke="#ffb81c" stroke-width="12">
+</path>
+<path d="M450 392V526" stroke="#f5f2eb" stroke-width="2">
+</path>
+<text x="360" y="42" text-anchor="middle" font-family="'Noto Sans JP', sans-serif" font-weight="700" font-size="22" fill="#c8102e">イングランド</text>
+<text x="540" y="42" text-anchor="middle" font-family="'Noto Sans JP', sans-serif" font-weight="700" font-size="22" fill="#ffb81c">南アフリカ</text>
+<ellipse transform="translate(306 90) rotate(-18)" rx="26" ry="18.2" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="306" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">2</text>
+<ellipse transform="translate(362 90) rotate(-18)" rx="26" ry="18.2" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="362" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">10</text>
+<ellipse transform="translate(418 90) rotate(-18)" rx="26" ry="18.2" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="418" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">24</text>
+<ellipse transform="translate(362 146) rotate(-18)" rx="26" ry="18.2" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="362" y="154" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">38</text>
+<ellipse transform="translate(418 146) rotate(-18)" rx="26" ry="18.2" fill="#c8102e" stroke="#ffffff" stroke-width="2.5">
+</ellipse>
+<text x="418" y="154" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffffff">53</text>
+<text x="418" y="184" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#c8102e">DG</text>
+<ellipse transform="translate(482 90) rotate(-18)" rx="26" ry="18.2" fill="#ffb81c" stroke="#ffb81c" stroke-width="2.5">
+</ellipse>
+<text x="482" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">21</text>
+<ellipse transform="translate(538 90) rotate(-18)" rx="26" ry="18.2" fill="#ffb81c" stroke="#ffb81c" stroke-width="2.5">
+</ellipse>
+<text x="538" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">35</text>
+<ellipse transform="translate(594 90) rotate(-18)" rx="26" ry="18.2" fill="#ffb81c" stroke="#ffb81c" stroke-width="2.5">
+</ellipse>
+<text x="594" y="98" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">78</text>
+<ellipse transform="translate(484 426) rotate(-18)" rx="26" ry="18.2" fill="#ffb81c" stroke="#ffb81c" stroke-width="2.5">
+</ellipse>
+<text x="484" y="434" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#17191f">69</text>
+<text x="484" y="463" text-anchor="middle" font-family="Outfit, sans-serif" font-weight="700" font-size="22" fill="#ffcf5c">+2</text>
+<rect y="524" width="900" height="96" fill="#17191f">
+</rect>
+<path d="M438 574H462" stroke="#ffffff" stroke-width="8">
+</path>
+<text x="424" y="602" text-anchor="end" font-family="Outfit, sans-serif" font-weight="700" font-size="80" letter-spacing="-3" fill="#ffffff">15</text>
+<text x="474" y="602" text-anchor="start" font-family="Outfit, sans-serif" font-weight="700" font-size="80" letter-spacing="-3" fill="#ffffff">16</text>
+<svg x="297" y="247" width="126" height="84" viewBox="0 0 3 2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 513 342"><path fill="#FFF" d="M0 0h513v342H0z"/><path fill="#D80027" d="M0 136h513v70H0z"/><path fill="#D80027" d="M221.5 0h70v342h-70z"/></svg></svg>
+<rect x="297" y="247" width="126" height="84" fill="none" stroke="#ffffff" stroke-width="3"/>
+<rect x="295" y="245" width="130" height="88" fill="none" stroke="#17191f" stroke-width="1"/>
+<svg x="477" y="247" width="126" height="84" viewBox="0 0 3 2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 85.333 512 341.333"><path fill="#FFF" d="M0 85.337h512v341.326H0z"/><path d="M114.024 256.001 0 141.926v228.17z"/><path fill="#ffb915" d="M161.192 256 0 94.7v47.226l114.024 114.075L0 370.096v47.138z"/><path fill="#007847" d="M509.833 289.391c.058-.44.804-.878 2.167-1.318v-65.464H222.602L85.33 85.337H0V94.7L161.192 256 0 417.234v9.429h85.33l137.272-137.272h287.231z"/><path fill="#000c8a" d="M503.181 322.783H236.433l-103.881 103.88H512v-103.88z"/><path fill="#e1392d" d="M503.181 189.217H512V85.337H132.552l103.881 103.88z"/></svg></svg>
+<rect x="477" y="247" width="126" height="84" fill="none" stroke="#ffffff" stroke-width="3"/>
+<rect x="475" y="245" width="130" height="88" fill="none" stroke="#17191f" stroke-width="1"/>
+</svg>
