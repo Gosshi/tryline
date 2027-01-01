@@ -14,6 +14,7 @@ import { PremiumUpsellBanner } from "@/components/premium-upsell-banner";
 import { ScheduleCoverageNotice } from "@/components/schedule-coverage-notice";
 import { SeasonMatchGroups } from "@/components/season-match-groups";
 import { SeasonSwitcher } from "@/components/season-switcher";
+import { SeasonWatchGuide } from "@/components/season-watch-guide";
 import { StandingsTable } from "@/components/standings-table";
 import { TouchlineMotion } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
@@ -60,9 +61,12 @@ import {
   getLeaderLabel,
   getMatchLabel,
   getSeasonBroadcastGuide,
+  getSeasonDisplayDates,
+  getSeasonMatchNotes,
   isJapanMatch,
   selectStandingsExcerpt,
 } from "@/lib/format/season-summary";
+import { getWatchReasons } from "@/lib/format/watch-reasons";
 import { isSeasonNotStarted } from "@/lib/season-standings";
 import { createCompetitionOgImage } from "@/lib/seo/og-image";
 import { SITE_URL } from "@/lib/site";
@@ -494,14 +498,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   ]);
   const matchIds = matches.map((match) => match.id);
   const contentStatusMap = await getContentStatusForMatches(matchIds);
+  const hubState = getCompetitionHubState(matches);
   const metadataCopy = getCompetitionHubMetadataCopy({
     hasRecap: Object.values(contentStatusMap).some((status) => status.hasRecap),
     hasStandings: standings.length > 0,
-    state: getCompetitionHubState(matches),
+    state: hubState,
   });
   const competitionTitle = formatCompetitionTitle(comp, comp.season);
   const teams = getCompetitionMetadataTeams(matches, standings);
-  const title = formatMetadataTitle(
+  let title = formatMetadataTitle(
     competitionTitle,
     metadataCopy.title,
     teams,
@@ -538,7 +543,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const broadcastsByMatch = await getMatchBroadcastsForMatches(matchIds);
     const broadcastSentence =
       formatCompetitionBroadcastSentence(broadcastsByMatch);
-    if (broadcastSentence) description += broadcastSentence;
+    if (broadcastSentence) {
+      description += broadcastSentence;
+      if (hubState === "pre") {
+        title = formatMetadataTitle(competitionTitle, "日程・放送予定・見どころ", teams);
+      }
+    }
   } catch (error) {
     console.error(
       "[competition-season-metadata] Failed to load broadcasts",
@@ -648,7 +658,10 @@ export default async function SeasonPage({ params }: Props) {
     (status) => status.hasPreview || status.hasRecap,
   );
   const groupedMatches = groupMatchesByRound(matches);
-  const dateRange = formatDateRange(comp.startDate, comp.endDate);
+  const hubState = getCompetitionHubState(matches);
+  const showWatchGuide =
+    seasonBroadcastGuide.services.length > 0 && (hubState === "pre" || hubState === "active");
+  const showGuideSection = !showWatchGuide || Boolean(guide?.guideJa?.trim());
   const family = comp.family;
   const accentColor = getCompetitionFamilyColor(family);
   const pageUrl = `${SITE_URL}/c/${competition}/${season}`;
@@ -717,6 +730,30 @@ export default async function SeasonPage({ params }: Props) {
   const hasIncompleteScheduleCoverage = hasMissingScheduleData(
     incompleteScheduleCoverage,
   );
+  const dateRange = formatDateRange(
+    ...getSeasonDisplayDates(matches, comp.startDate, comp.endDate, hasIncompleteScheduleCoverage),
+  );
+  let reasons: Record<string, string> = {};
+  if (family === "six-nations" && matches.some((match) => match.status === "scheduled")) {
+    const seasonIndex = seasons.findIndex((entry) => entry.slug === comp.slug);
+    const previousSeason = seasonIndex >= 0 ? seasons[seasonIndex + 1] : undefined;
+    const [previous, rwc] = await Promise.allSettled([
+      previousSeason ? listMatchesForCompetition(previousSeason.slug) : Promise.resolve([]),
+      listMatchesForCompetition("rwc-2027"),
+    ]);
+    if (previous.status === "rejected" || rwc.status === "rejected") {
+      console.error("[season-watch-guide] Failed to load watch reasons", {
+        previous: previous.status === "rejected" ? previous.reason : undefined,
+        rwc: rwc.status === "rejected" ? rwc.reason : undefined,
+      });
+    }
+    reasons = getWatchReasons({
+      matches,
+      previousSeasonMatches: previous.status === "fulfilled" ? previous.value : [],
+      rwcMatches: rwc.status === "fulfilled" ? rwc.value : [],
+    });
+  }
+  const matchNotes = getSeasonMatchNotes(matches, broadcastsByMatch, reasons);
   const nextMatchJst = nextMatch
     ? formatMatchKickoffJst(nextMatch.kickoffAt, nextMatch.kickoffTimeTbd)
     : null;
@@ -891,7 +928,24 @@ export default async function SeasonPage({ params }: Props) {
                   </p>
                 </div>
               )}
-              {seasonProgress && (
+              {seasonProgress && (hubState === "pre" && nextMatch ? (
+                <div className="px-5 py-2 sm:px-0 sm:py-3">
+                  <p className="text-[10px] font-bold tracking-[0.18em] text-white/60">開幕戦</p>
+                  <TrackedLink
+                    analytics={{
+                      cta_id: "hub_hero_opening_match",
+                      cta_location: "hub_hero",
+                      destination: "match",
+                      match_id: nextMatch.id,
+                    }}
+                    className="inline-flex min-h-11 flex-col justify-center text-sm font-bold text-white underline underline-offset-4"
+                    href={`/matches/${nextMatch.id}`}
+                  >
+                    <span>{getMatchLabel(nextMatch)}</span>
+                    <span className="text-xs font-medium text-white/80">{nextMatchJst}</span>
+                  </TrackedLink>
+                </div>
+              ) : (
                 <div className="px-5 py-2 sm:px-0 sm:py-3">
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
                     進行
@@ -909,10 +963,14 @@ export default async function SeasonPage({ params }: Props) {
                     />
                   </div>
                 </div>
-              )}
+              ))}
             </div>
           )}
         </header>
+
+        {showWatchGuide && (
+          <SeasonWatchGuide competitionSlug={competition} guide={seasonBroadcastGuide} season={season} />
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           <CompetitionCalendarLinks
@@ -959,12 +1017,14 @@ export default async function SeasonPage({ params }: Props) {
               {seasonNotStarted ? "参加チーム" : "順位"}
             </a>
           )}
-          <a
-            className="inline-flex min-h-11 shrink-0 items-center px-1 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
-            href="#guide"
-          >
-            大会ガイド
-          </a>
+          {showGuideSection && (
+            <a
+              className="inline-flex min-h-11 shrink-0 items-center px-1 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
+              href="#guide"
+            >
+              大会ガイド
+            </a>
+          )}
         </nav>
 
         <JapanMatchesBlock
@@ -1063,6 +1123,7 @@ export default async function SeasonPage({ params }: Props) {
                   family={family}
                   groupedMatches={groupedMatches}
                   initialNow={new Date().toISOString()}
+                  matchNotes={matchNotes}
                   roundHubBasePath={`/c/${competition}/${season}`}
                 />
                 <TrackedLink
@@ -1134,42 +1195,47 @@ export default async function SeasonPage({ params }: Props) {
 
         <NewsletterSignup source="competition" />
 
-        <div
-          className="rounded-[var(--radius-md)] bg-white p-5 shadow-[var(--shadow-soft)] sm:p-6"
-          id="guide"
-        >
-          <section aria-labelledby="season-broadcast-guide-heading">
-            <h2
-              className="font-heading text-2xl font-extrabold text-[var(--color-ink)]"
-              id="season-broadcast-guide-heading"
-            >
-              日本での視聴方法
-            </h2>
-            <p className="mt-2 text-sm leading-7 text-[var(--color-ink-muted)]">
-              {seasonBroadcastGuide.answer}
-              {seasonBroadcastGuide.services.length === 0 &&
-                guide?.sourceUrl && (
-                  <>
-                    {" "}
-                    <a
-                      className="text-[var(--color-accent)] underline underline-offset-4"
-                      href={guide.sourceUrl}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
-                      大会公式サイト
-                    </a>
-                  </>
-                )}
-            </p>
-          </section>
-          <CompetitionViewingGuide
-            broadcastServices={seasonBroadcastGuide.services}
-            markdown={guide?.guideJa ?? null}
-            sourceUrl={guide?.sourceUrl ?? null}
-            verifiedAt={guide?.verifiedAt ?? null}
-          />
-        </div>
+        {showGuideSection && (
+          <div
+            className="rounded-[var(--radius-md)] bg-white p-5 shadow-[var(--shadow-soft)] sm:p-6"
+            id="guide"
+          >
+            {!showWatchGuide && (
+              <section aria-labelledby="season-broadcast-guide-heading">
+                <h2
+                  className="font-heading text-2xl font-extrabold text-[var(--color-ink)]"
+                  id="season-broadcast-guide-heading"
+                >
+                  日本での視聴方法
+                </h2>
+                <p className="mt-2 text-sm leading-7 text-[var(--color-ink-muted)]">
+                  {seasonBroadcastGuide.answer}
+                  {seasonBroadcastGuide.services.length === 0 &&
+                    guide?.sourceUrl && (
+                      <>
+                        {" "}
+                        <a
+                          className="text-[var(--color-accent)] underline underline-offset-4"
+                          href={guide.sourceUrl}
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          大会公式サイト
+                        </a>
+                      </>
+                    )}
+                </p>
+              </section>
+            )}
+            <CompetitionViewingGuide
+              broadcastServices={seasonBroadcastGuide.services}
+              hideBroadcastServices={showWatchGuide}
+              markdown={guide?.guideJa ?? null}
+              sourceUrl={guide?.sourceUrl ?? null}
+              verifiedAt={guide?.verifiedAt ?? null}
+            />
+          </div>
+        )}
       </div>
     </TouchlineMotion>
   );

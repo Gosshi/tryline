@@ -70,15 +70,18 @@ export function formatCompetitionBroadcastSentence(
       .filter((broadcast) => broadcast.scope === "competition"),
   );
   if (broadcasts.length === 0) return null;
+  return `${broadcasts.map((broadcast) => broadcast.serviceName).join("・")}で全試合を視聴できます（${latestBroadcastDate(broadcasts)}確認）。`;
+}
+
+function latestBroadcastDate(broadcasts: MatchBroadcast[]): string {
   const latestVerifiedAt = Math.max(
     ...broadcasts.map((broadcast) => Date.parse(broadcast.verifiedAt)),
   );
-  const verifiedDate = new Intl.DateTimeFormat("ja-JP", {
+  return new Intl.DateTimeFormat("ja-JP", {
     timeZone: "Asia/Tokyo",
     month: "long",
     day: "numeric",
   }).format(new Date(latestVerifiedAt));
-  return `${broadcasts.map((broadcast) => broadcast.serviceName).join("・")}で全試合を視聴できます（${verifiedDate}確認）。`;
 }
 
 export function getSeasonBroadcastGuide(
@@ -103,8 +106,18 @@ export function getSeasonBroadcastGuide(
     answers.push(
       `このシーズンは${competitionSentence}試合ごとのチャンネルや配信ページは各サービスの番組表でご確認ください。`,
     );
-  }
-  if (matchBroadcasts.length > 0) {
+    const competitionServices = new Set(
+      rows.filter((row) => row.scope === "competition").map((row) => row.serviceName),
+    );
+    const additionalServices = matchBroadcasts.filter(
+      (row) => !competitionServices.has(row.serviceName),
+    );
+    if (additionalServices.length > 0) {
+      answers.push(
+        `一部の試合は${additionalServices.map((row) => row.serviceName).join("・")}でも視聴できます（${latestBroadcastDate(additionalServices)}確認）。`,
+      );
+    }
+  } else if (matchBroadcasts.length > 0) {
     answers.push(
       `掲載中の一部試合に視聴情報があります。対象試合の案内をご確認ください。確認済みのサービス: ${matchBroadcasts
         .map(
@@ -123,6 +136,58 @@ export function getSeasonBroadcastGuide(
       url,
     })),
   };
+}
+
+export type SeasonMatchNote = {
+  broadcast: string | null;
+  reason: string | null;
+};
+
+export function getSeasonMatchNotes(
+  matches: MatchListItem[],
+  broadcastsByMatch: Map<string, MatchBroadcast[]>,
+  reasons: Record<string, string> = {},
+): Record<string, SeasonMatchNote> {
+  const upcoming = matches.filter(
+    (match) => match.status === "scheduled" || match.status === "in_progress",
+  );
+  const servicesByMatch = upcoming.map((match) =>
+    getLatestBroadcastServices(broadcastsByMatch.get(match.id) ?? [])
+      .map((service) => service.serviceName),
+  );
+  const hasDifferentGroups = new Set(
+    servicesByMatch.map((services) => JSON.stringify([...services].sort())),
+  ).size > 1;
+
+  return Object.fromEntries(upcoming.map((match, index) => [
+    match.id,
+    {
+      broadcast: hasDifferentGroups ? servicesByMatch[index]!.join("・") || null : null,
+      reason: reasons[match.id] ?? null,
+    },
+  ]));
+}
+
+export function getSeasonDisplayDates(
+  matches: MatchListItem[],
+  startDate: string | null,
+  endDate: string | null,
+  hasIncompleteScheduleCoverage: boolean,
+): [string | null, string | null] {
+  const original: [string | null, string | null] = [startDate, endDate];
+  if (hasIncompleteScheduleCoverage || !startDate || !endDate) return original;
+
+  const dates = matches
+    .filter((match) => match.status !== "cancelled")
+    .map((match) => formatKickoffJstDate(match.kickoffAt).slice(0, 10))
+    .sort();
+  const first = dates[0];
+  const last = dates.at(-1);
+  const withinOneDay = (a: string, b: string) =>
+    Math.abs(Date.parse(a) - Date.parse(b)) <= 86_400_000;
+  return first && last && withinOneDay(first, startDate) && withinOneDay(last, endDate)
+    ? [first, last]
+    : original;
 }
 
 export function isJapanMatch(match: MatchListItem): boolean {

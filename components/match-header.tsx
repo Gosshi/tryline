@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
 import { MotionNumber } from "@/components/touchline-motion";
-import { formatBroadcastVerifiedDate } from "@/lib/format/broadcast";
+import { formatBroadcastVerifiedDate, getBroadcastKindLabel } from "@/lib/format/broadcast";
 import { formatCompetitionTitle } from "@/lib/format/competition";
 import {
   formatKickoffJst,
@@ -42,10 +42,6 @@ function buildYouTubeSearchUrl(
   const query = `${homeTeamName} vs ${awayTeamName} ${year} highlights`;
 
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
-}
-
-function getBroadcastKindLabel(kind: MatchBroadcast["kind"]): string {
-  return kind === "tv" ? "放送" : "配信";
 }
 
 function getTeamForegroundColor(color: string): string {

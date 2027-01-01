@@ -102,6 +102,24 @@ function buildPoolGroup(
 }
 
 describe("season match groups", () => {
+  it("passes each match note to its own row", () => {
+    render(
+      <SeasonMatchGroups
+        contentStatusMap={{}}
+        groupedMatches={[buildGroup(1, "2027-02-05T20:10:00.000Z")]}
+        initialNow="2027-01-01T00:00:00.000Z"
+        matchNotes={{
+          "1": { broadcast: "Lemino", reason: "前回大会は3点差の接戦" },
+          other: { broadcast: "別サービス", reason: null },
+        }}
+      />,
+    );
+    const row = screen.getByRole("link", { name: /Home 1/ });
+    expect(row).toHaveTextContent("前回大会は3点差の接戦");
+    expect(row).toHaveTextContent("視聴: Lemino");
+    expect(screen.queryByText(/別サービス/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ["top-14", 42],
     ["pnc", 5],

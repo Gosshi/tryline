@@ -328,3 +328,15 @@ describe("MatchCard", () => {
     );
   });
 });
+
+it("renders the watch reason before the broadcaster inside the single match link", () => {
+  const { container } = render(<MatchCard
+    match={baseMatch}
+    layout="row"
+    note={{ reason: "前回大会は3点差の接戦", broadcast: "WOWOWライブ・Lemino" }}
+  />);
+  const link = screen.getByRole("link");
+  expect(link).toHaveTextContent("前回大会は3点差の接戦視聴: WOWOWライブ・Lemino");
+  expect(container.querySelectorAll("a")).toHaveLength(1);
+  expect(link.querySelector("a, button")).toBeNull();
+});

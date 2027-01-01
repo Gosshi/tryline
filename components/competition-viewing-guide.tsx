@@ -9,6 +9,7 @@ type CompetitionViewingGuideProps = {
     serviceName: string;
     url: string;
   }>;
+  hideBroadcastServices?: boolean;
   markdown: string | null;
   sourceUrl?: string | null;
   verifiedAt?: string | null;
@@ -224,13 +225,14 @@ function formatVerifiedDate(value: string) {
 
 export function CompetitionViewingGuide({
   broadcastServices = [],
+  hideBroadcastServices = false,
   markdown,
   sourceUrl,
   verifiedAt,
 }: CompetitionViewingGuideProps) {
   const rawContent = markdown?.trim();
 
-  if (!rawContent && broadcastServices.length === 0) {
+  if (!rawContent && (hideBroadcastServices || broadcastServices.length === 0)) {
     return null;
   }
 
@@ -242,8 +244,7 @@ export function CompetitionViewingGuide({
 
   if (
     !normalized.content &&
-    !normalized.removed &&
-    broadcastServices.length === 0
+    (hideBroadcastServices || (!normalized.removed && broadcastServices.length === 0))
   ) {
     return null;
   }
@@ -274,7 +275,7 @@ export function CompetitionViewingGuide({
           )}
         </p>
       )}
-      {broadcastServices.length > 0 ? (
+      {hideBroadcastServices ? null : broadcastServices.length > 0 ? (
         <section
           aria-labelledby="broadcast-services-heading"
           className="rounded-lg border border-slate-200 bg-slate-50 p-4"
