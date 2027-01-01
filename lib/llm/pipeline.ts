@@ -4,6 +4,7 @@ import {
   PUBLIC_DATA_CACHE_TAGS,
   revalidatePublicData,
 } from "@/lib/cache/public-data";
+import { isScheduleOnlyCompetitionFamily } from "@/lib/competitions/article-policy";
 import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import {
   buildAllowedPersonEntities,
@@ -149,6 +150,7 @@ export type PipelineResult = {
     | "events_unavailable"
     | "score_mismatch"
     | "competition_retired"
+    | "competition_schedule_only"
     | "match_finished";
   trial?: PipelineTrialDetails;
 };
@@ -234,6 +236,9 @@ export async function loadQualityGateInput(
   if (error) throw error;
   if (isRetiredCompetitionFamily(match?.competition?.family)) {
     return { skipReason: "competition_retired" };
+  }
+  if (isScheduleOnlyCompetitionFamily(match?.competition?.family)) {
+    return { skipReason: "competition_schedule_only" };
   }
   const assembled = await assembleMatchContentInput(matchId, language, contentType);
   if (contentType === "recap" && assembled.eventIntegrity?.status === "mismatch") {
@@ -387,6 +392,9 @@ export async function generateMatchContent(
   if (matchError) throw matchError;
   if (isRetiredCompetitionFamily(match?.competition?.family)) {
     return { status: "skipped", skipReason: "competition_retired", qa: null, matchId, contentType };
+  }
+  if (isScheduleOnlyCompetitionFamily(match?.competition?.family)) {
+    return { status: "skipped", skipReason: "competition_schedule_only", qa: null, matchId, contentType };
   }
   if (contentType === "preview" && match?.status === "finished") {
     return {

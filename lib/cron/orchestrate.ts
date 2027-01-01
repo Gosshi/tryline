@@ -1,4 +1,4 @@
-import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
+import { publishesMatchArticles } from "@/lib/competitions/article-policy";
 import { chunkArray } from "@/lib/db/pagination";
 
 import {
@@ -127,7 +127,7 @@ export async function getMatchIdsMissingContent(params: {
   kickoffLt?: string;
   kickoffLte?: string;
   orderByKickoff?: "asc" | "desc";
-}): Promise<{ eligibleMatches: MatchCandidate[]; skippedCount: number; retiredSkippedCount: number }> {
+}): Promise<{ eligibleMatches: MatchCandidate[]; skippedCount: number; articleFreeSkippedCount: number }> {
   let matchQuery = params.db
     .from("matches")
     .select("id, kickoff_at, competition:competitions!matches_competition_id_fkey (family)")
@@ -159,16 +159,16 @@ export async function getMatchIdsMissingContent(params: {
 
   const candidates = (matches ?? []) as unknown as MatchCandidate[];
   const allMatches = candidates.filter(
-    (match) => !isRetiredCompetitionFamily(firstRelation(match.competition)?.family),
+    (match) => publishesMatchArticles(firstRelation(match.competition)?.family),
   );
-  const retiredSkippedCount = candidates.length - allMatches.length;
+  const articleFreeSkippedCount = candidates.length - allMatches.length;
   const allMatchIds = allMatches.map((match) => match.id);
 
   if (allMatchIds.length === 0) {
     return {
       eligibleMatches: [] as MatchCandidate[],
       skippedCount: 0,
-      retiredSkippedCount,
+      articleFreeSkippedCount,
     };
   }
 
@@ -200,7 +200,7 @@ export async function getMatchIdsMissingContent(params: {
 
   return {
     eligibleMatches,
-    retiredSkippedCount,
+    articleFreeSkippedCount,
     skippedCount: allMatchIds.length - eligibleMatches.length,
   };
 }
@@ -371,10 +371,10 @@ export async function runOrchestrate(
     kickoffLte: recapCandidateUpperBound(now),
     orderByKickoff: "desc",
   });
-  console.info("[orchestrate] retired competitions", {
-    retiredSkippedCount: previewCandidates.retiredSkippedCount + recapCandidates.retiredSkippedCount,
-    preview: previewCandidates.retiredSkippedCount,
-    recap: recapCandidates.retiredSkippedCount,
+  console.info("[orchestrate] competitions without articles", {
+    articleFreeSkippedCount: previewCandidates.articleFreeSkippedCount + recapCandidates.articleFreeSkippedCount,
+    preview: previewCandidates.articleFreeSkippedCount,
+    recap: recapCandidates.articleFreeSkippedCount,
   });
   const recapEventLookupMatches = recapCandidates.eligibleMatches.slice(
     0,

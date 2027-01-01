@@ -1298,11 +1298,11 @@ describe("runOrchestrate", () => {
   });
 });
 
-it("excludes retired candidates before querying existing content and counts them separately", async () => {
-  const db = createMockDb({ scheduledIds: ["premiership-1", "urc-1", "active"], finishedIds: [], competitionFamilies: { "premiership-1": "premiership", "urc-1": "urc", active: "league-one" } });
+it("excludes retired and schedule-only candidates before querying existing content and counts them separately", async () => {
+  const db = createMockDb({ scheduledIds: ["premiership-1", "urc-1", "super-rugby-1", "active"], finishedIds: [], competitionFamilies: { "premiership-1": "premiership", "urc-1": "urc", "super-rugby-1": "super-rugby-pacific", active: "league-one" } });
   const result = await getMatchIdsMissingContent({ db, status: "scheduled", contentType: "preview" });
   expect(result.eligibleMatches.map(m => m.id)).toEqual(["active"]);
-  expect(result.retiredSkippedCount).toBe(2);
+  expect(result.articleFreeSkippedCount).toBe(3);
   expect(result.skippedCount).toBe(0);
   const query = db.from("match_content").select("match_id");
   expect(query.in).toHaveBeenCalledWith("match_id", ["active"]);

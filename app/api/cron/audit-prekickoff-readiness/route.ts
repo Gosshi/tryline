@@ -3,6 +3,7 @@ import {
   apiSuccess,
   PRIVATE_CACHE_CONTROL,
 } from "@/lib/api/v1/response";
+import { publishesMatchArticles } from "@/lib/competitions/article-policy";
 import { CronUnauthorizedError, assertCronAuthorized } from "@/lib/cron/auth";
 import { previewDueUpperBound } from "@/lib/cron/preview-window";
 import { getMatchesInRange } from "@/lib/db/queries/matches";
@@ -40,7 +41,11 @@ export async function POST(request: Request) {
   const matches = (await getMatchesInRange(
     now.toISOString(),
     previewDueUpperBound(now),
-  )).filter((match) => match.status === "scheduled");
+  )).filter(
+    (match) =>
+      match.status === "scheduled" &&
+      publishesMatchArticles(match.competition.family),
+  );
   const matchIds = matches.map((match) => match.id);
 
   if (matchIds.length === 0) {

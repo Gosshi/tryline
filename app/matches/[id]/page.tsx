@@ -19,6 +19,7 @@ import { StandingsTable } from "@/components/standings-table";
 import { TouchlineMotion } from "@/components/touchline-motion";
 import { UserStateProvider } from "@/components/user-state-provider";
 import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
+import { publishesMatchArticles } from "@/lib/competitions/article-policy";
 import { getPublishedContentForMatch } from "@/lib/db/queries/match-content";
 import { getMatchEventsForMatch } from "@/lib/db/queries/match-events";
 import { getMatchLineupsForMatch } from "@/lib/db/queries/match-lineups";
@@ -146,11 +147,14 @@ export async function generateMetadata({
     isScheduledPoolMatch && match.poolName
       ? `${match.competition.name} ${match.poolName}`
       : null;
+  const resultDescription = publishesMatchArticles(match.competition.family)
+    ? "試合結果・日本語レビュー"
+    : "試合結果";
   const description =
     match.status === "finished" && content.recap
       ? extractCoreSection(content.recap.contentMdJa)
       : match.status === "finished" && hasScore
-        ? `${match.homeTeam.name} ${match.homeScore}–${match.awayScore} ${match.awayTeam.name}（${competitionTitle}）の試合結果・日本語レビュー。`
+        ? `${match.homeTeam.name} ${match.homeScore}–${match.awayScore} ${match.awayTeam.name}（${competitionTitle}）の${resultDescription}。`
         : content.preview
           ? extractDescription(content.preview.contentMdJa)
           : isScheduledPoolMatch && poolTeams.length > 0
@@ -299,13 +303,16 @@ export default async function MatchDetailPage({
     match.homeScore !== null && match.awayScore !== null
       ? `${match.homeScore}–${match.awayScore}`
       : undefined;
+  const resultDescription = publishesMatchArticles(match.competition.family)
+    ? "試合結果・日本語レビュー"
+    : "試合結果";
   const description =
     match.status === "finished" && publishedContent.recap
       ? extractCoreSection(publishedContent.recap.contentMdJa)
       : match.status === "finished" &&
           match.homeScore !== null &&
           match.awayScore !== null
-        ? `${match.homeTeam.name} ${match.homeScore}–${match.awayScore} ${match.awayTeam.name}（${competitionTitle}）の試合結果・日本語レビュー。`
+        ? `${match.homeTeam.name} ${match.homeScore}–${match.awayScore} ${match.awayTeam.name}（${competitionTitle}）の${resultDescription}。`
         : publishedContent.preview
           ? extractDescription(publishedContent.preview.contentMdJa)
           : isScheduledPoolMatch && poolTeams.length > 0

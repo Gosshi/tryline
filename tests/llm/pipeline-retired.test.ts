@@ -51,6 +51,18 @@ describe("retired pipeline entry guard", () => {
       expect(mocks.openai).not.toHaveBeenCalled();
     },
   );
+  it("skips schedule-only competitions without LLM or assembly", async () => {
+    mocks.family = "super-rugby-pacific";
+    expect(await generateMatchContent("schedule-only", "recap")).toEqual({
+      status: "skipped",
+      skipReason: "competition_schedule_only",
+      qa: null,
+      matchId: "schedule-only",
+      contentType: "recap",
+    });
+    expect(mocks.assemble).not.toHaveBeenCalled();
+    expect(mocks.openai).not.toHaveBeenCalled();
+  });
   it("still assembles League One matches", async () => {
     mocks.family = "league-one";
     await expect(generateMatchContent("active", "preview")).rejects.toThrow(
