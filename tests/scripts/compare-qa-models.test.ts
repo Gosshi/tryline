@@ -193,7 +193,7 @@ beforeEach(() => {
               details.filters.find(([key]) => key === "id")?.[1] ?? "",
             )
               ? "top-14"
-              : "urc",
+              : "six-nations",
           },
         },
         error: null,

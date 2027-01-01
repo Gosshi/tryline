@@ -1,3 +1,4 @@
+import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import { getSupabaseServerClient } from "@/lib/db/server";
 import { upsertCompetitionStandings } from "@/lib/ingestion/standings";
 import { scrapeCompetitionStandings } from "@/lib/scrapers/wikipedia-standings";
@@ -52,7 +53,7 @@ type TeamDbRow = {
 
 export const WEEKLY_STANDINGS_FAMILIES: SupportedFamily[] = Array.from(
   SUPPORTED_FAMILIES,
-);
+).filter((family) => !isRetiredCompetitionFamily(family));
 
 async function loadLatestCompetition(
   family: SupportedFamily,

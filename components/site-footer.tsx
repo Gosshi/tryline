@@ -7,8 +7,6 @@ import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 export function SiteFooter() {
   const competitionLinks = [
     { href: "/c/six-nations", label: "Six Nations" },
-    { href: "/c/premiership", label: "Premiership" },
-    { href: "/c/urc", label: "URC" },
     { href: "/c/super-rugby-pacific", label: "Super Rugby Pacific" },
     { href: "/c/rugby-championship", label: "Rugby Championship" },
     { href: "/c/pnc", label: "Pacific Nations Cup" },

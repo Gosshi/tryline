@@ -83,10 +83,10 @@ function isFeaturedCompetitionMatch(
 export const metadata: Metadata = {
   alternates: { canonical: SITE_URL },
   description:
-    "Six Nations・Premiership・URC・リーグワンなど海外ラグビーの試合結果・順位表・日本語レビューを毎節お届け。英語情報を追い切れない週末も、日本語で試合の流れを深く追える試合コンパニオン。",
+    "Six Nations・Nations Championship・リーグワンなど海外ラグビーの試合結果・順位表・日本語レビューを毎節お届け。英語情報を追い切れない週末も、日本語で試合の流れを深く追える試合コンパニオン。",
   openGraph: {
     description:
-      "Six Nations・Premiership・URC・リーグワンなど海外ラグビーの試合結果・順位表・日本語レビューを毎節お届け。",
+      "Six Nations・Nations Championship・リーグワンなど海外ラグビーの試合結果・順位表・日本語レビューを毎節お届け。",
     images: [
       {
         height: 630,
@@ -321,7 +321,7 @@ export default async function HomePage() {
                 </h1>
                 <p className="mt-5 max-w-xl text-base leading-relaxed text-white/[0.85]">
                   {homepageWeekMatches.length > 0
-                    ? "PNC、Six Nations、Premiership、URC。週末に重なる試合を、日程・結果・順位・日本語レビューまでひとつの流れで確認できます。"
+                    ? "Six Nations、Nations Championship、リーグワン。週末に重なる試合を、日程・結果・順位・日本語レビューまでひとつの流れで確認できます。"
                     : "次のキックオフに備えて、日程と応援したいチームを確認。試合が始まれば、日本語レビューまでひとつの流れで追えます。"}
                 </p>
                 {homepageWeekMatches.length === 0 &&

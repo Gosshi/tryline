@@ -275,6 +275,29 @@ describe("/api/cron/weekly-digest", () => {
     expect(dbMock.selects).toHaveLength(1);
   });
 
+  it.each(["top-14", "premiership", "urc"])(
+    "leaves retired %s matches out of the digest",
+    async (family) => {
+      dbMock.rows = [
+        buildMatch(),
+        buildMatch({
+          competition: { family, name_ja: family },
+          home_team: { name: "Retired Club", name_ja: "撤退クラブ" },
+          id: "retired-match",
+        }),
+      ];
+
+      const { POST } = await import("@/app/api/cron/weekly-digest/route");
+      const response = await POST(
+        buildRequest({ Authorization: "Bearer test-cron-secret" }),
+      );
+
+      expect(await response.json()).toMatchObject({ matches: 1 });
+      expect(getUserPrompt()).toContain("アイルランド");
+      expect(getUserPrompt()).not.toContain("撤退クラブ");
+    },
+  );
+
   it("passes Japanese team names, events, and recap sourced facts to the prompt", async () => {
     dbMock.rows = [buildMatch()];
     dbMock.eventRows = [

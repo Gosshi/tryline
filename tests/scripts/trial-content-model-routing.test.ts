@@ -83,7 +83,7 @@ beforeEach(() => {
       gte: () => query,
       order: () => query,
       single: async () => ({
-        data: { competition: { family: "urc" } },
+        data: { competition: { family: "six-nations" } },
         error: null,
       }),
       maybeSingle: async () => ({ data: null, error: null }),

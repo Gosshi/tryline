@@ -461,7 +461,7 @@ describe("listCompetitionScheduleCoverage", () => {
     coverageQuery.not.mockResolvedValue({
       data: [
         {
-          family: "premiership",
+          family: "league-one",
           competition_standings: Array.from({ length: 10 }, (_, index) => ({
             team_id: `team-${index}`,
           })),
@@ -470,10 +470,10 @@ describe("listCompetitionScheduleCoverage", () => {
             { external_ids: { wikipedia_round: 2 } },
             { external_ids: { wikipedia_round: 18 } },
           ],
-          name: "Premiership Rugby",
+          name: "League One",
           name_ja: null,
           season: "2026-27",
-          slug: "premiership-2026-27",
+          slug: "league-one-2026-27",
           total_rounds: 18,
         },
       ],
@@ -486,14 +486,14 @@ describe("listCompetitionScheduleCoverage", () => {
 
     await expect(listCompetitionScheduleCoverage()).resolves.toEqual([
       {
-        family: "premiership",
+        family: "league-one",
         ingestedRoundCount: 3,
         missingFixtures: null,
         missingRounds: 15,
-        name: "Premiership Rugby",
+        name: "League One",
         nameJa: null,
         season: "2026-27",
-        slug: "premiership-2026-27",
+        slug: "league-one-2026-27",
         totalRounds: 18,
       },
     ]);

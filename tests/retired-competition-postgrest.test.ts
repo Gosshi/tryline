@@ -16,6 +16,10 @@ vi.mock("@/lib/db/public-server", () => ({
 }));
 
 import {
+  isRetiredCompetitionFamily,
+  RETIRED_COMPETITION_FAMILIES,
+} from "@/lib/competitions/retired";
+import {
   getNextUpcomingMatch,
   getRecentlyReviewedCompetitionGroups,
   getRecentlyReviewedFamilies,
@@ -26,6 +30,8 @@ import { ensureSupabaseTestEnvironment } from "./db/helpers";
 
 import type { Database } from "@/lib/db/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+const RETIRED_FILTER = `(${RETIRED_COMPETITION_FAMILIES.join(",")})`;
 
 type ReviewRow = {
   match_id: string;
@@ -40,7 +46,7 @@ const fixtures: { reviews: string[]; scheduled: string[] } = {
 const requests: URL[] = [];
 const counts = (rows: ReviewRow[]) =>
   Object.fromEntries(
-    ["top-14", "urc", "premiership", "league-one"].map((family) => [
+    ["top-14", "urc", "premiership", "league-one", "six-nations"].map((family) => [
       family,
       rows.filter((row) => row.match?.competition?.family === family).length,
     ]),
@@ -105,6 +111,7 @@ describe.skipIf(!process.env.CI)(
         ["urc", 2],
         ["premiership", 2],
         ["league-one", 2],
+        ["six-nations", 2],
       ] as const) {
         const { data: competition, error: competitionError } = await service
           .from("competitions")
@@ -171,7 +178,7 @@ describe.skipIf(!process.env.CI)(
         .from("match_content")
         .select(allJoins)
         .in("match_id", fixtures.reviews)
-        .not("match.competition.family", "in", "(top-14)")
+        .not("match.competition.family", "in", RETIRED_FILTER)
         .limit(40);
       if (filteredError) throw filteredError;
       expect(counts(baseline as ReviewRow[])).toEqual({
@@ -179,14 +186,16 @@ describe.skipIf(!process.env.CI)(
         urc: 2,
         premiership: 2,
         "league-one": 2,
+        "six-nations": 2,
       });
       expect(counts(filtered as ReviewRow[])).toEqual({
         "top-14": 0,
-        urc: 2,
-        premiership: 2,
+        urc: 0,
+        premiership: 0,
         "league-one": 2,
+        "six-nations": 2,
       });
-      expect(filtered).toHaveLength(6);
+      expect(filtered).toHaveLength(4);
 
       for (const select of [
         allJoins.replace(
@@ -202,15 +211,15 @@ describe.skipIf(!process.env.CI)(
           .from("match_content")
           .select(select)
           .in("match_id", fixtures.reviews)
-          .not("match.competition.family", "in", "(top-14)")
+          .not("match.competition.family", "in", RETIRED_FILTER)
           .limit(40);
         if (error) throw error;
-        expect(data).toHaveLength(12);
+        expect(data).toHaveLength(14);
         expect(
           (data as unknown as ReviewRow[]).filter(
             (row) => !row.match?.competition,
           ),
-        ).toHaveLength(6);
+        ).toHaveLength(10);
       }
 
       requests.length = 0;
@@ -220,7 +229,7 @@ describe.skipIf(!process.env.CI)(
       )!;
       expect(reviewRequest.searchParams.get("limit")).toBe("40");
       expect(reviewRequest.searchParams.get("match.competition.family")).toBe(
-        "not.in.(top-14)",
+        `not.in.${RETIRED_FILTER}`,
       );
       const groupedIds = groups.flatMap((group) => [
         group.hero.id,
@@ -228,9 +237,11 @@ describe.skipIf(!process.env.CI)(
       ]);
       expect(
         groupedIds.filter((id) => fixtures.reviews.includes(id)).sort(),
-      ).toEqual(fixtures.reviews.slice(6).sort());
+      ).toEqual(fixtures.reviews.slice(10).sort());
       expect(
-        groups.some((group) => group.competition.family === "top-14"),
+        groups.some((group) =>
+          isRetiredCompetitionFamily(group.competition.family),
+        ),
       ).toBe(false);
 
       requests.length = 0;
@@ -241,9 +252,9 @@ describe.skipIf(!process.env.CI)(
           .searchParams.get("limit"),
       ).toBe("50");
       expect(families.map((row) => row.family)).toEqual(
-        expect.arrayContaining(["urc", "premiership", "league-one"]),
+        expect.arrayContaining(["league-one", "six-nations"]),
       );
-      expect(families.some((row) => row.family === "top-14")).toBe(false);
+      expect(families.some((row) => isRetiredCompetitionFamily(row.family))).toBe(false);
 
       const { data: scheduled, error: scheduledError } = await client
         .from("matches")
@@ -255,7 +266,7 @@ describe.skipIf(!process.env.CI)(
         .order("kickoff_at", { ascending: true });
       if (scheduledError) throw scheduledError;
       const expected = scheduled.filter(
-        (row) => row.competition.family !== "top-14",
+        (row) => !isRetiredCompetitionFamily(row.competition.family),
       );
       requests.length = 0;
       expect((await getUpcomingMatches(5)).map((row) => row.id)).toEqual(
@@ -281,10 +292,10 @@ describe.skipIf(!process.env.CI)(
             "id,competition:competitions!matches_competition_id_fkey!inner(family)",
           )
           .in("id", fixtures.scheduled)
-          .not("competition.family", "in", "(top-14)");
+          .not("competition.family", "in", RETIRED_FILTER);
       if (activeScheduledError) throw activeScheduledError;
       expect(activeScheduled.map((row) => row.id).sort()).toEqual(
-        fixtures.scheduled.slice(6).sort(),
+        fixtures.scheduled.slice(10).sort(),
       );
       console.info(
         "[pr944-real-postgrest]",
@@ -292,8 +303,8 @@ describe.skipIf(!process.env.CI)(
           runtime: "CI localhost Supabase",
           baselineReviews: counts(baseline as ReviewRow[]),
           filteredReviews: counts(filtered as ReviewRow[]),
-          missingInnerParentRows: 12,
-          missingInnerNullRelations: 6,
+          missingInnerParentRows: 14,
+          missingInnerNullRelations: 10,
           activeScheduledFixtures: activeScheduled.length,
           productionLimits: {
             recentlyReviewed: 40,

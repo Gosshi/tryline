@@ -277,12 +277,17 @@ describe("season page information architecture", () => {
     ]);
   });
 
-  it.each(["top-14", "urc"])("shows the retirement notice only for a retired season: %s", async (family) => {
+  it.each([
+    ["top-14", "トップ14の記事更新は2026年11月で終了しました。これまでの試合結果と記事は引き続きご覧いただけます。"],
+    ["premiership", "プレミアシップの更新は2027年1月で終了しました。以降の試合結果・順位・記事は追加されません。これまでの試合結果と記事は引き続きご覧いただけます。"],
+    ["urc", "URCの更新は2027年1月で終了しました。以降の試合結果・順位・記事は追加されません。これまでの試合結果と記事は引き続きご覧いただけます。"],
+    ["league-one", null],
+  ])("shows the retirement notice only for a retired season: %s", async (family, notice) => {
     const comp = await competitionMocks.getCompetitionBySlug("urc-2026-27");
     competitionMocks.getCompetitionBySlug.mockResolvedValue({ ...comp, family, slug: `${family}-2026-27` });
     render(await SeasonPage({ params: Promise.resolve({ competition: family, season: "2026-27" }) }));
-    if (family === "top-14") expect(screen.getByText("トップ14の記事更新は2026年11月で終了しました。これまでの試合結果と記事は引き続きご覧いただけます。")).toBeInTheDocument();
-    else expect(screen.queryByText("トップ14の記事更新は2026年11月で終了しました。これまでの試合結果と記事は引き続きご覧いただけます。")).not.toBeInTheDocument();
+    if (notice) expect(screen.getByText(notice)).toBeInTheDocument();
+    else expect(screen.queryByText(/終了しました/)).not.toBeInTheDocument();
   });
 
   it.each([

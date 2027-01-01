@@ -80,6 +80,7 @@ vi.mock("@/lib/db/queries/match-broadcasts", () => ({
 vi.mock("@/lib/db/queries/standings", () => ({
   getStandingPositionLookupForCompetitions: async () => new Map(),
 }));
+import { RETIRED_COMPETITION_FAMILIES } from "@/lib/competitions/retired";
 import {
   listCompetitionScheduleCoverage,
   listFamilies,
@@ -128,9 +129,9 @@ function row(id: string, family: string) {
   };
 }
 const matches = [
-  ...Array.from({ length: 6 }, (_, i) => row(`top-${i}`, "top-14")),
-  row("urc-1", "urc"),
-  row("urc-2", "urc"),
+  ...Array.from({ length: 6 }, (_, i) => row(`retired-${i}`, RETIRED_COMPETITION_FAMILIES[i % 3]!)),
+  row("active-1", "league-one"),
+  row("active-2", "league-one"),
 ];
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -148,7 +149,7 @@ beforeEach(() => {
       generated_at: "2026-11-14T00:00:00Z",
       content_md: "Review",
     })),
-    competitions: ["top-14", "urc"].map((family) => ({
+    competitions: ["top-14", "premiership", "urc", "league-one"].map((family) => ({
       family,
       slug: `${family}-2026-27`,
       name: family,
@@ -164,37 +165,37 @@ describe("retired competitions in public queries", () => {
   it("getMatchesInRange excludes retired matches even for historical weeks", async () => {
     expect(
       (await getMatchesInRange("2025-01-01", "2025-01-08")).map((m) => m.id),
-    ).toEqual(["urc-1", "urc-2"]);
+    ).toEqual(["active-1", "active-2"]);
   });
   it("getUpcomingMatches filters before limit 5 despite six earlier retired matches", async () => {
     expect((await getUpcomingMatches(5)).map((m) => m.id)).toEqual([
-      "urc-1",
-      "urc-2",
+      "active-1",
+      "active-2",
     ]);
   });
   it("getNextUpcomingMatch finds an active match beyond the retired candidates", async () => {
-    expect((await getNextUpcomingMatch())?.id).toBe("urc-1");
+    expect((await getNextUpcomingMatch())?.id).toBe("active-1");
   });
   it("getRecentlyReviewedFamilies excludes retired families before its result limit", async () => {
     expect((await getRecentlyReviewedFamilies(5)).map((m) => m.family)).toEqual(
-      ["urc"],
+      ["league-one"],
     );
   });
   it("getRecentlyReviewedCompetitionGroups excludes retired groups", async () => {
     const groups = await getRecentlyReviewedCompetitionGroups();
-    expect(groups.map((g) => g.competition.family)).toEqual(["urc"]);
+    expect(groups.map((g) => g.competition.family)).toEqual(["league-one"]);
     expect([
       groups[0]?.hero.id,
       ...groups[0]!.compact.map((m) => m.id),
-    ]).toEqual(["urc-1", "urc-2"]);
+    ]).toEqual(["active-1", "active-2"]);
   });
   it("listCompetitionScheduleCoverage excludes retired families", async () => {
     expect(
       (await listCompetitionScheduleCoverage()).map((c) => c.family),
-    ).toEqual(["urc"]);
+    ).toEqual(["league-one"]);
   });
   it("listFamilies preserves the retired family for existing pages and APIs", async () => {
-    expect(await listFamilies()).toEqual(["top-14", "urc"]);
+    expect(await listFamilies()).toEqual(["league-one", "premiership", "top-14", "urc"]);
   });
 });
 
@@ -212,7 +213,7 @@ it("bounds the payload with DB-side retirement filters and inner joins", async (
             ? "competition.family"
             : "match.competition.family",
         operator: "in",
-        value: "(top-14)",
+        value: "(top-14,premiership,urc)",
       },
     ]);
     expect(query.select).toMatch(/competition:competitions![^()]*!inner\s*\(/);
