@@ -8,7 +8,7 @@ description: Discord文面と事実入力運用。「Discordに流す文面」�
 共通参照: [運用方針と測定基準](../today/references/operating-baseline.md)。
 
 送信はOwner。自動化の変更は仕様書を通してCodexへ渡す。
-- D027/PR #757でニュースリンク収集・その通知・コンテキストメニュー入力は停止済み。既存のrecap公開通知とops障害通知、Ownerのスラッシュコマンド事実入力は別機能であり、まとめて停止扱いしない。
+- D027/PR #757でニュースリンク収集・その通知・コンテキストメニュー入力は停止済み。D041で記事の公開通知も廃止決定（specs/fix-content-generation-waste.md）。ops障害通知、X投稿の催促、Ownerのスラッシュコマンド事実入力は別機能で残す。
 - D026の例外は`app/api/discord/interactions/route.ts`のURL存在確認に限定する。HEAD/必要時GETで本文を読まず確認する既存仕様を参照し、汎用ニュース取得に流用しない。
 - Ownerの手動事実は自動取得allowlistとは別の判断経路。URLが200でもその事実が載っているとは保証されないため、Ownerの確認内容と出典を対応づける。
 - 事実入力の候補には対象match_id、pre/postの区別、短い事実、出典URL、確認時刻を揃える。推測でDBに追加しない。
