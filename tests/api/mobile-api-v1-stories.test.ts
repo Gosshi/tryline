@@ -1,3 +1,9 @@
+const sales = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const matchesMock = vi.hoisted(() => ({
@@ -86,7 +92,19 @@ function match(overrides: Record<string, unknown> = {}) {
 }
 
 describe("GET /api/v1/stories", () => {
+  it("makes a recap with locked sections available to anonymous readers", async () => {
+    sales.enabled = undefined;
+    const { GET } = await import("@/app/api/v1/stories/route");
+    const response = await GET(new Request("http://localhost/api/v1/stories"));
+    const body = await response.json();
+    const item = body.data.matches[0].items.find((item: {type: string}) => item.type === "recap");
+    expect(item).toBeDefined();
+    expect(item.premium_required).toBe(false);
+    expect(JSON.stringify(body)).not.toContain(LOCKED_SECRET);
+  });
+
   beforeEach(() => {
+    sales.enabled = true;
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-17T03:00:00.000Z"));

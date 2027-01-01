@@ -7,6 +7,7 @@ import {
 import { getMobileUserProfile } from "@/lib/api/v1/server";
 import { getUserFromBearer, getSupabaseBearerClient } from "@/lib/auth/bearer";
 import { isProfilePremium } from "@/lib/auth/server";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { getPublishedContentForMatch } from "@/lib/db/queries/match-content";
 import { isUuid } from "@/lib/ids";
 import { splitRecapForPaywall } from "@/lib/match-content/markdown";
@@ -55,7 +56,7 @@ export async function GET(
   const recapSplit = content.recap
     ? splitRecapForPaywall(content.recap.contentMdJa)
     : null;
-  const canReadFullRecap = premium || sampleMatch;
+  const canReadFullRecap = !PREMIUM_SALES_ENABLED || premium || sampleMatch;
   const locked = Boolean(
     !canReadFullRecap && recapSplit?.hasLocked && recapSplit.lockedMd,
   );

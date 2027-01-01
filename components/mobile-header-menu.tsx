@@ -12,6 +12,7 @@ import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
 import { TrackedLink } from "@/components/tracked-link";
 import { UserMenu } from "@/components/user-menu";
 import { getClientUserState, type ClientUserState } from "@/lib/auth/client";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { getCompetitionFamilyColor } from "@/lib/format/competition";
 
 import type { TeamOption } from "@/components/team-picker";
@@ -203,7 +204,7 @@ export function MobileHeaderMenu({ allTeams }: MobileHeaderMenuProps) {
                     カレンダー
                   </Link>
                 </li>
-                {!userState.user && (
+                {PREMIUM_SALES_ENABLED && !userState.user && (
                   <li>
                     <TrackedLink
                       analytics={{

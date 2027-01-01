@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   userState: { user: null as { id: string } | null },
 }));
 
+vi.mock("@/lib/billing/paywall", () => ({ PREMIUM_SALES_ENABLED: true }));
+
 vi.mock("@/components/user-state-provider", () => ({
   useUserState: () => mocks.userState,
 }));

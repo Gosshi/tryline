@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 
+const sales = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
@@ -234,6 +240,12 @@ function listStaticCompetitionPageRoutes(
 }
 
 describe("season page information architecture", () => {
+  it("hides the Premium banner while sales are closed", async () => {
+    sales.enabled = undefined;
+    render(await SeasonPage({ params: Promise.resolve({ competition: "top-14", season: "2026-27" }) }));
+    expect(screen.queryByTestId("premium-upsell")).toBeNull();
+  });
+
   it("does not generate params owned by static competition routes", async () => {
     competitionMocks.listFamilies.mockResolvedValue(["rwc", "urc"]);
     competitionMocks.listSeasonsByFamily.mockImplementation(
@@ -391,6 +403,7 @@ describe("season page information architecture", () => {
   });
 
   beforeEach(() => {
+    sales.enabled = true;
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-02-01T00:00:00.000Z"));
     vi.clearAllMocks();

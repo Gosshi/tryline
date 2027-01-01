@@ -11,6 +11,7 @@ import { PremiumMatchChat } from "@/components/premium-match-chat";
 import { PremiumRecapSection } from "@/components/premium-recap-section";
 import { SampleRecapCta } from "@/components/sample-recap-cta";
 import { UserStateProvider } from "@/components/user-state-provider";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { getMatchEventsForMatch } from "@/lib/db/queries/match-events";
 import { getMatchLineupsForMatch } from "@/lib/db/queries/match-lineups";
 import {
@@ -133,7 +134,7 @@ export default async function MatchEnglishPage({
   const isSample = await isSampleMatch(id);
   const isFreeSampleRecap =
     isSample && englishContent.recap !== null;
-  const recapSplit = englishContent.recap
+  const recapSplit = PREMIUM_SALES_ENABLED && englishContent.recap
     ? splitRecapForPaywall(englishContent.recap.contentMdJa)
     : null;
   const freeRecapContent =
@@ -225,7 +226,7 @@ export default async function MatchEnglishPage({
                   language="en"
                   match={match}
                 />
-                <SampleRecapCta language="en" matchId={id} />
+                {PREMIUM_SALES_ENABLED && <SampleRecapCta language="en" matchId={id} />}
               </>
             ) : (
               <PremiumRecapSection

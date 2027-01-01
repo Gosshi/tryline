@@ -7,6 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PremiumUpsellBanner } from "@/components/premium-upsell-banner";
 
+// Preserve the existing sales-enabled pricing link contract.
+vi.mock("@/lib/billing/paywall", () => ({ PREMIUM_SALES_ENABLED: true }));
+
 describe("PremiumUpsellBanner", () => {
   afterEach(() => {
     cleanup();

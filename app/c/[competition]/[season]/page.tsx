@@ -17,6 +17,7 @@ import { SeasonSwitcher } from "@/components/season-switcher";
 import { StandingsTable } from "@/components/standings-table";
 import { TouchlineMotion } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { getCompetitionHeroImage } from "@/lib/competition-hero-images";
 import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import {
@@ -1076,7 +1077,7 @@ export default async function SeasonPage({ params }: Props) {
                 >
                   他の大会も含めた今週の試合 →
                 </TrackedLink>
-                {hasAnyContent && <PremiumUpsellBanner />}
+                {hasAnyContent && PREMIUM_SALES_ENABLED && <PremiumUpsellBanner />}
               </>
             )}
           </section>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Paywall } from "@/components/paywall";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 
 type Message = {
   content: string;
@@ -327,17 +328,23 @@ export function MatchChat({
       ) : (
         <>
           <p className="mb-3 text-sm font-semibold text-slate-700">
-            1問使用済み。続きは Premium で
+            {PREMIUM_SALES_ENABLED
+              ? "1問使用済み。続きは Premium で"
+              : "この試合で質問できるのは1問までです。"}
           </p>
-          <Paywall
-            contentType="chat"
-            isPremium={false}
-            isSample={isSample}
-            matchId={matchId}
-            viewerType={isLoggedIn ? "free" : "anonymous"}
-          >
+          {PREMIUM_SALES_ENABLED ? (
+            <Paywall
+              contentType="chat"
+              isPremium={false}
+              isSample={isSample}
+              matchId={matchId}
+              viewerType={isLoggedIn ? "free" : "anonymous"}
+            >
+              <MatchChatPanel disabled matchId={matchId} />
+            </Paywall>
+          ) : (
             <MatchChatPanel disabled matchId={matchId} />
-          </Paywall>
+          )}
           {showSamples && <SampleQaList />}
         </>
       )}

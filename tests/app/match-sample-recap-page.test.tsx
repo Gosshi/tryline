@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 
+const sales = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -239,11 +245,36 @@ function setCommonMocks(params: {
 }
 
 describe("match sample recap page", () => {
+  it.each(["ja", "en"])("server-renders formerly locked paragraphs for anonymous %s readers", async (language) => {
+    sales.enabled = undefined;
+    setCommonMocks({ id: nonSampleMatchId });
+    matchMocks.getMatchContentEn.mockResolvedValue({ preview: null, recap: sampleRecap });
+    const { default: Page } = language === "ja"
+      ? await import("@/app/matches/[id]/page")
+      : await import("@/app/matches/[id]/en/page");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ id: nonSampleMatchId }) }));
+    expect(html).toContain("サンプル全文だけに含まれる終盤分析。");
+    expect(html).not.toContain("他の試合も");
+    expect(premiumRecapMocks.PremiumRecapSection).toHaveBeenCalledWith(expect.objectContaining({ hasLockedContent: false, nextLockedHeading: null }), undefined);
+  });
+  it.each(["ja", "en"])("does not advertise Premium after the %s sample recap", async (language) => {
+    sales.enabled = undefined;
+    matchMocks.getMatchContentEn.mockResolvedValue({ preview: null, recap: sampleRecap });
+    const { default: Page } = language === "ja"
+      ? await import("@/app/matches/[id]/page")
+      : await import("@/app/matches/[id]/en/page");
+    render(await Page({ params: Promise.resolve({ id: sampleMatchId }) }));
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
+    expect(screen.getByText(/サンプル全文だけに含まれる終盤分析/)).toBeInTheDocument();
+  });
+
   afterEach(() => {
     cleanup();
   });
 
   beforeEach(() => {
+    sales.enabled = true;
     vi.clearAllMocks();
     setCommonMocks({});
   });

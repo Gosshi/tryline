@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { NoteIcon } from "@/components/icons/note-icon";
 import { XIcon } from "@/components/icons/x-icon";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 
 export function SiteFooter() {
   const competitionLinks = [
@@ -16,7 +17,7 @@ export function SiteFooter() {
     { href: "/c/autumn-nations", label: "Autumn Nations" },
   ];
   const serviceLinks = [
-    { href: "/pricing", label: "料金プラン" },
+    ...(PREMIUM_SALES_ENABLED ? [{ href: "/pricing", label: "料金プラン" }] : []),
     { href: "/support", label: "サポート・お問い合わせ" },
     { href: "/legal/privacy", label: "プライバシーポリシー" },
     { href: "/legal/tokusho", label: "特定商取引法に基づく表記" },

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 
+const sales = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import "@testing-library/jest-dom/vitest";
 
 import {
@@ -63,7 +69,20 @@ vi.mock("@/lib/sample-matches", async (importOriginal) => ({
 }));
 
 describe("PricingPage", () => {
+  it("shows the closed sales notice without purchase or resume controls", async () => {
+    sales.enabled = undefined;
+    render(await PricingPage());
+    expect(screen.getByRole("heading", { name: "Premium の新規受付を終了しました" })).toBeInTheDocument();
+    expect(screen.getByText("Tryline の記事はすべて無料でお読みいただけます。")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "トップへ戻る" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.querySelector('form[action="/api/stripe/checkout"]')).toBeNull();
+    expect(matchMocks.getRecentlyReviewedMatchById).not.toHaveBeenCalled();
+    expect(metadata.robots).toEqual({ index: false });
+  });
+
   beforeEach(() => {
+    sales.enabled = true;
     matchMocks.getRecentlyReviewedMatchById.mockReset();
     sampleMatchMocks.getPrimarySampleMatchId.mockResolvedValue(
       PRIMARY_SAMPLE_MATCH_ID,

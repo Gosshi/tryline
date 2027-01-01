@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 
+const sales = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import "@testing-library/jest-dom/vitest";
 
 import {
@@ -215,6 +221,7 @@ function createStanding(
 
 describe("HomePage", () => {
   beforeEach(() => {
+    sales.enabled = true;
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-17T03:00:00.000Z"));
     authMocks.getUser.mockResolvedValue(null);
@@ -336,6 +343,17 @@ describe("HomePage", () => {
     cleanup();
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it.each([false, true])("hides pricing without an empty divider (sample=%s)", async (hasSample) => {
+    sales.enabled = undefined;
+    if (!hasSample) matchMocks.getRecentlyReviewedMatchById.mockResolvedValue(null);
+    render(await HomePage());
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
+    if (!hasSample) {
+      const section = screen.getByRole("heading", { name: "最近のレビュー" }).closest("section");
+      expect(section?.querySelector(".gap-x-6.border-t")).toBeNull();
+    }
   });
 
   it("uses the configured free sample match for homepage sample links", async () => {

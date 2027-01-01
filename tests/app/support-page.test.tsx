@@ -3,10 +3,13 @@
 import "@testing-library/jest-dom/vitest";
 
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import SupportPage, { generateMetadata } from "@/app/support/page";
 import { SITE_URL } from "@/lib/site";
+
+// Preserve the existing sales-enabled pricing link contract.
+vi.mock("@/lib/billing/paywall", () => ({ PREMIUM_SALES_ENABLED: true }));
 
 describe("SupportPage", () => {
   it("renders support contact details, FAQs, and related links", () => {

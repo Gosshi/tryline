@@ -14,6 +14,7 @@ describe("SiteFooter", () => {
 
   it("renders the X follow link", () => {
     render(<SiteFooter />);
+    expect(screen.queryByRole("link", { name: "料金プラン" })).toBeNull();
 
     const link = screen.getByRole("link", {
       name: "X (Twitter) @tryline_rugbyjp",

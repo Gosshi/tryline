@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { PricingAuthResume } from "@/app/pricing/pricing-auth-resume";
@@ -10,6 +11,7 @@ import {
 } from "@/components/pricing-billing-copy";
 import { PricingFaq } from "@/components/pricing-faq";
 import { TrackedLink } from "@/components/tracked-link";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { BILLING_TERMS, type BillingTerms } from "@/lib/billing/terms";
 import { getRecentlyReviewedMatchById } from "@/lib/db/queries/matches";
 import { formatCompetitionTitle } from "@/lib/format/competition";
@@ -30,6 +32,7 @@ export const metadata: Metadata = {
     url: `${SITE_URL}/pricing`,
   },
   title: "プランを選ぶ",
+  ...(!PREMIUM_SALES_ENABLED ? { robots: { index: false } } : {}),
 };
 
 const features = [
@@ -118,6 +121,18 @@ function FeatureMark({ enabled }: { enabled: boolean }) {
 }
 
 export default async function PricingPage() {
+  if (!PREMIUM_SALES_ENABLED) {
+    return (
+      <main className="min-h-screen bg-paper px-4 py-12 sm:px-6">
+        <div className="mx-auto max-w-3xl space-y-6">
+          <h1 className="text-3xl font-bold">Premium の新規受付を終了しました</h1>
+          <p>Tryline の記事はすべて無料でお読みいただけます。</p>
+          <Link href="/" className="text-[var(--color-accent)] underline">トップへ戻る</Link>
+        </div>
+      </main>
+    );
+  }
+
   const faqs = createFaqs(BILLING_TERMS);
   const pricingFaqJsonLd = createPricingFaqJsonLd(BILLING_TERMS);
   const sampleMatchId = await getPrimarySampleMatchId();

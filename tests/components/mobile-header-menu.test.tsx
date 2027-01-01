@@ -42,6 +42,7 @@ describe("MobileHeaderMenu", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
 
     fireEvent.click(toggle);
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
 
     expect(
       screen.getByRole("navigation", { name: "モバイルナビゲーション" }),

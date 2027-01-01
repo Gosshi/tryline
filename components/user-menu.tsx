@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { getSupabaseBrowserClient } from "@/lib/auth/client";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 
 import { AuthModal } from "./auth-modal";
 import { NotificationSettings } from "./notification-settings";
@@ -91,7 +92,7 @@ export function UserMenu({
         </button>
         {open && (
           <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-sm border border-[var(--color-rule)] bg-card shadow-[var(--shadow)]">
-            {!isPremium && (
+            {PREMIUM_SALES_ENABLED && !isPremium && (
               <TrackedLink
                 analytics={{
                   cta_id: "user_menu_upgrade",
@@ -114,7 +115,7 @@ export function UserMenu({
               </a>
             )}
             {favoriteTeams.length > 0 && (
-              <div className="space-y-0.5 border-t border-[var(--color-rule)] px-4 py-2">
+              <div className={`space-y-0.5 px-4 py-2 ${PREMIUM_SALES_ENABLED || isPremium ? "border-t border-[var(--color-rule)]" : ""}`}>
                 {favoriteTeams.map((team) => (
                   <Link
                     className="block py-1 text-xs font-medium text-[var(--color-accent)] hover:underline"
@@ -127,7 +128,7 @@ export function UserMenu({
                 ))}
               </div>
             )}
-            <div className="border-t border-[var(--color-rule)] px-4 py-3">
+            <div className={`px-4 py-3 ${PREMIUM_SALES_ENABLED || isPremium || favoriteTeams.length > 0 ? "border-t border-[var(--color-rule)]" : ""}`}>
               <TeamPicker
                 initialSelected={favoriteTeamSlugs}
                 teams={allTeams}

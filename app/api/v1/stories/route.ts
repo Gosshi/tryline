@@ -4,6 +4,7 @@ import {
   PUBLIC_CACHE_CONTROL,
 } from "@/lib/api/v1/response";
 import { buildNewsItems } from "@/lib/api/v1/stories";
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { getPublishedContentForMatch } from "@/lib/db/queries/match-content";
 import {
   getMatchesInRange,
@@ -284,7 +285,7 @@ async function buildMatchStories(
       const sampleMatch = await isSampleMatch(match.id);
       const recapSplit = splitRecapForPaywall(content.recap.contentMdJa);
       const premiumRequired = Boolean(
-        !sampleMatch && recapSplit.hasLocked && recapSplit.lockedMd,
+        PREMIUM_SALES_ENABLED && !sampleMatch && recapSplit.hasLocked && recapSplit.lockedMd,
       );
 
       items.push(

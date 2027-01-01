@@ -177,6 +177,7 @@ afterEach(() => {
 describe("sitemap lastmod accuracy", () => {
   it("uses the newer published article date for its season, and the newer match date in the other season", async () => {
     const entries = await sitemap();
+    expect(entries.some(({ url }) => url === `${SITE_URL}/pricing`)).toBe(false);
     expect(entry(entries, "/c/urc/2025").lastModified).toEqual(
       new Date(articleDate),
     );
@@ -193,14 +194,13 @@ describe("sitemap lastmod accuracy", () => {
     const entries = await sitemap();
     expect(entry(entries, "/c/urc").lastModified).toEqual(new Date(recentDate));
   });
-  it("omits lastModified from team, player, home, calendar, pricing and bracket entries", async () => {
+  it("omits lastModified from team, player, home, calendar and bracket entries", async () => {
     const entries = await sitemap();
     for (const path of [
       "/teams/japan",
       "/players/player-a",
       "",
       "/calendar",
-      "/pricing",
       "/c/rwc/2027/bracket",
     ])
       expect(Object.hasOwn(entry(entries, path), "lastModified")).toBe(false);
@@ -243,7 +243,6 @@ describe("sitemap lastmod accuracy", () => {
       ["/players/player-a", "weekly", 0.6],
       ["/c/rwc/2027/bracket", "daily", 0.8],
       ["/calendar", "daily", 0.8],
-      ["/pricing", "monthly", 0.5],
     ];
     expect(entries.map(({ url }) => url).sort()).toEqual(
       expected.map(([path]) => `${SITE_URL}${path}`).sort(),

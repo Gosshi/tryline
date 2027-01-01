@@ -7,6 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SampleRecapCta } from "@/components/sample-recap-cta";
 
+// Preserve the existing sales-enabled pricing link contract.
+vi.mock("@/lib/billing/paywall", () => ({ PREMIUM_SALES_ENABLED: true }));
+
 describe("SampleRecapCta", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

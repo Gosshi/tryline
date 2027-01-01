@@ -2,16 +2,24 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/paywall", () => ({
-  Paywall: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  Paywall: ({ children }: { children: React.ReactNode }) => <div data-testid="paywall">{children}</div>,
 }));
 
 import { MatchChat } from "@/components/match-chat";
 
 describe("MatchChat", () => {
+  afterEach(cleanup);
+  it("explains the unchanged one-question limit without a paywall", () => {
+    render(<MatchChat hasFreeQuestion={false} isLoggedIn isPremium={false} matchId="match-1" />);
+    expect(screen.getByText("この試合で質問できるのは1問までです。")).toBeInTheDocument();
+    expect(screen.queryByTestId("paywall")).toBeNull();
+    expect(screen.getByRole("textbox")).toBeDisabled();
+  });
+
   it("discloses that answers are generated from the available match sources", () => {
     render(
       <MatchChat

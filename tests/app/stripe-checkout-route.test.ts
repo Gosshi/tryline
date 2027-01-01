@@ -1,3 +1,9 @@
+const sales = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BILLING_TERMS } from "@/lib/billing/terms";
@@ -39,9 +45,23 @@ vi.mock("stripe", () => ({
 }));
 
 describe("POST /api/stripe/checkout", () => {
+  it("closes sales before authentication or Stripe is invoked", async () => {
+    sales.enabled = undefined;
+    vi.clearAllMocks();
+    const { POST } = await import("@/app/api/stripe/checkout/route");
+    const response = await POST();
+    expect(response.status).toBe(410);
+    expect(await response.json()).toEqual({ error: "sales_closed" });
+    expect(authMocks.requireUser).not.toHaveBeenCalled();
+    expect(stripeMocks.createCheckoutSession).not.toHaveBeenCalled();
+    const { default: Stripe } = await import("stripe");
+    expect(Stripe).not.toHaveBeenCalled();
+  });
+
   const originalEnv = process.env;
 
   beforeEach(() => {
+    sales.enabled = true;
     process.env = {
       ...originalEnv,
       STRIPE_PREMIUM_PRICE_ID: "price_test",

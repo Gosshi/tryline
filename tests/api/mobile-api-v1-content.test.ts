@@ -1,3 +1,9 @@
+const sales = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }));
+vi.mock("@/lib/billing/paywall", async (original) => {
+  const actual = await original<typeof import("@/lib/billing/paywall")>();
+  return { get PREMIUM_SALES_ENABLED() { return sales.enabled ?? actual.PREMIUM_SALES_ENABLED; } };
+});
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { splitRecapForPaywall } from "@/lib/match-content/markdown";
@@ -47,7 +53,22 @@ const recap = {
 };
 
 describe("GET /api/v1/matches/[id]/content", () => {
+  it.each([false, true])("returns the full recap without changing entitlement (authenticated=%s)", async (authenticated) => {
+    sales.enabled = undefined;
+    if (authenticated) {
+      bearerMock.getUserFromBearer.mockResolvedValue({ id: "free-user" });
+      serverMock.getMobileUserProfile.mockResolvedValue({ premiumUntil: null });
+    }
+    expect(splitRecapForPaywall(recapMarkdown).hasLocked).toBe(true);
+    const response = await requestContent(authenticated ? "Bearer free-token" : undefined);
+    const body = await response.json();
+    expect(body.data.locked).toBe(false);
+    expect(body.data.isPremium).toBe(false);
+    expect(body.data.recap.content_md).toBe(recapMarkdown);
+  });
+
   beforeEach(() => {
+    sales.enabled = true;
     vi.clearAllMocks();
     bearerMock.getUserFromBearer.mockResolvedValue(null);
     bearerMock.getSupabaseBearerClient.mockReturnValue({ id: "client" });

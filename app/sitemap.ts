@@ -1,3 +1,4 @@
+import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import {
   listCompetitionLastModified,
   listFamilies,
@@ -124,11 +125,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
       url: `${base}/calendar`,
     },
-    {
+    ...(PREMIUM_SALES_ENABLED ? [{
       changeFrequency: "monthly" as const,
       priority: 0.5,
       url: `${base}/pricing`,
-    },
+    }] : []),
   ];
 
   return [
