@@ -6,6 +6,7 @@ import {
   PRIVATE_CACHE_CONTROL,
 } from "@/lib/api/v1/response";
 import { CronUnauthorizedError, assertCronAuthorized } from "@/lib/cron/auth";
+import { notifyPushDeliveryFailed } from "@/lib/llm/notify";
 import { sendContentPushNotifications } from "@/lib/push/notifications";
 
 export async function GET(request: Request) {
@@ -22,6 +23,12 @@ export async function GET(request: Request) {
   const summary = await sendContentPushNotifications();
 
   if (summary.failedMatches > 0) {
+    try {
+      await notifyPushDeliveryFailed("content", summary);
+    } catch {
+      console.error("[push] Failed to report content notification delivery.");
+    }
+
     return NextResponse.json(
       { data: summary, error: "notification_send_failed", success: false },
       {

@@ -9,6 +9,7 @@ import type {
   DataIntegrityAuditReport,
 } from "@/lib/data-integrity/audit";
 import type { ContentType, QaResult } from "@/lib/llm/types";
+import type { PushCronSummary } from "@/lib/push/notifications";
 
 export type PrekickoffReadinessIssue = {
   issues: string[];
@@ -608,6 +609,16 @@ export async function notifyNewsletterDelivery(
   ].join("\n");
 
   await postOpsAlert(message);
+}
+
+export async function notifyPushDeliveryFailed(
+  kind: "prematch" | "content",
+  summary: PushCronSummary,
+): Promise<void> {
+  await postOpsAlert([
+    `⚠️ 端末通知の送信に失敗 [${kind}]`,
+    `失敗 ${summary.failedMatches}試合 / 送信 ${summary.sentNotifications}通`,
+  ].join("\n"));
 }
 
 type StripeWebhookIssue =

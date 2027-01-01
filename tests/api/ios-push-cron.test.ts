@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const expoMock = vi.hoisted(() => ({
   sendExpoPushNotifications: vi.fn(),
@@ -12,9 +12,14 @@ const dbMock = vi.hoisted(() => ({
   getSupabaseServerClient: vi.fn(),
 }));
 
+const notifyMock = vi.hoisted(() => ({
+  notifyPushDeliveryFailed: vi.fn(),
+}));
+
 vi.mock("@/lib/push/expo", () => expoMock);
 vi.mock("@/lib/db/queries/matches", () => matchQueryMock);
 vi.mock("@/lib/db/server", () => dbMock);
+vi.mock("@/lib/llm/notify", () => notifyMock);
 
 type FakeMatch = {
   awayTeam: {
@@ -40,6 +45,7 @@ type FakeMatch = {
   };
   id: string;
   kickoffAt: string;
+  kickoffTimeTbd: boolean;
 };
 
 type FakeClientState = {
@@ -58,6 +64,7 @@ function createMatch(overrides: Partial<FakeMatch> = {}): FakeMatch {
   return {
     id: "match-1",
     kickoffAt: "2026-07-18T12:40:00.000Z",
+    kickoffTimeTbd: false,
     status: "scheduled",
     homeScore: null,
     awayScore: null,
@@ -191,6 +198,7 @@ function createFakeClient(state: FakeClientState = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  notifyMock.notifyPushDeliveryFailed.mockReset();
   process.env.CRON_SECRET = "test-cron-secret";
   process.env.NEXT_PUBLIC_SUPABASE_URL = "http://localhost";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon";
@@ -211,6 +219,59 @@ beforeEach(() => {
     }),
   );
 });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe.each(["prematch", "preview", "recap"] as const)(
+  "%s notification favorites",
+  (kind) => {
+    it.each([
+      { label: "a lowercase short code", favorites: ["jpn"], sentCount: 1 },
+      { label: "a legacy slug", favorites: ["japan"], sentCount: 1 },
+      { label: "an unrelated team", favorites: ["nzl"], sentCount: 0 },
+      { label: "both identifiers", favorites: ["jpn", "japan"], sentCount: 1 },
+      { label: "an uppercase away code", favorites: ["FRA"], sentCount: 1 },
+    ])(
+      "sends $sentCount notification(s) for $label",
+      async ({ favorites, sentCount }) => {
+        const token = "ExponentPushToken[favorite-fixture]";
+        const client = createFakeClient({
+          contentRows: [
+            {
+              ...createContentRow(
+                "match-1",
+                kind === "recap" ? "2026-07-18T14:00:00Z" : "2026-07-17T13:00:00Z",
+              ),
+              content_type: kind,
+            },
+          ],
+          tokenRows: [{ team_slugs: favorites, token }],
+        });
+        const { sendContentPushNotifications, sendPrematchPushNotifications } =
+          await import("@/lib/push/notifications");
+        const now = new Date(
+          kind === "recap" ? "2026-07-18T15:00:00Z" : "2026-07-17T13:30:00Z",
+        );
+        const summary = kind === "prematch"
+          ? await sendPrematchPushNotifications(
+              [createMatch()] as never,
+              client.client as never,
+            )
+          : await sendContentPushNotifications(now, client.client as never);
+
+        expect(expoMock.sendExpoPushNotifications).toHaveBeenCalledExactlyOnceWith(
+          sentCount === 0 ? [] : [expect.objectContaining({ to: token })],
+        );
+        expect(summary.sentNotifications).toBe(sentCount);
+        expect(client.insertedLogs).toEqual([
+          { kind, match_id: "match-1", sent_count: sentCount },
+        ]);
+      },
+    );
+  },
+);
 
 describe("sendPrematchPushNotifications", () => {
   it("uses the slug fallback for prematch competition names", async () => {
@@ -383,6 +444,22 @@ describe("previewNotificationSlot", () => {
 });
 
 describe("sendContentPushNotifications", () => {
+  it("selects short_code for both teams when reading published articles", async () => {
+    const client = createFakeClient();
+    const { getRecentPublishedContentRows } =
+      await import("@/lib/push/notifications");
+
+    await getRecentPublishedContentRows(client.client as never, new Date());
+
+    for (const side of ["home", "away"]) {
+      expect(client.contentSelect).toHaveBeenCalledWith(
+        expect.stringMatching(new RegExp(
+          `${side}_team:teams!matches_${side}_team_id_fkey\\s*\\([^)]*\\bshort_code\\b`,
+        )),
+      );
+    }
+  });
+
   it("sends a recap even when now is after kickoff", async () => {
     const recapRow = {
       ...createContentRow("recap-past", "2026-09-26T10:00:00.000Z"),
@@ -610,6 +687,7 @@ describe("sendContentPushNotifications", () => {
           slug: "japan",
           name: "Japan",
           name_ja: "日本",
+          short_code: "JPN",
         },
         competition: {
           name: "Nations Championship 2026",
@@ -923,6 +1001,7 @@ describe("push notification cron routes", () => {
 
     expect(response.status).toBe(200);
     expect(matchQueryMock.getMatchesInRange).toHaveBeenCalledTimes(1);
+    expect(notifyMock.notifyPushDeliveryFailed).not.toHaveBeenCalled();
   });
 
   it("returns 200 with the summary when content notifications succeed", async () => {
@@ -941,66 +1020,95 @@ describe("push notification cron routes", () => {
       data: { failedMatches: 0 },
       success: true,
     });
+    expect(notifyMock.notifyPushDeliveryFailed).not.toHaveBeenCalled();
   });
 
-  it("returns 500 with the content notification summary when Expo sending fails", async () => {
-    const serverClient = createFakeClient({
-      contentRows: [
-        {
-          ...createContentRow("content-1", "2026-07-18T00:00:00.000Z"),
-          content_type: "recap",
-        },
-      ],
-      tokenRows: [{ token: "ExponentPushToken[one-device]", team_slugs: [] }],
-    });
-    dbMock.getSupabaseServerClient.mockReturnValue(serverClient.client);
-    expoMock.sendExpoPushNotifications.mockRejectedValue(
-      new Error("expo unavailable"),
-    );
-    const { GET } =
-      await import("@/app/api/cron/send-content-notifications/route");
+  it.each([false, true])(
+    "returns 500 with the content notification summary when Expo sending fails (alert fails=%s)",
+    async (reportingFails) => {
+      const serverClient = createFakeClient({
+        contentRows: [
+          {
+            ...createContentRow("content-1", "2026-07-18T00:00:00.000Z"),
+            content_type: "recap",
+          },
+        ],
+        tokenRows: [{ token: "ExponentPushToken[one-device]", team_slugs: [] }],
+      });
+      dbMock.getSupabaseServerClient.mockReturnValue(serverClient.client);
+      const sendError = new Error("Expo failure with synthetic device details");
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      expoMock.sendExpoPushNotifications.mockRejectedValue(sendError);
+      if (reportingFails) {
+        notifyMock.notifyPushDeliveryFailed.mockRejectedValue(
+          new Error("alert unavailable"),
+        );
+      }
+      const { GET } =
+        await import("@/app/api/cron/send-content-notifications/route");
 
-    const response = await GET(
-      new Request("http://localhost/api/cron/send-content-notifications", {
-        headers: { Authorization: "Bearer test-cron-secret" },
-      }),
-    );
+      const response = await GET(
+        new Request("http://localhost/api/cron/send-content-notifications", {
+          headers: { Authorization: "Bearer test-cron-secret" },
+        }),
+      );
 
-    expect(response.status).toBe(500);
-    expect(await response.json()).toMatchObject({
-      data: { failedMatches: 1 },
-      error: "notification_send_failed",
-      success: false,
-    });
-  });
+      expect(response.status).toBe(500);
+      const body = await response.json();
+      expect(body).toMatchObject({
+        data: { failedMatches: 1 },
+        error: "notification_send_failed",
+        success: false,
+      });
+      expect(notifyMock.notifyPushDeliveryFailed).toHaveBeenCalledExactlyOnceWith(
+        "content",
+        body.data,
+      );
+      expect(log.mock.calls.flat()).not.toContain(sendError);
+    },
+  );
 
-  it("returns 500 with the prematch notification summary when Expo sending fails", async () => {
-    const serverClient = createFakeClient({
-      tokenRows: [
-        { team_slugs: ["japan"], token: "ExponentPushToken[one-device]" },
-      ],
-    });
-    dbMock.getSupabaseServerClient.mockReturnValue(serverClient.client);
-    matchQueryMock.getMatchesInRange.mockResolvedValue([createMatch()]);
-    expoMock.sendExpoPushNotifications.mockRejectedValue(
-      new Error("expo unavailable"),
-    );
-    const { GET } =
-      await import("@/app/api/cron/send-prematch-notifications/route");
+  it.each([false, true])(
+    "returns 500 with the prematch notification summary when Expo sending fails (alert fails=%s)",
+    async (reportingFails) => {
+      const serverClient = createFakeClient({
+        tokenRows: [
+          { team_slugs: ["japan"], token: "ExponentPushToken[one-device]" },
+        ],
+      });
+      dbMock.getSupabaseServerClient.mockReturnValue(serverClient.client);
+      matchQueryMock.getMatchesInRange.mockResolvedValue([createMatch()]);
+      const sendError = new Error("Expo failure with synthetic device details");
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      expoMock.sendExpoPushNotifications.mockRejectedValue(sendError);
+      if (reportingFails) {
+        notifyMock.notifyPushDeliveryFailed.mockRejectedValue(
+          new Error("alert unavailable"),
+        );
+      }
+      const { GET } =
+        await import("@/app/api/cron/send-prematch-notifications/route");
 
-    const response = await GET(
-      new Request("http://localhost/api/cron/send-prematch-notifications", {
-        headers: { Authorization: "Bearer test-cron-secret" },
-      }),
-    );
+      const response = await GET(
+        new Request("http://localhost/api/cron/send-prematch-notifications", {
+          headers: { Authorization: "Bearer test-cron-secret" },
+        }),
+      );
 
-    expect(response.status).toBe(500);
-    expect(await response.json()).toMatchObject({
-      data: { failedMatches: 1 },
-      error: "notification_send_failed",
-      success: false,
-    });
-  });
+      expect(response.status).toBe(500);
+      const body = await response.json();
+      expect(body).toMatchObject({
+        data: { failedMatches: 1 },
+        error: "notification_send_failed",
+        success: false,
+      });
+      expect(notifyMock.notifyPushDeliveryFailed).toHaveBeenCalledExactlyOnceWith(
+        "prematch",
+        body.data,
+      );
+      expect(log.mock.calls.flat()).not.toContain(sendError);
+    },
+  );
 
 });
 
@@ -1012,8 +1120,14 @@ function contentMatchRow(matchId = "match-1", homeTeamSlug = "japan") {
       slug: homeTeamSlug,
       name: homeTeamSlug === "wales" ? "Wales" : "Japan",
       name_ja: homeTeamSlug === "wales" ? "ウェールズ" : "日本",
+      short_code: homeTeamSlug === "wales" ? "WAL" : "JPN",
     },
-    away_team: { slug: "france", name: "France", name_ja: "フランス" },
+    away_team: {
+      slug: "france",
+      name: "France",
+      name_ja: "フランス",
+      short_code: "FRA",
+    },
     competition: {
       family: "nations-championship",
       slug: "nations-championship-2026",

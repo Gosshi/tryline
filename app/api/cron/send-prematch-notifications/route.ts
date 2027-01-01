@@ -8,6 +8,7 @@ import {
 import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import { CronUnauthorizedError, assertCronAuthorized } from "@/lib/cron/auth";
 import { getMatchesInRange } from "@/lib/db/queries/matches";
+import { notifyPushDeliveryFailed } from "@/lib/llm/notify";
 import { sendPrematchPushNotifications } from "@/lib/push/notifications";
 
 export async function GET(request: Request) {
@@ -29,10 +30,20 @@ export async function GET(request: Request) {
     end.toISOString(),
   );
   const summary = await sendPrematchPushNotifications(
-    matches.filter((match) => !isRetiredCompetitionFamily(match.competition.family)),
+    matches.filter(
+      (match) =>
+        !match.kickoffTimeTbd &&
+        !isRetiredCompetitionFamily(match.competition.family),
+    ),
   );
 
   if (summary.failedMatches > 0) {
+    try {
+      await notifyPushDeliveryFailed("prematch", summary);
+    } catch {
+      console.error("[push] Failed to report prematch notification delivery.");
+    }
+
     return NextResponse.json(
       { data: summary, error: "notification_send_failed", success: false },
       {

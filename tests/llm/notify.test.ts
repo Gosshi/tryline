@@ -24,6 +24,7 @@ import {
   notifyNewsletterDelivery,
   notifyMissingInternationals,
   notifyPrekickoffReadinessAudit,
+  notifyPushDeliveryFailed,
   notifyStripeWebhookIssue,
 } from "@/lib/llm/notify";
 
@@ -519,6 +520,33 @@ describe("llm notify", () => {
     expect(body).toContain("✉️ 週次ニュースレター配信");
     expect(body).toContain("成功: 3件");
     expect(body).toContain("失敗: 1件");
+  });
+
+  it.each(["prematch", "content"] as const)("posts only delivery counts for %s failures", async (kind) => {
+    getServerEnvMock.mockReturnValue({
+      DISCORD_WEBHOOK_OPS: "https://example.test/ops",
+    });
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response);
+
+    await notifyPushDeliveryFailed(kind, {
+      deletedInvalidTokens: 3,
+      deferredPreviews: 0,
+      failedMatches: 2,
+      sentMatches: 4,
+      sentNotifications: 8,
+      skippedAfterKickoff: 0,
+      skippedAlreadyLogged: 0,
+    });
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      "https://example.test/ops",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          content: `⚠️ 端末通知の送信に失敗 [${kind}]\n失敗 2試合 / 送信 8通`,
+        }),
+      }),
+    );
   });
 
   it("posts missing international fixtures with Japanese team names", async () => {
