@@ -29,3 +29,20 @@ it("excludes Top 14 from prematch push targets while retaining URC", async () =>
   ).toBe(200);
   expect(mocks.send).toHaveBeenCalledExactlyOnceWith([active]);
 });
+
+it("excludes matches with provisional kickoff times before dispatch", async () => {
+  const confirmed = {
+    id: "confirmed",
+    competition: { family: "urc" },
+    kickoffTimeTbd: false,
+  };
+  const provisional = { ...confirmed, id: "provisional", kickoffTimeTbd: true };
+  mocks.matches.mockResolvedValue([provisional, confirmed]);
+
+  const response = await GET(
+    new Request("http://localhost/api/cron/send-prematch-notifications"),
+  );
+
+  expect(response.status).toBe(200);
+  expect(mocks.send).toHaveBeenCalledExactlyOnceWith([confirmed]);
+});

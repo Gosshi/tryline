@@ -56,6 +56,7 @@ type ContentNotificationRow = {
     away_team: {
       name: string;
       name_ja?: string | null;
+      short_code: string;
       slug: string;
     } | null;
     competition: {
@@ -67,6 +68,7 @@ type ContentNotificationRow = {
     home_team: {
       name: string;
       name_ja?: string | null;
+      short_code: string;
       slug: string;
     } | null;
     id: string;
@@ -115,7 +117,12 @@ function formatKickoffJst(iso: string) {
 }
 
 function teamsForMatch(match: PushMatch) {
-  return [match.homeTeam.slug, match.awayTeam.slug];
+  return [
+    match.homeTeam.slug,
+    match.awayTeam.slug,
+    match.homeTeam.shortCode.toLowerCase(),
+    match.awayTeam.shortCode.toLowerCase(),
+  ].filter(Boolean);
 }
 
 function buildTitle(kind: PushNotificationKind) {
@@ -179,7 +186,7 @@ async function getTokensForMatch(
   const matchTeams = teamsForMatch(match);
 
   return ((data ?? []) as PushTokenRow[]).filter((row) => {
-    const teamSlugs = row.team_slugs ?? [];
+    const teamSlugs = (row.team_slugs ?? []).map((slug) => slug.toLowerCase());
 
     if (teamSlugs.length === 0) {
       return column === "notify_content";
@@ -318,8 +325,9 @@ export async function sendPrematchPushNotifications(
         sentMatches: 1,
         sentNotifications: result.sentNotifications,
       });
-    } catch (error) {
-      console.error("[push] Failed to send prematch notification.", error);
+    } catch {
+      // Expo errors can include device tokens.
+      console.error("[push] Failed to send prematch notification.");
       summary = addSummary(summary, { failedMatches: 1 });
     }
   }
@@ -344,13 +352,13 @@ function mapContentRow(row: ContentNotificationRow): PushMatch | null {
       slug: row.match.home_team.slug,
       name: row.match.home_team.name,
       nameJa: row.match.home_team.name_ja,
-      shortCode: "",
+      shortCode: row.match.home_team.short_code ?? "",
     },
     awayTeam: {
       slug: row.match.away_team.slug,
       name: row.match.away_team.name,
       nameJa: row.match.away_team.name_ja,
-      shortCode: "",
+      shortCode: row.match.away_team.short_code ?? "",
     },
     competition: {
       family: row.match.competition.family,
@@ -378,11 +386,13 @@ export async function getRecentPublishedContentRows(
           kickoff_at,
           home_team:teams!matches_home_team_id_fkey (
             slug,
+            short_code,
             name,
             name_ja
           ),
           away_team:teams!matches_away_team_id_fkey (
             slug,
+            short_code,
             name,
             name_ja
           ),
@@ -495,8 +505,9 @@ export async function sendContentPushNotifications(
         sentMatches: 1,
         sentNotifications: result.sentNotifications,
       });
-    } catch (error) {
-      console.error("[push] Failed to send content notification.", error);
+    } catch {
+      // Expo errors can include device tokens.
+      console.error("[push] Failed to send content notification.");
       summary = addSummary(summary, { failedMatches: 1 });
     }
   }
