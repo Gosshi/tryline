@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 import { HomepageSpoilerScore } from "@/components/home-user-state";
 import { TrackedLink } from "@/components/tracked-link";
 import { UserStateProvider } from "@/components/user-state-provider";
+import { JAPAN_SUBSCRIPTION, JAPAN_TEAM_SLUG } from "@/lib/calendar/subscribe";
 import { getMatchBroadcastsForMatches } from "@/lib/db/queries/match-broadcasts";
 import { getContentStatusForMatches } from "@/lib/db/queries/match-content";
 import {
@@ -312,6 +314,27 @@ export default async function HeadToHeadPage({ params }: HeadToHeadPageProps) {
                   />
                 )}
               </section>
+            )}
+
+            {[data.teamA.slug, data.teamB.slug].includes(JAPAN_TEAM_SLUG) ? (
+              <CalendarSubscribe
+                compact
+                location="h2h"
+                subscription={JAPAN_SUBSCRIPTION}
+              />
+            ) : (
+              <TrackedLink
+                analytics={{
+                  cta_id: "h2h_calendar",
+                  cta_location: "h2h",
+                  destination: "calendar",
+                  label: "今週の試合カレンダーを見る",
+                }}
+                className="inline-flex min-h-11 items-center self-start text-sm font-bold text-[var(--color-accent)] underline underline-offset-4 transition-colors hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                href="/calendar"
+              >
+                今週の試合カレンダーを見る
+              </TrackedLink>
             )}
 
             <section className="tl-section space-y-3">

@@ -1,3 +1,4 @@
+import { ALL_MATCHES_FEED } from "@/lib/calendar/subscribe";
 import { formatCompetitionTitle } from "@/lib/format/competition";
 import { getTeamDisplayName } from "@/lib/format/team";
 import { SITE_URL } from "@/lib/site";
@@ -8,6 +9,8 @@ const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DEFAULT_EVENT_DURATION_MS = 2 * 60 * 60 * 1000;
 
 type CalendarFeedOptions = {
+  broadcastServicesByMatchId?: Map<string, string[]>;
+  campaign?: string;
   generatedAt?: Date;
   siteUrl?: string;
   title?: string;
@@ -57,12 +60,44 @@ function cleanUrlBase(siteUrl: string): string {
 }
 
 function buildMatchTitle(match: CalendarMatch): string {
-  return `${getTeamDisplayName(match.homeTeam)} vs ${getTeamDisplayName(
+  const prefix =
+    match.status === "cancelled"
+      ? "【中止】"
+      : match.status === "postponed"
+        ? "【延期】"
+        : "";
+
+  return `${prefix}${getTeamDisplayName(match.homeTeam)} vs ${getTeamDisplayName(
     match.awayTeam,
   )}`;
 }
 
-function buildMatchDescription(match: CalendarMatch, matchUrl: string): string {
+function getEventStatus(match: CalendarMatch): string {
+  if (match.status === "cancelled") return "CANCELLED";
+  if (match.status === "postponed") return "TENTATIVE";
+  return "CONFIRMED";
+}
+
+function buildMatchUrl(
+  siteUrl: string,
+  matchId: string,
+  campaign: string,
+): string {
+  const params = new URLSearchParams({
+    utm_source: "calendar_feed",
+    utm_medium: "ical",
+    utm_campaign: campaign,
+  });
+
+  return `${siteUrl}/matches/${matchId}?${params.toString()}`;
+}
+
+// 録画で見る人に結果が伝わらないよう、点数・勝敗・記事の題名は入れない。
+function buildMatchDescription(
+  match: CalendarMatch,
+  matchUrl: string,
+  broadcastServices: string[],
+): string {
   const competitionTitle = formatCompetitionTitle(
     match.competition,
     match.competition.season,
@@ -70,7 +105,12 @@ function buildMatchDescription(match: CalendarMatch, matchUrl: string): string {
   const parts = [
     competitionTitle,
     match.venue ? `会場: ${match.venue}` : null,
-    `Tryline: ${matchUrl}`,
+    broadcastServices.length > 0
+      ? `視聴: ${broadcastServices.join("、")}`
+      : null,
+    match.status === "finished"
+      ? `結果と振り返り: ${matchUrl}`
+      : `試合ページ: ${matchUrl}`,
   ].filter(Boolean);
 
   return parts.join("\n");
@@ -90,6 +130,8 @@ export function buildMatchCalendarIcs(
     "PRODID:-//Tryline//Match Calendar//JA",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
+    "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+    "X-PUBLISHED-TTL:PT6H",
     `X-WR-CALNAME:${escapeIcsText(title)}`,
     "X-WR-TIMEZONE:Asia/Tokyo",
     "BEGIN:VTIMEZONE",
@@ -105,9 +147,17 @@ export function buildMatchCalendarIcs(
 
   for (const match of matches) {
     const kickoff = new Date(match.kickoffAt);
-    const matchUrl = `${siteUrl}/matches/${match.id}`;
+    const matchUrl = buildMatchUrl(
+      siteUrl,
+      match.id,
+      options.campaign ?? ALL_MATCHES_FEED,
+    );
     const summary = `${buildMatchTitle(match)}${match.kickoffTimeTbd ? "（時刻未定）" : ""}`;
-    const description = buildMatchDescription(match, matchUrl);
+    const description = buildMatchDescription(
+      match,
+      matchUrl,
+      options.broadcastServicesByMatchId?.get(match.id) ?? [],
+    );
 
     lines.push(
       "BEGIN:VEVENT",
@@ -125,7 +175,7 @@ export function buildMatchCalendarIcs(
       `SUMMARY:${escapeIcsText(summary)}`,
       `DESCRIPTION:${escapeIcsText(description)}`,
       `URL:${matchUrl}`,
-      "STATUS:CONFIRMED",
+      `STATUS:${getEventStatus(match)}`,
     );
 
     if (match.venue) {

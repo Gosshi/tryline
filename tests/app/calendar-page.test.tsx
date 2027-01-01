@@ -121,7 +121,8 @@ describe("/calendar page", () => {
           },
         ],
       },
-      title: "今週の試合カレンダー｜海外ラグビー 日本時間",
+      title:
+        "今週のラグビー日程・放送予定｜日本代表・リーグワン・海外（日本時間）",
     });
     await expect(
       generateMetadata({
@@ -204,14 +205,14 @@ describe("/calendar page", () => {
       "href",
       "/calendar",
     );
-    expect(screen.getByRole("link", { name: "全大会を購読" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "iPhone・Mac" })).toHaveAttribute(
       "href",
-      "webcal://www.trylinerugby.com/api/calendar/all.ics",
+      "webcal://www.trylinerugby.com/api/calendar/team-japan.ics",
     );
-    expect(screen.getByRole("link", { name: "iCal URL" })).toHaveAttribute(
-      "href",
-      "https://www.trylinerugby.com/api/calendar/all.ics",
-    );
+    expect(
+      screen.getByRole("link", { name: "カレンダーに追加" }),
+    ).toHaveAttribute("href", "#subscribe");
+    expect(document.getElementById("subscribe")).not.toBeNull();
     expect(
       screen.getByText("今週の海外ラグビーを、見逃さず追う"),
     ).toBeInTheDocument();
@@ -320,7 +321,9 @@ describe("/calendar page", () => {
 
     const schedule = screen.getByText(/この週に表示できる試合はありません/);
     const description = screen.getByText(/月曜 00:00 JST から翌月曜/);
-    const calendarSubscription = screen.getByText("カレンダー購読");
+    const calendarSubscription = screen.getByRole("heading", {
+      name: "日本代表の試合を、自分のカレンダーに自動で入れる",
+    });
 
     expect(
       schedule.compareDocumentPosition(description) &

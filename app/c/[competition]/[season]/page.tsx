@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { CompetitionCalendarLinks } from "@/components/competition-calendar-links";
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 import { CompetitionViewingGuide } from "@/components/competition-viewing-guide";
 import { IosAppCta } from "@/components/ios-app-cta";
 import { JapanMatchesBlock } from "@/components/japan-matches-block";
@@ -20,7 +20,10 @@ import { TouchlineMotion } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
 import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { getCompetitionHeroImage } from "@/lib/competition-hero-images";
-import { getCompetitionRetirementNotice } from "@/lib/competitions/retired";
+import {
+  getCompetitionRetirementNotice,
+  isRetiredCompetitionFamily,
+} from "@/lib/competitions/retired";
 import {
   getCompetitionBySlug,
   getCompetitionGuide,
@@ -146,10 +149,6 @@ function formatDateJa(dateStr: string): string {
     month: "long",
     year: "numeric",
   }).format(date);
-}
-
-function getWebcalUrl(url: string): string {
-  return url.replace(/^https?:/, "webcal:");
 }
 
 function formatDateRange(
@@ -665,7 +664,6 @@ export default async function SeasonPage({ params }: Props) {
   const family = comp.family;
   const accentColor = getCompetitionFamilyColor(family);
   const pageUrl = `${SITE_URL}/c/${competition}/${season}`;
-  const competitionCalendarFeedUrl = `${SITE_URL}/api/calendar/${comp.slug}.ics`;
   const competitionTitle = formatCompetitionTitle(comp, comp.season);
   const familyTitle = formatFamilyName(family);
   const nextMatch = findNextScheduledMatch(matches);
@@ -973,12 +971,13 @@ export default async function SeasonPage({ params }: Props) {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <CompetitionCalendarLinks
-            competitionSlug={competition}
-            icalHref={competitionCalendarFeedUrl}
-            season={season}
-            webcalHref={getWebcalUrl(competitionCalendarFeedUrl)}
-          />
+          {hubState !== "post" && !isRetiredCompetitionFamily(family) && (
+            <CalendarSubscribe
+              compact
+              location="hub_hero"
+              subscription={{ feed: comp.slug, subject: competitionTitle }}
+            />
+          )}
           <TrackedLink
             analytics={{
               cta_id: "hub_hero_calendar",

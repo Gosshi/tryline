@@ -296,6 +296,32 @@ describe("H2H page", () => {
     return within(screen.getByText("次回対戦").closest("aside")!);
   }
 
+  it("offers the Japan calendar for Japan pairs and the weekly calendar otherwise", async () => {
+    arrangeNextMatch();
+    render(await HeadToHeadPage(params()));
+    expect(screen.getByText("iPhone・Mac")).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^webcal:.*\/team-japan\.ics$/),
+    );
+    cleanup();
+
+    matchesMock.getHeadToHeadPageData.mockResolvedValue({
+      ...pageData,
+      canonicalSlug: "england-vs-france",
+      teamA: { name: "イングランド", shortCode: "ENG", slug: "england" },
+      teamB: { name: "フランス", shortCode: "FRA", slug: "france" },
+    });
+    render(
+      await HeadToHeadPage({
+        params: Promise.resolve({ pair: "england-vs-france" }),
+      }),
+    );
+    expect(screen.queryByText("iPhone・Mac")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "今週の試合カレンダーを見る" }),
+    ).toHaveAttribute("href", "/calendar");
+  });
+
   it("shows all four broadcasts in display order, with kind labels, safe links and JST verification date", async () => {
     arrangeNextMatch();
     const card = await renderNextMatch();

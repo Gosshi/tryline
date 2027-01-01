@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const fetcherMock = vi.hoisted(() => ({
   fetchWithPolicy: vi.fn(),
@@ -691,6 +691,14 @@ describe("live competition source adapters", () => {
   });
 
   it("uses the requested European club season and clears future 0-0 scores", async () => {
+    // fixture の試合（最も早いものは 2027-01-01）を「未来」に保つ。
+    vi.useFakeTimers({
+      now: new Date("2026-09-01T00:00:00.000Z"),
+      toFake: ["Date"],
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     fetcherMock.fetchWithPolicy
       .mockResolvedValueOnce(new Response(PREMIERSHIP_FUTURE_ZERO_WIKITEXT))
       .mockResolvedValueOnce(new Response(PREMIERSHIP_FUTURE_ZERO_HTML))
