@@ -36,13 +36,13 @@ export function EmptyWeekMessage({ nextMatch }: EmptyWeekMessageProps) {
         次の試合
       </h2>
       <p className="mt-1">
-        <span className="font-number font-semibold text-[var(--color-ink)]">
+        <span className="block font-number font-semibold text-[var(--color-ink)]">
           {formatKickoffJstCompact(
             nextMatch.kickoffAt,
             nextMatch.kickoffTimeTbd,
           )}
         </span>
-        <span className="ml-3">
+        <span className="block">
           {formatCompetitionTitle(
             nextMatch.competition,
             nextMatch.competition.season,
