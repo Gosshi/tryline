@@ -1,3 +1,4 @@
+import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import {
   findContaminatedEventGroups,
   findStructuralContamination,
@@ -48,6 +49,7 @@ export type StandingFreshnessRow = {
   competition_id: string;
   competition: {
     end_date: string | null;
+    family: string;
     name: string;
     season: string;
     slug: string;
@@ -114,7 +116,12 @@ export type StaleStandingsSummary = {
 
 export type StaleScheduledMatchRow = {
   away_team: { name: string } | null;
-  competition: { name: string; season: string; slug: string } | null;
+  competition: {
+    family: string;
+    name: string;
+    season: string;
+    slug: string;
+  } | null;
   home_team: { name: string } | null;
   id: string;
   kickoff_at: string;
@@ -415,7 +422,11 @@ export function summarizeStaleStandings(
   >();
 
   for (const row of rows) {
-    if (!row.competition || !isCompetitionActive(row.competition, now)) {
+    if (
+      !row.competition ||
+      isRetiredCompetitionFamily(row.competition.family) ||
+      !isCompetitionActive(row.competition, now)
+    ) {
       continue;
     }
 
@@ -455,9 +466,13 @@ export function summarizeStaleScheduledMatches(
   matches: StaleScheduledMatchRow[],
   now: Date,
 ): StaleScheduledMatchesSummary {
+  const activeMatches = matches.filter(
+    (match) => !isRetiredCompetitionFamily(match.competition?.family),
+  );
+
   return {
-    count: matches.length,
-    matches: matches
+    count: activeMatches.length,
+    matches: activeMatches
       .map((match) => ({
         competitionLabel: [match.competition?.name, match.competition?.season]
           .filter(Boolean)
@@ -519,6 +534,7 @@ async function loadStandingFreshnessRows(client: AuditClient) {
       competition_id,
       updated_at,
       competition:competitions!competition_standings_competition_id_fkey(
+        family,
         name,
         season,
         slug,
@@ -547,7 +563,7 @@ async function loadStaleScheduledMatches(client: AuditClient, now: Date) {
         kickoff_at,
         home_team:teams!matches_home_team_id_fkey(name),
         away_team:teams!matches_away_team_id_fkey(name),
-        competition:competitions!matches_competition_id_fkey(name, season, slug)
+        competition:competitions!matches_competition_id_fkey(family, name, season, slug)
       `,
     )
     .eq("status", "scheduled")

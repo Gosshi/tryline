@@ -355,6 +355,7 @@ describe("data integrity audit summaries", () => {
         {
           competition: {
             end_date: "2026-08-01",
+            family: "six-nations",
             name: "Active stale",
             season: "2026",
             slug: "active-stale-2026",
@@ -366,6 +367,7 @@ describe("data integrity audit summaries", () => {
         {
           competition: {
             end_date: "2026-08-01",
+            family: "six-nations",
             name: "Active fresh",
             season: "2026",
             slug: "active-fresh-2026",
@@ -377,6 +379,7 @@ describe("data integrity audit summaries", () => {
         {
           competition: {
             end_date: "2026-06-01",
+            family: "six-nations",
             name: "Finished stale",
             season: "2026",
             slug: "finished-stale-2026",
@@ -397,12 +400,57 @@ describe("data integrity audit summaries", () => {
     });
   });
 
+  it.each(["top-14", "premiership", "urc"])(
+    "does not report stale data that is expected for retired %s",
+    (family) => {
+      const competition = {
+        end_date: "2027-06-01",
+        name: family,
+        season: "2026-27",
+        slug: `${family}-2026-27`,
+        start_date: "2026-09-01",
+      };
+      const now = new Date("2027-02-01T00:00:00.000Z");
+      const standing = (rowFamily: string) => ({
+        competition: { ...competition, family: rowFamily },
+        competition_id: rowFamily,
+        updated_at: "2027-01-01T00:00:00.000Z",
+      });
+      const match = (rowFamily: string) => ({
+        away_team: { name: "Away" },
+        competition: { ...competition, family: rowFamily },
+        home_team: { name: "Home" },
+        id: rowFamily,
+        kickoff_at: "2027-01-10T00:00:00.000Z",
+      });
+
+      const standings = summarizeStaleStandings(
+        [standing(family), standing("league-one")],
+        now,
+      );
+      const scheduled = summarizeStaleScheduledMatches(
+        [match(family), match("league-one")],
+        now,
+      );
+
+      expect(standings.competitions.map((row) => row.competitionId)).toEqual([
+        "league-one",
+      ]);
+      expect(standings.count).toBe(1);
+      expect(scheduled.matches.map((row) => row.matchId)).toEqual([
+        "league-one",
+      ]);
+      expect(scheduled.count).toBe(1);
+    },
+  );
+
   it("reports scheduled matches that remain past their kickoff", () => {
     const summary = summarizeStaleScheduledMatches(
       [
         {
           away_team: { name: "New Zealand" },
           competition: {
+            family: "greatest-rivalry",
             name: "Greatest Rivalry",
             season: "2026",
             slug: "greatest-rivalry-2026",

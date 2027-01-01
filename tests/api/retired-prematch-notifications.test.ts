@@ -16,9 +16,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.send.mockResolvedValue({ failedMatches: 0 });
 });
-it("excludes Top 14 from prematch push targets while retaining URC", async () => {
-  const retired = { id: "retired", competition: { family: "top-14" } };
-  const active = { id: "active", competition: { family: "urc" } };
+it.each(["top-14", "premiership", "urc"])("excludes %s from prematch push targets while retaining League One", async (family) => {
+  const retired = { id: "retired", competition: { family } };
+  const active = { id: "active", competition: { family: "league-one" } };
   mocks.matches.mockResolvedValue([retired, active]);
   expect(
     (
@@ -33,7 +33,7 @@ it("excludes Top 14 from prematch push targets while retaining URC", async () =>
 it("excludes matches with provisional kickoff times before dispatch", async () => {
   const confirmed = {
     id: "confirmed",
-    competition: { family: "urc" },
+    competition: { family: "league-one" },
     kickoffTimeTbd: false,
   };
   const provisional = { ...confirmed, id: "provisional", kickoffTimeTbd: true };

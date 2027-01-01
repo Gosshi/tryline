@@ -1150,7 +1150,7 @@ describe("runOrchestrate", () => {
     ];
     const db = createMockDb({
       competitionFamilies: Object.fromEntries(
-        skippedIds.map((id) => [id, "premiership"]),
+        skippedIds.map((id) => [id, "league-one"]),
       ),
       scheduledIds: [],
       finishedIds,
@@ -1178,7 +1178,7 @@ describe("runOrchestrate", () => {
       batchSize: 10,
       excludedMatches: [],
       matches: skippedIds.map((matchId) => ({
-        competitionFamily: "premiership",
+        competitionFamily: "league-one",
         matchId,
         reason: "events_unavailable",
       })),
@@ -1299,11 +1299,11 @@ describe("runOrchestrate", () => {
 });
 
 it("excludes retired candidates before querying existing content and counts them separately", async () => {
-  const db = createMockDb({ scheduledIds: ["top-1", "top-2", "urc"], finishedIds: [], competitionFamilies: { "top-1": "top-14", "top-2": "top-14", urc: "urc" } });
+  const db = createMockDb({ scheduledIds: ["premiership-1", "urc-1", "active"], finishedIds: [], competitionFamilies: { "premiership-1": "premiership", "urc-1": "urc", active: "league-one" } });
   const result = await getMatchIdsMissingContent({ db, status: "scheduled", contentType: "preview" });
-  expect(result.eligibleMatches.map(m => m.id)).toEqual(["urc"]);
+  expect(result.eligibleMatches.map(m => m.id)).toEqual(["active"]);
   expect(result.retiredSkippedCount).toBe(2);
   expect(result.skippedCount).toBe(0);
   const query = db.from("match_content").select("match_id");
-  expect(query.in).toHaveBeenCalledWith("match_id", ["urc"]);
+  expect(query.in).toHaveBeenCalledWith("match_id", ["active"]);
 });

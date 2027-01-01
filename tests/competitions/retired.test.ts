@@ -1,33 +1,41 @@
 import { describe, expect, it } from "vitest";
 
-import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
+import {
+  getCompetitionRetirementNotice,
+  isRetiredCompetitionFamily,
+} from "@/lib/competitions/retired";
 import { LIVE_COMPETITION_SOURCES } from "@/lib/ingestion/live-competitions";
+import { WEEKLY_STANDINGS_FAMILIES } from "@/lib/ingestion/weekly-standings";
+
+const retired = ["top-14", "premiership", "urc"];
+
 describe("retired competition families", () => {
-  it("retires Top 14 only", () => {
-    expect(isRetiredCompetitionFamily("top-14")).toBe(true);
-    for (const family of [
-      "urc",
-      "premiership",
-      "league-one",
-      null,
-      undefined,
-      "",
-    ]) {
-      expect(isRetiredCompetitionFamily(family)).toBe(false);
-    }
+  it.each(retired)("retires %s with a reader-facing notice", (family) => {
+    expect(isRetiredCompetitionFamily(family)).toBe(true);
+    expect(getCompetitionRetirementNotice(family)).toMatch(/終了しました/);
   });
-  it("removes the Top 14 source while retaining the other club leagues", () => {
-    expect(LIVE_COMPETITION_SOURCES.some((s) => s.family === "top-14")).toBe(
-      false,
-    );
-    for (const slug of [
-      "urc-2026-27",
-      "premiership-2026-27",
-      "league-one-2026-27",
-    ]) {
-      expect(
-        LIVE_COMPETITION_SOURCES.some((s) => s.competitionSlug === slug),
-      ).toBe(true);
+
+  it.each([
+    "league-one",
+    "six-nations",
+    "super-rugby-pacific",
+    null,
+    undefined,
+    "",
+  ])("keeps %s active", (family) => {
+    expect(isRetiredCompetitionFamily(family)).toBe(false);
+    expect(getCompetitionRetirementNotice(family)).toBeNull();
+  });
+
+  it("stops live and standings ingestion only for retired competitions", () => {
+    const liveFamilies = LIVE_COMPETITION_SOURCES.map(({ family }) => family);
+    for (const family of retired) {
+      expect(liveFamilies).not.toContain(family);
+      expect(WEEKLY_STANDINGS_FAMILIES).not.toContain(family);
+    }
+    for (const family of ["league-one", "six-nations"]) {
+      expect(liveFamilies).toContain(family);
+      expect(WEEKLY_STANDINGS_FAMILIES).toContain(family);
     }
   });
 });

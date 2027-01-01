@@ -682,32 +682,12 @@ describe("live competition source adapters", () => {
     });
   });
 
-  it("registers the three European club competitions for 2026-27 only", () => {
-    expect(LIVE_COMPETITION_SOURCES).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          competitionName: "Premiership 2026-27",
-          competitionSlug: "premiership-2026-27",
-          family: "premiership",
-          season: "2026-27",
-          sourceLabel: "wikipedia",
-        }),
-        expect.objectContaining({
-          competitionName: "URC 2026-27",
-          competitionSlug: "urc-2026-27",
-          family: "urc",
-          season: "2026-27",
-          sourceLabel: "wikipedia",
-        }),
-      ]),
-    );
+  it("does not register the retired European club competitions", () => {
     expect(
-      LIVE_COMPETITION_SOURCES.some((source) =>
-        ["premiership-2025-26", "top-14-2025-26", "urc-2025-26"].includes(
-          source.competitionSlug,
-        ),
+      LIVE_COMPETITION_SOURCES.filter((source) =>
+        ["premiership", "top-14", "urc"].includes(source.family),
       ),
-    ).toBe(false);
+    ).toEqual([]);
   });
 
   it("uses the requested European club season and clears future 0-0 scores", async () => {

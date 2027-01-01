@@ -28,9 +28,14 @@ beforeEach(() => {
   });
 });
 describe("retired pipeline entry guard", () => {
-  it.each([true, false])(
-    "skips retired matches without LLM, assembly, logs or writes (persist=%s)",
-    async (persist) => {
+  it.each(
+    ["top-14", "premiership", "urc"].flatMap((family) =>
+      [true, false].map((persist) => ({ family, persist })),
+    ),
+  )(
+    "skips retired matches without LLM, assembly, logs or writes ($family, persist=$persist)",
+    async ({ family, persist }) => {
+      mocks.family = family;
       expect(
         await generateMatchContent("retired", "preview", "ja", { persist }),
       ).toEqual({
@@ -46,8 +51,8 @@ describe("retired pipeline entry guard", () => {
       expect(mocks.openai).not.toHaveBeenCalled();
     },
   );
-  it("still assembles URC matches", async () => {
-    mocks.family = "urc";
+  it("still assembles League One matches", async () => {
+    mocks.family = "league-one";
     await expect(generateMatchContent("active", "preview")).rejects.toThrow(
       "assemble reached",
     );

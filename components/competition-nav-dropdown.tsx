@@ -14,16 +14,6 @@ export const HEADER_COMPETITIONS = [
     label: "シックスネイションズ",
   },
   {
-    family: "premiership",
-    href: "/c/premiership",
-    label: "プレミアシップ",
-  },
-  {
-    family: "urc",
-    href: "/c/urc",
-    label: "ユナイテッド・ラグビー・チャンピオンシップ",
-  },
-  {
     family: "super-rugby-pacific",
     href: "/c/super-rugby-pacific",
     label: "スーパーラグビー・パシフィック",

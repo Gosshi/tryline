@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import { assertCronAuthorized, CronUnauthorizedError } from "@/lib/cron/auth";
 import { getSupabaseServerClient } from "@/lib/db/server";
 import { getOpenAIClient } from "@/lib/llm/client";
@@ -216,7 +217,10 @@ async function runWeeklyDigest(request: Request) {
     }
 
     const matches = ((rawMatches ?? []) as unknown as MatchRow[]).filter(
-      (match) => firstRelation(match.competition)?.family !== "league-one",
+      (match) => {
+        const family = firstRelation(match.competition)?.family;
+        return family !== "league-one" && !isRetiredCompetitionFamily(family);
+      },
     );
 
     if (matches.length === 0) {

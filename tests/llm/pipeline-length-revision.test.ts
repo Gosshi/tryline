@@ -201,7 +201,7 @@ describe("generateMatchContent length revision", () => {
     );
     dbMock.upsert.mockResolvedValue({ error: null });
     dbMock.from.mockImplementation((table) => table === "matches"
-      ? { select: () => ({ eq: () => ({ maybeSingle: dbMock.maybeSingle, single: async () => ({ data: { competition: { family: "urc" } }, error: null }) }) }) }
+      ? { select: () => ({ eq: () => ({ maybeSingle: dbMock.maybeSingle, single: async () => ({ data: { competition: { family: "six-nations" } }, error: null }) }) }) }
       : { insert: dbMock.insert, select: dbMock.select, upsert: dbMock.upsert });
     assembleMock.assembleMatchContentInput.mockResolvedValue(assembled);
     extractFactsMock.extractTacticalPoints.mockResolvedValue({

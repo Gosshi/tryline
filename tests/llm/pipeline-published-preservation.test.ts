@@ -188,7 +188,7 @@ describe("generateMatchContent published preservation", () => {
     });
     dbMock.from.mockImplementation((table) =>
       table === "matches"
-        ? { select: () => ({ eq: () => ({ maybeSingle: dbMock.maybeSingle, single: async () => ({ data: { competition: { family: "urc" } }, error: null }) }) }) }
+        ? { select: () => ({ eq: () => ({ maybeSingle: dbMock.maybeSingle, single: async () => ({ data: { competition: { family: "six-nations" } }, error: null }) }) }) }
         : table === "match_content"
         ? { select: dbMock.select, upsert: dbMock.upsert }
         : { insert: dbMock.insert },

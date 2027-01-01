@@ -48,16 +48,6 @@ describe("CompetitionNavDropdown", () => {
         label: "シックスネイションズ",
       },
       {
-        family: "premiership",
-        href: "/c/premiership",
-        label: "プレミアシップ",
-      },
-      {
-        family: "urc",
-        href: "/c/urc",
-        label: "ユナイテッド・ラグビー・チャンピオンシップ",
-      },
-      {
         family: "super-rugby-pacific",
         href: "/c/super-rugby-pacific",
         label: "スーパーラグビー・パシフィック",
@@ -147,11 +137,11 @@ describe("CompetitionNavDropdown", () => {
   });
 });
 
-it("does not link to Top 14 from the footer and retains the active club leagues", () => {
+it("links from the footer only to active club leagues", () => {
   const { container } = render(<SiteFooter />);
-  expect(container.querySelector('a[href="/c/top-14"]')).not.toBeInTheDocument();
-  for (const family of ["urc", "premiership", "league-one"]) {
-    expect(container.querySelector(`a[href="/c/${family}"]`)).toBeInTheDocument();
+  for (const family of ["top-14", "premiership", "urc"]) {
+    expect(container.querySelector(`a[href="/c/${family}"]`)).not.toBeInTheDocument();
   }
+  expect(container.querySelector('a[href="/c/league-one"]')).toBeInTheDocument();
   cleanup();
 });

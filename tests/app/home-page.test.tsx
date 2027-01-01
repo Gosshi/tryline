@@ -1213,14 +1213,18 @@ describe("HomePage", () => {
   });
 
   it("excludes retired families from homepage competition links", async () => {
-    competitionMocks.listFamilies.mockResolvedValue(["top-14", "urc"]);
+    competitionMocks.listFamilies.mockResolvedValue(["top-14", "premiership", "urc", "league-one"]);
+    matchMocks.getRecentlyReviewedFamilies.mockResolvedValue([]);
+    matchMocks.getRecentlyReviewedCompetitionGroups.mockResolvedValue([]);
     competitionMocks.listSeasonsByFamily.mockImplementation(async (family: string) => [
       { name: family, season: "2026-27", matchCount: 10 },
     ]);
     competitionMocks.selectLatestSeasonWithMatches.mockImplementation((seasons) => seasons[0] ?? null);
     const { container } = render(await HomePage());
-    expect(container.querySelector('a[href^="/c/top-14"]')).not.toBeInTheDocument();
-    expect(container.querySelector('a[href^="/c/urc"]')).toBeInTheDocument();
+    for (const family of ["top-14", "premiership", "urc"]) {
+      expect(container.querySelector(`a[href^="/c/${family}"]`)).not.toBeInTheDocument();
+    }
+    expect(container.querySelector('a[href^="/c/league-one"]')).toBeInTheDocument();
   });
 
   it("keeps all competition destinations, including reviews excluded from the three cards, and deduplicates the bottom list", async () => {
