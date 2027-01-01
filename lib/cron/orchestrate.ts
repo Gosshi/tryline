@@ -6,11 +6,11 @@ import {
   recapCandidateUpperBound,
   RECAP_MAX_AGE_DAYS,
 } from "./content-windows";
-import { isLeagueOneMatch } from "./league-one";
+import { acquireGenerationClaim } from "./generation-claim";
 import { isPreviewHeldForResearch } from "./preview-research-hold";
 
 import type { Database } from "@/lib/db/types";
-import type { ContentLanguage, ContentType } from "@/lib/llm/types";
+import type { ContentType } from "@/lib/llm/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const EXISTING_CONTENT_STATUSES = ["draft", "published"] as const;
@@ -25,6 +25,8 @@ const PREVIEW_CONCURRENCY = 3;
 const RECAP_BATCH_SIZE = 10;
 const RECAP_EVENT_LOOKUP_CANDIDATES = 60;
 const MATCH_CONTENT_MATCH_ID_CHUNK_SIZE = 500;
+// The paste screen generates saved matches three at a time; leave them to it.
+const FRESH_MANUAL_FACTS_MS = 15 * 60 * 1000;
 
 type LineupIngestOutcome = "triggered" | "no_url";
 
@@ -91,11 +93,12 @@ export type PushMatchInfo = {
 };
 
 export type RunOrchestrateDeps = {
+  /** Content types to process. Defaults to previews and recaps. */
+  contentTypes?: readonly ContentType[];
   db: SupabaseClient<Database>;
   generateContent: (
     matchId: string,
     contentType: ContentType,
-    language?: ContentLanguage,
   ) => Promise<{ skipReason?: string; status?: string } | void>;
   fetchSourcedFacts?: (
     matchId: string,
@@ -119,6 +122,18 @@ function firstRelation<T>(relation: Relation<T>): T | null {
   return relation;
 }
 
+type MissingContentCandidates = {
+  eligibleMatches: MatchCandidate[];
+  skippedCount: number;
+  articleFreeSkippedCount: number;
+};
+
+const NO_CANDIDATES: MissingContentCandidates = {
+  eligibleMatches: [],
+  skippedCount: 0,
+  articleFreeSkippedCount: 0,
+};
+
 export async function getMatchIdsMissingContent(params: {
   db: SupabaseClient<Database>;
   status: "scheduled" | "finished";
@@ -127,7 +142,7 @@ export async function getMatchIdsMissingContent(params: {
   kickoffLt?: string;
   kickoffLte?: string;
   orderByKickoff?: "asc" | "desc";
-}): Promise<{ eligibleMatches: MatchCandidate[]; skippedCount: number; articleFreeSkippedCount: number }> {
+}): Promise<MissingContentCandidates> {
   let matchQuery = params.db
     .from("matches")
     .select("id, kickoff_at, competition:competitions!matches_competition_id_fkey (family)")
@@ -205,26 +220,6 @@ export async function getMatchIdsMissingContent(params: {
   };
 }
 
-async function generateLeagueOneEnglishContent(
-  deps: RunOrchestrateDeps,
-  match: MatchCandidate,
-  contentType: ContentType,
-) {
-  if (!isLeagueOneMatch(match.competition)) {
-    return;
-  }
-
-  try {
-    await deps.generateContent(match.id, contentType, "en");
-  } catch (error) {
-    console.error("[orchestrate] League One English generation failed", {
-      matchId: match.id,
-      contentType,
-      error,
-    });
-  }
-}
-
 async function notifyRecapReady(
   deps: RunOrchestrateDeps,
   matchId: string,
@@ -270,6 +265,22 @@ async function notifyRecapReady(
       pushError,
     });
   }
+}
+
+async function hasJapaneseContent(
+  db: SupabaseClient<Database>,
+  matchId: string,
+  contentType: ContentType,
+): Promise<boolean> {
+  const { data, error } = await db
+    .from("match_content")
+    .select("match_id")
+    .eq("content_type", contentType)
+    .eq("language", "ja")
+    .in("status", [...EXISTING_CONTENT_STATUSES])
+    .in("match_id", [matchId]);
+  if (error) throw error;
+  return data.length > 0;
 }
 
 type ContentQueueEntry = {
@@ -326,14 +337,18 @@ export async function runOrchestrate(
     getCurrentTime() - startedAt <= ORCHESTRATE_START_DEADLINE_MS;
   const now = deps.now ?? new Date();
 
-  const previewCandidates = await getMatchIdsMissingContent({
-    db: deps.db,
-    status: "scheduled",
-    contentType: "preview",
-    kickoffGte: now.toISOString(),
-    kickoffLt: previewCandidateUpperBound(now),
-    orderByKickoff: "asc",
-  });
+  const contentTypes = deps.contentTypes ?? ["preview", "recap"];
+
+  const previewCandidates = contentTypes.includes("preview")
+    ? await getMatchIdsMissingContent({
+        db: deps.db,
+        status: "scheduled",
+        contentType: "preview",
+        kickoffGte: now.toISOString(),
+        kickoffLt: previewCandidateUpperBound(now),
+        orderByKickoff: "asc",
+      })
+    : NO_CANDIDATES;
 
   const previewIds = previewCandidates.eligibleMatches.map((match) => match.id);
   const { data: manualPreviewFacts, error: manualFactsError } =
@@ -341,14 +356,23 @@ export async function runOrchestrate(
       ? { data: [], error: null }
       : await deps.db
           .from("match_sourced_facts")
-          .select("match_id")
+          .select("match_id, fetched_at")
           .eq("content_type", "preview")
           .eq("model_version", "manual")
           .in("match_id", previewIds);
   if (manualFactsError) throw manualFactsError;
   const manualFactIds = new Set(manualPreviewFacts.map((row) => row.match_id));
+  const freshManualFactIds = new Set(
+    manualPreviewFacts
+      .filter(
+        (row) =>
+          now.getTime() - Date.parse(row.fetched_at) < FRESH_MANUAL_FACTS_MS,
+      )
+      .map((row) => row.match_id),
+  );
   const readyPreviews = previewCandidates.eligibleMatches.filter(
     (match) =>
+      !freshManualFactIds.has(match.id) &&
       !isPreviewHeldForResearch({
         kickoffAt: new Date(match.kickoff_at),
         now,
@@ -361,16 +385,18 @@ export async function runOrchestrate(
     `[orchestrate] held ${heldPreviewCount} preview(s) for manual research`,
   );
 
-  const recapCandidates = await getMatchIdsMissingContent({
-    db: deps.db,
-    status: "finished",
-    contentType: "recap",
-    kickoffGte: new Date(
-      now.getTime() - RECAP_MAX_AGE_DAYS * 24 * 60 * 60 * 1000,
-    ).toISOString(),
-    kickoffLte: recapCandidateUpperBound(now),
-    orderByKickoff: "desc",
-  });
+  const recapCandidates = contentTypes.includes("recap")
+    ? await getMatchIdsMissingContent({
+        db: deps.db,
+        status: "finished",
+        contentType: "recap",
+        kickoffGte: new Date(
+          now.getTime() - RECAP_MAX_AGE_DAYS * 24 * 60 * 60 * 1000,
+        ).toISOString(),
+        kickoffLte: recapCandidateUpperBound(now),
+        orderByKickoff: "desc",
+      })
+    : NO_CANDIDATES;
   console.info("[orchestrate] competitions without articles", {
     articleFreeSkippedCount: previewCandidates.articleFreeSkippedCount + recapCandidates.articleFreeSkippedCount,
     preview: previewCandidates.articleFreeSkippedCount,
@@ -426,6 +452,109 @@ export async function runOrchestrate(
   };
 
   const recapSkips: RecapSkipEntry[] = [];
+  const generateEntry = async ({ contentType, match }: ContentQueueEntry) => {
+    const matchId = match.id;
+    const competitionFamily =
+      firstRelation(match.competition)?.family ?? null;
+    try {
+      const lineupOutcome = await deps.ingestLineups(
+        matchId,
+        competitionFamily,
+      );
+      if (lineupOutcome === "no_url") {
+        result.lineups.no_url += 1;
+        if (contentType === "preview") {
+          result.lineups.preview_no_url += 1;
+        } else {
+          result.lineups.recap_no_url += 1;
+        }
+      } else {
+        result.lineups.triggered += 1;
+        if (contentType === "preview") {
+          result.lineups.preview_triggered += 1;
+        } else {
+          result.lineups.recap_triggered += 1;
+        }
+      }
+    } catch (error) {
+      console.error("[orchestrate] lineup ingestion failed", {
+        matchId,
+        error,
+      });
+    }
+
+    if (contentType === "preview") {
+      try {
+        await deps.fetchSourcedFacts?.(matchId, contentType);
+        await deps.generateContent(matchId, contentType);
+        result.previews.triggered += 1;
+      } catch (error) {
+        console.error("[orchestrate] preview generation failed", {
+          matchId,
+          error,
+        });
+      }
+      return;
+    }
+
+    try {
+      await deps.fetchSourcedFacts?.(matchId, contentType);
+      const generated = await deps.generateContent(matchId, contentType);
+      if (generated?.status === "skipped") {
+        result.recaps.skipped += 1;
+        console.info("[orchestrate] recap generation skipped", {
+          matchId,
+        });
+        if (generated.skipReason === "events_unavailable") {
+          recapSkips.push({
+            competitionFamily,
+            matchId,
+            reason: generated.skipReason,
+          });
+        }
+        return;
+      }
+
+      await notifyRecapReady(deps, matchId);
+      result.recaps.triggered += 1;
+    } catch (error) {
+      console.error("[orchestrate] recap generation failed", {
+        matchId,
+        error,
+      });
+    }
+  };
+  const processEntry = async (entry: ContentQueueEntry) => {
+    const { contentType, match } = entry;
+    const claim = await acquireGenerationClaim(deps.db, {
+      contentType,
+      matchId: match.id,
+      yieldToOthers: true,
+    });
+    try {
+      // Another run may have saved this article after the candidates were read.
+      if (
+        !claim.acquired ||
+        (await hasJapaneseContent(deps.db, match.id, contentType))
+      ) {
+        result[contentType === "preview" ? "previews" : "recaps"].skipped += 1;
+        console.info("[orchestrate] already handled by another run", {
+          contentType,
+          matchId: match.id,
+        });
+        return;
+      }
+      await generateEntry(entry);
+    } catch (error) {
+      console.error("[orchestrate] generation failed", {
+        contentType,
+        matchId: match.id,
+        error,
+      });
+    } finally {
+      await claim.release();
+    }
+  };
   const timeBudgetSkipped = await processWithConcurrency({
     canStart: canStartGeneration,
     entries: [
@@ -435,80 +564,7 @@ export async function runOrchestrate(
       })),
       ...recapBatch.map((match) => ({ contentType: "recap" as const, match })),
     ],
-    processEntry: async ({ contentType, match }) => {
-      const matchId = match.id;
-      const competitionFamily =
-        firstRelation(match.competition)?.family ?? null;
-      try {
-        const lineupOutcome = await deps.ingestLineups(
-          matchId,
-          competitionFamily,
-        );
-        if (lineupOutcome === "no_url") {
-          result.lineups.no_url += 1;
-          if (contentType === "preview") {
-            result.lineups.preview_no_url += 1;
-          } else {
-            result.lineups.recap_no_url += 1;
-          }
-        } else {
-          result.lineups.triggered += 1;
-          if (contentType === "preview") {
-            result.lineups.preview_triggered += 1;
-          } else {
-            result.lineups.recap_triggered += 1;
-          }
-        }
-      } catch (error) {
-        console.error("[orchestrate] lineup ingestion failed", {
-          matchId,
-          error,
-        });
-      }
-
-      if (contentType === "preview") {
-        try {
-          await deps.fetchSourcedFacts?.(matchId, contentType);
-          await deps.generateContent(matchId, contentType);
-          await generateLeagueOneEnglishContent(deps, match, contentType);
-          result.previews.triggered += 1;
-        } catch (error) {
-          console.error("[orchestrate] preview generation failed", {
-            matchId,
-            error,
-          });
-        }
-        return;
-      }
-
-      try {
-        await deps.fetchSourcedFacts?.(matchId, contentType);
-        const generated = await deps.generateContent(matchId, contentType);
-        if (generated?.status === "skipped") {
-          result.recaps.skipped += 1;
-          console.info("[orchestrate] recap generation skipped", {
-            matchId,
-          });
-          if (generated.skipReason === "events_unavailable") {
-            recapSkips.push({
-              competitionFamily,
-              matchId,
-              reason: generated.skipReason,
-            });
-          }
-          return;
-        }
-
-        await generateLeagueOneEnglishContent(deps, match, contentType);
-        await notifyRecapReady(deps, matchId);
-        result.recaps.triggered += 1;
-      } catch (error) {
-        console.error("[orchestrate] recap generation failed", {
-          matchId,
-          error,
-        });
-      }
-    },
+    processEntry,
   });
   result.remaining = timeBudgetSkipped;
 

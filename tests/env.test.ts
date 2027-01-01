@@ -8,8 +8,6 @@ describe("getServerEnv", () => {
     expect(
       getServerEnv({
         CRON_SECRET: "",
-        DISCORD_WEBHOOK_EN: "https://discord.com/api/webhooks/en",
-        DISCORD_WEBHOOK_JA: "https://discord.com/api/webhooks/ja",
         NEXT_PUBLIC_SUPABASE_URL: "",
         NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
         SUPABASE_SERVICE_ROLE_KEY: "",
@@ -22,8 +20,6 @@ describe("getServerEnv", () => {
       }),
     ).toEqual({
       CRON_SECRET: "",
-      DISCORD_WEBHOOK_EN: "https://discord.com/api/webhooks/en",
-      DISCORD_WEBHOOK_JA: "https://discord.com/api/webhooks/ja",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
       NEXT_PUBLIC_SUPABASE_URL: "",
       OPENAI_API_KEY: "",

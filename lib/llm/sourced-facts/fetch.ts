@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { publishesMatchArticles } from "@/lib/competitions/article-policy";
 import { getSupabaseServerClient } from "@/lib/db/server";
 import { MODELS } from "@/lib/llm/models";
 import { createWebSearchJsonResponse } from "@/lib/llm/openai";
@@ -189,9 +190,9 @@ function resolveDisplayName(
 }
 
 export function isSourcedFactsEnabledForMatch(
-  _match: MatchForSourcedFacts,
+  match: MatchForSourcedFacts,
 ): boolean {
-  return true;
+  return publishesMatchArticles(match.competition?.family);
 }
 
 function shouldUseCachedFacts(params: {
@@ -619,6 +620,24 @@ export async function fetchSourcedFactsForMatch(options: {
     return {
       cached: true,
       facts: [...jrfuRows, ...cachedSelection.selected] as StoredSourcedFact[],
+      fetched: false,
+      skippedReason: null,
+    };
+  }
+
+  if (
+    options.contentType === "recap" &&
+    cachedSelection.manualTotal >= MAX_STORED_FACTS
+  ) {
+    // No automatic fact would be used. Do not record a search run: a recorded
+    // success would suppress later searches if manual facts are removed.
+    console.info("[sourced-facts] skipped recap search: manual facts fill the slots", {
+      manualTotal: cachedSelection.manualTotal,
+      matchId: options.matchId,
+    });
+    return {
+      cached: true,
+      facts: cachedSelection.selected,
       fetched: false,
       skippedReason: null,
     };

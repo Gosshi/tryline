@@ -19,6 +19,8 @@ describe("push notification schedules", () => {
         },
         { path: "/api/cron/x-post-reminders", schedule: "10,40 * * * *" },
         { path: "/api/cron/weekly-digest", schedule: "0 12 * * 1" },
+        // 22:05 and 22:20 JST, after the 22:00 research hold ends.
+        { path: "/api/cron/orchestrate", schedule: "5,20 13 * * *" },
       ]),
     );
 
@@ -26,6 +28,16 @@ describe("push notification schedules", () => {
       const route = await readFile(`app${path}/route.ts`, "utf8");
       expect(route, path).toMatch(/^export (?:async )?function GET\(/m);
     }
+  });
+
+  it("refreshes recaps by hand only", async () => {
+    const workflow = await readFile(
+      ".github/workflows/cron-post-match-recap-refresh.yml",
+      "utf8",
+    );
+
+    expect(workflow).not.toMatch(/^\s*schedule:/m);
+    expect(workflow).toMatch(/^\s*workflow_dispatch:/m);
   });
 
   it.each(["prematch", "content"])(

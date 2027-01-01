@@ -84,6 +84,51 @@ describe("/api/cron/orchestrate", () => {
         notifyRecapSkipped: notifyMock.notifyRecapGenerationSkipped,
       }),
     );
+    expect(
+      orchestrateMock.runOrchestrate.mock.calls[0]?.[0].contentTypes,
+    ).toBeUndefined();
+  });
+
+  it("rejects an unauthenticated evening run", async () => {
+    const { GET } = await import("@/app/api/cron/orchestrate/route");
+    const response = await GET(
+      new Request("http://localhost/api/cron/orchestrate"),
+    );
+
+    expect(response.status).toBe(401);
+    expect(orchestrateMock.runOrchestrate).not.toHaveBeenCalled();
+  });
+
+  it("runs previews only and sends no recap alert on the evening run", async () => {
+    orchestrateMock.runOrchestrate.mockResolvedValueOnce({
+      previews: { triggered: 1, skipped: 0 },
+      remaining: { previews: 0, recaps: 0 },
+    });
+    const { GET } = await import("@/app/api/cron/orchestrate/route");
+    const response = await GET(
+      new Request("http://localhost/api/cron/orchestrate", {
+        headers: { Authorization: "Bearer test-cron-secret" },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const deps = orchestrateMock.runOrchestrate.mock.calls[0]?.[0];
+    expect(deps.contentTypes).toEqual(["preview"]);
+    expect(deps.notifyRecapSkipped).toBeUndefined();
+  });
+
+  it("reports an evening run failure with 500", async () => {
+    orchestrateMock.runOrchestrate.mockRejectedValueOnce(new Error("failed"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { GET } = await import("@/app/api/cron/orchestrate/route");
+    const response = await GET(
+      new Request("http://localhost/api/cron/orchestrate", {
+        headers: { Authorization: "Bearer test-cron-secret" },
+      }),
+    );
+
+    expect(response.status).toBe(500);
+    error.mockRestore();
   });
 
   it("returns zeroed lineup counters when orchestration fails", async () => {

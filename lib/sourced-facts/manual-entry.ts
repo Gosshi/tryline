@@ -1,5 +1,4 @@
 import { previewCandidateUpperBound } from "@/lib/cron/content-windows";
-import { isLeagueOneMatch } from "@/lib/cron/league-one";
 import { getSupabaseServerClient } from "@/lib/db/server";
 import {
   OWNER_VERIFIABLE_SOURCE_URL_STATUSES,
@@ -16,7 +15,6 @@ export type ManualFactSaveResult = {
   acceptedSourceCount: number;
   contentType: ContentType | null;
   matchMissing: boolean;
-  isLeagueOne: boolean;
   rejectedSources: Array<{ sourceUrl: string; reason: string }>;
   ownerVerifiedSources: Array<{
     sourceDomain: string;
@@ -37,7 +35,6 @@ export async function saveManualResearchFacts(input: {
     acceptedSourceCount: 0,
     contentType: null,
     matchMissing: false,
-    isLeagueOne: false,
     rejectedSources: [],
     ownerVerifiedSources: [],
   };
@@ -160,7 +157,7 @@ export async function saveManualResearchFacts(input: {
   const db = getSupabaseServerClient();
   const { data: match, error: matchError } = await db
     .from("matches")
-    .select("kickoff_at, competition:competitions!matches_competition_id_fkey (family)")
+    .select("kickoff_at")
     .eq("id", input.matchId)
     .maybeSingle();
   if (matchError) {
@@ -201,7 +198,6 @@ export async function saveManualResearchFacts(input: {
     acceptedSourceCount: acceptedSourceUrls.size,
     contentType,
     matchMissing: false,
-    isLeagueOne: isLeagueOneMatch(match.competition),
     rejectedSources,
     ownerVerifiedSources,
   };

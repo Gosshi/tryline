@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { createPublicKey, verify } from "node:crypto";
 
+import { withGenerationClaim } from "@/lib/cron/generation-claim";
 import { getSupabaseServerClient } from "@/lib/db/server";
 import { parseResearchPaste } from "@/lib/discord/research-paste";
 import { getServerEnv } from "@/lib/env";
@@ -482,10 +483,10 @@ async function processResearchFactEntry(
           );
         }
         try {
-          const result = await generateMatchContent(
-            submission.matchId,
-            contentType,
-            "ja",
+          const result = await withGenerationClaim(
+            getSupabaseServerClient(),
+            { contentType, matchId: submission.matchId },
+            () => generateMatchContent(submission.matchId, contentType, "ja"),
           );
           if (result.status === "published") {
             regenerationNotice = `${contentLabel}を${action === "generate" ? "作りました" : "作り直しました"}（公開）`;
@@ -501,13 +502,6 @@ async function processResearchFactEntry(
                   ? "得点イベントとスコアが一致しません"
                   : "生成処理でスキップされました";
             regenerationNotice = `${action === "generate" ? "生成" : "作り直し"}を見送りました: ${reason}`;
-          }
-          if (action === "generate" && saved.isLeagueOne && result.status !== "skipped") {
-            try {
-              await generateMatchContent(submission.matchId, contentType, "en");
-            } catch (error) {
-              console.error("[discord] League One English generation failed", error);
-            }
           }
         } catch (error) {
           const reason =
