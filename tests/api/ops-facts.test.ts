@@ -79,6 +79,16 @@ beforeEach(() => {
     eq: vi.fn().mockReturnThis(),
     in: mocks.in,
     maybeSingle: mocks.maybeSingle,
+    insert: () => ({
+      select: () => ({
+        single: () =>
+          Promise.resolve({
+            data: { id: "claim", created_at: "2027-01-01T00:00:00Z" },
+            error: null,
+          }),
+      }),
+    }),
+    delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
   };
   mocks.from.mockReturnValue(builder);
   mocks.save.mockResolvedValue({
@@ -220,7 +230,7 @@ it("regenerates eligible Japanese content once", async () => {
   expect(maxDuration).toBe(300);
 });
 
-it("creates the first preview and its League One English version", async () => {
+it("creates the first League One preview in Japanese only", async () => {
   mocks.decide.mockResolvedValue("generate");
   mocks.maybeSingle.mockResolvedValue({
     data: { kickoff_at: "2999-01-01T00:00:00Z", competition: { family: "league-one" } },
@@ -230,8 +240,49 @@ it("creates the first preview and its League One English version", async () => {
   expect(body).toEqual({ status: "published", message: "プレビューを作りました（公開）" });
   expect(mocks.generate.mock.calls).toEqual([
     [ids[0], "preview", "ja"],
-    [ids[0], "preview", "en"],
   ]);
+});
+
+it("regenerates despite another claim and releases only its own", async () => {
+  const claimIds = ["other"];
+  const claimEq = vi.fn((_column: string, id: string) => {
+    claimIds.splice(claimIds.indexOf(id), 1);
+    return Promise.resolve({ error: null });
+  });
+  const matchBuilder = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: mocks.maybeSingle,
+  };
+  mocks.from.mockImplementation((table: string) =>
+    table === "pipeline_runs"
+      ? {
+          delete: () => ({ eq: claimEq }),
+          insert: () => {
+            claimIds.push("own");
+            return {
+              select: () => ({
+                single: () =>
+                  Promise.resolve({
+                    data: { id: "own", created_at: "2027-02-06T13:05:00Z" },
+                    error: null,
+                  }),
+              }),
+            };
+          },
+        }
+      : matchBuilder,
+  );
+  mocks.generate.mockImplementation(() => {
+    expect(claimIds).toEqual(["other", "own"]);
+    return Promise.resolve({ status: "published" });
+  });
+
+  const body = await (await regenerate(request({ matchId: ids[0] }))).json();
+
+  expect(body.status).toBe("published");
+  expect(mocks.generate).toHaveBeenCalledOnce();
+  expect(claimIds).toEqual(["other"]);
 });
 
 it("excludes missing matches and blocks without facts from saving", async () => {

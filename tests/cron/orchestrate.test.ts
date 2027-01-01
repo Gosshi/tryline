@@ -1,11 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getMatchIdsMissingContent, runOrchestrate } from "@/lib/cron/orchestrate";
+import {
+  getMatchIdsMissingContent,
+  runOrchestrate,
+} from "@/lib/cron/orchestrate";
 
 import type { Database } from "@/lib/db/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+type ClaimRow = {
+  content_type: string;
+  created_at: string;
+  id: string;
+  match_id: string;
+};
+
 type DbFixture = {
+  claimInsertError?: Error;
+  /** Claims held by other runs; the run under test adds and removes its own. */
+  claims?: ClaimRow[];
+  /** Runs when a claim is inserted, to simulate another run finishing first. */
+  onClaim?: (matchId: string) => void;
+  manualPreviewFactFetchedAt?: Record<string, string[]>;
   competitionFamilies?: Record<string, string>;
   matchEventIds?: string[];
   onMatchEventLookup?: (matchIds: string[]) => void;
@@ -46,6 +62,8 @@ type ContentQueryState = {
 type MatchEventQueryState = {
   matchIds?: string[];
 };
+
+const CLAIM_TIME = "2026-02-05T13:05:00.000Z";
 
 function createMockDb(fixture: DbFixture): SupabaseClient<Database> {
   const matchesBuilder = {
@@ -163,7 +181,10 @@ function createMockDb(fixture: DbFixture): SupabaseClient<Database> {
               ? { family: fixture.competitionFamilies[id] }
               : null,
             id,
-            kickoff_at: fixture.scheduledKickoffAt?.[id] ?? fixture.finishedKickoffAt?.[id] ?? "2026-01-01T12:00:00.000Z",
+            kickoff_at:
+              fixture.scheduledKickoffAt?.[id] ??
+              fixture.finishedKickoffAt?.[id] ??
+              "2026-01-01T12:00:00.000Z",
           })),
           error: null,
         }),
@@ -171,44 +192,49 @@ function createMockDb(fixture: DbFixture): SupabaseClient<Database> {
     },
   };
 
-  const contentBuilder = {
-    state: {} as ContentQueryState,
-    select: vi.fn().mockReturnThis(),
-    eq: vi.fn((column: string, value: unknown) => {
-      if (
-        column === "content_type" &&
-        (value === "preview" || value === "recap")
-      ) {
-        contentBuilder.state.contentType = value;
-      }
-      return contentBuilder;
-    }),
-    in: vi.fn((column: string, value: unknown) => {
-      if (column === "match_id" && Array.isArray(value)) {
-        contentBuilder.state.matchIds = value as string[];
-      }
-      return contentBuilder;
-    }),
-    then: (
-      resolve: (value: {
-        data: { match_id: string }[];
-        error: null;
-      }) => unknown,
-    ) => {
-      const existingIds =
-        contentBuilder.state.contentType === "preview"
-          ? (fixture.existingPreviewIds ?? [])
-          : (fixture.existingRecapIds ?? []);
-      const matchingIds = contentBuilder.state.matchIds
-        ? existingIds.filter((id) => contentBuilder.state.matchIds?.includes(id))
-        : existingIds.slice(0, 1_000);
-      return Promise.resolve(
-        resolve({
-          data: matchingIds.map((match_id) => ({ match_id })),
-          error: null,
-        }),
-      );
-    },
+  const createContentBuilder = () => {
+    const contentBuilder = {
+      state: {} as ContentQueryState,
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn((column: string, value: unknown) => {
+        if (
+          column === "content_type" &&
+          (value === "preview" || value === "recap")
+        ) {
+          contentBuilder.state.contentType = value;
+        }
+        return contentBuilder;
+      }),
+      in: vi.fn((column: string, value: unknown) => {
+        if (column === "match_id" && Array.isArray(value)) {
+          contentBuilder.state.matchIds = value as string[];
+        }
+        return contentBuilder;
+      }),
+      then: (
+        resolve: (value: {
+          data: { match_id: string }[];
+          error: null;
+        }) => unknown,
+      ) => {
+        const existingIds =
+          contentBuilder.state.contentType === "preview"
+            ? (fixture.existingPreviewIds ?? [])
+            : (fixture.existingRecapIds ?? []);
+        const matchingIds = contentBuilder.state.matchIds
+          ? existingIds.filter((id) =>
+              contentBuilder.state.matchIds?.includes(id),
+            )
+          : existingIds.slice(0, 1_000);
+        return Promise.resolve(
+          resolve({
+            data: matchingIds.map((match_id) => ({ match_id })),
+            error: null,
+          }),
+        );
+      },
+    };
+    return contentBuilder;
   };
 
   const matchEventsBuilder = {
@@ -253,13 +279,90 @@ function createMockDb(fixture: DbFixture): SupabaseClient<Database> {
       }
       return manualFactsBuilder;
     }),
-    then: (resolve: (value: { data: { match_id: string }[]; error: null }) => unknown) =>
-      Promise.resolve(resolve({
-        data: (fixture.manualPreviewFactIds ?? [])
-          .filter((id) => manualFactsBuilder.state.matchIds.includes(id))
-          .map((match_id) => ({ match_id })),
-        error: null,
+    then: (
+      resolve: (value: {
+        data: { match_id: string }[];
+        error: null;
+      }) => unknown,
+    ) =>
+      Promise.resolve(
+        resolve({
+          data: (fixture.manualPreviewFactIds ?? [])
+            .filter((id) => manualFactsBuilder.state.matchIds.includes(id))
+            .flatMap((match_id) =>
+              (
+                fixture.manualPreviewFactFetchedAt?.[match_id] ?? [
+                  "2026-01-01T00:00:00.000Z",
+                ]
+              ).map((fetched_at) => ({ fetched_at, match_id })),
+            ),
+          error: null,
+        }),
+      ),
+  };
+
+  const claims = fixture.claims ?? [];
+  const createClaimsBuilder = () => {
+    const filters: Record<string, unknown> = {};
+    let createdGte = "";
+    const builder = {
+      insert: vi.fn((row: { content_type: string; match_id: string }) => {
+        const own: ClaimRow = {
+          content_type: row.content_type,
+          created_at: CLAIM_TIME,
+          id: `own-${row.match_id}`,
+          match_id: row.match_id,
+        };
+        if (!fixture.claimInsertError) claims.push(own);
+        fixture.onClaim?.(row.match_id);
+        return {
+          select: () => ({
+            single: () =>
+              Promise.resolve(
+                fixture.claimInsertError
+                  ? { data: null, error: fixture.claimInsertError }
+                  : { data: own, error: null },
+              ),
+          }),
+        };
+      }),
+      delete: vi.fn(() => ({
+        eq: (_column: string, id: string) => {
+          const index = claims.findIndex((claim) => claim.id === id);
+          if (index >= 0) claims.splice(index, 1);
+          return Promise.resolve({ error: null });
+        },
       })),
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn((column: string, value: unknown) => {
+        filters[column] = value;
+        return builder;
+      }),
+      gte: vi.fn((_column: string, value: string) => {
+        createdGte = value;
+        return builder;
+      }),
+      order: vi.fn().mockReturnThis(),
+      limit: vi.fn(() =>
+        Promise.resolve({
+          data: claims
+            .filter(
+              (claim) =>
+                claim.match_id === filters.match_id &&
+                claim.content_type === filters.content_type &&
+                claim.created_at >= createdGte,
+            )
+            .sort(
+              (left, right) =>
+                left.created_at.localeCompare(right.created_at) ||
+                left.id.localeCompare(right.id),
+            )
+            .slice(0, 1),
+          error: null,
+        }),
+      ),
+    };
+    return builder;
   };
 
   return {
@@ -269,9 +372,10 @@ function createMockDb(fixture: DbFixture): SupabaseClient<Database> {
       }
 
       if (table === "match_content") {
-        return contentBuilder;
+        return createContentBuilder();
       }
 
+      if (table === "pipeline_runs") return createClaimsBuilder();
       if (table === "match_events") {
         return matchEventsBuilder;
       }
@@ -314,16 +418,165 @@ describe("runOrchestrate", () => {
         now: new Date(),
       });
       expect(generateContent).not.toHaveBeenCalledWith("held", "preview");
-      expect(generateContent).not.toHaveBeenCalledWith("held", "preview", "en");
       expect(generateContent).toHaveBeenCalledWith("researched", "preview");
-      expect(generateContent).toHaveBeenCalledWith("researched", "preview", "en");
       expect(generateContent).toHaveBeenCalledWith("unresearched", "preview");
-      expect(lookup).toHaveBeenCalledExactlyOnceWith(["held", "researched", "unresearched"]);
+      expect(lookup).toHaveBeenCalledExactlyOnceWith([
+        "held",
+        "researched",
+        "unresearched",
+      ]);
       expect(db.from).toHaveBeenCalledWith("match_sourced_facts");
       expect(result.previews).toEqual({ triggered: 2, skipped: 1 });
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("evening preview run", () => {
+    const at = (time: string) => new Date(`2027-02-06T${time}:00.000Z`);
+    const KICKOFF = "2027-02-06T16:40:00.000Z"; // Sunday 01:40 JST
+
+    function setup(fixture: Partial<DbFixture> = {}) {
+      const generateContent = vi.fn().mockResolvedValue(undefined);
+      const ingestLineups = vi.fn().mockResolvedValue("triggered");
+      const fetchSourcedFacts = vi.fn().mockResolvedValue(undefined);
+      const db = createMockDb({
+        competitionFamilies: { match: "six-nations" },
+        finishedIds: [],
+        scheduledIds: ["match"],
+        scheduledKickoffAt: { match: KICKOFF },
+        ...fixture,
+      });
+      const run = (now: Date) =>
+        runOrchestrate({
+          contentTypes: ["preview"],
+          db,
+          fetchSourcedFacts,
+          generateContent,
+          ingestLineups,
+          now,
+        });
+      return { db, fetchSourcedFacts, generateContent, ingestLineups, run };
+    }
+
+    it("releases an unresearched early kickoff at 22:00 JST", async () => {
+      const { generateContent, run } = setup();
+
+      expect((await run(at("12:59"))).previews.triggered).toBe(0);
+      expect(generateContent).not.toHaveBeenCalled();
+      expect((await run(at("13:05"))).previews.triggered).toBe(1);
+      expect(generateContent).toHaveBeenCalledExactlyOnceWith(
+        "match",
+        "preview",
+      );
+    });
+
+    it("does not look up or generate recaps", async () => {
+      const { db, generateContent, run } = setup({ finishedIds: ["done"] });
+
+      const result = await run(at("13:05"));
+
+      expect(generateContent).not.toHaveBeenCalledWith("done", "recap");
+      expect(db.from).not.toHaveBeenCalledWith("match_events");
+      expect(result.recaps).toEqual({ triggered: 0, skipped: 0 });
+    });
+
+    it.each([
+      [["2027-02-06T12:51:00.000Z"], 0],
+      [["2027-02-06T12:50:00.000Z"], 1],
+      [["2027-02-06T10:00:00.000Z", "2027-02-06T12:51:00.000Z"], 0],
+    ])(
+      "leaves matches with facts pasted within 15 minutes to the paste screen: %j",
+      async (fetchedAt, triggered) => {
+        const { generateContent, run } = setup({
+          manualPreviewFactFetchedAt: { match: fetchedAt },
+          manualPreviewFactIds: ["match"],
+        });
+
+        const result = await run(at("13:05"));
+
+        expect(generateContent).toHaveBeenCalledTimes(triggered);
+        expect(result.previews).toEqual({ triggered, skipped: 1 - triggered });
+      },
+    );
+
+    it("skips a match another run claimed nine minutes ago", async () => {
+      const claims = [
+        {
+          content_type: "preview",
+          created_at: "2026-02-05T12:56:00.000Z",
+          id: "other",
+          match_id: "match",
+        },
+      ];
+      const context = setup({ claims });
+
+      const result = await context.run(at("13:05"));
+
+      expect(context.ingestLineups).not.toHaveBeenCalled();
+      expect(context.fetchSourcedFacts).not.toHaveBeenCalled();
+      expect(context.generateContent).not.toHaveBeenCalled();
+      expect(result.previews).toEqual({ triggered: 0, skipped: 1 });
+      expect(claims.map((claim) => claim.id)).toEqual(["other"]);
+    });
+
+    it("ignores a claim left behind eleven minutes ago", async () => {
+      const claims = [
+        {
+          content_type: "preview",
+          created_at: "2026-02-05T12:54:00.000Z",
+          id: "other",
+          match_id: "match",
+        },
+      ];
+      const { generateContent, run } = setup({ claims });
+
+      await run(at("13:05"));
+
+      expect(generateContent).toHaveBeenCalledOnce();
+      expect(claims.map((claim) => claim.id)).toEqual(["other"]);
+    });
+
+    it("skips a match saved by another run after candidates were read", async () => {
+      const existingPreviewIds: string[] = [];
+      const claims: ClaimRow[] = [];
+      const { generateContent, ingestLineups, run } = setup({
+        claims,
+        existingPreviewIds,
+        onClaim: (matchId) => existingPreviewIds.push(matchId),
+      });
+
+      const result = await run(at("13:05"));
+
+      expect(ingestLineups).not.toHaveBeenCalled();
+      expect(generateContent).not.toHaveBeenCalled();
+      expect(result.previews).toEqual({ triggered: 0, skipped: 1 });
+      expect(claims).toEqual([]);
+    });
+
+    it("releases its claim when generation fails", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const claims: ClaimRow[] = [];
+      const { generateContent, run } = setup({ claims });
+      generateContent.mockImplementation(() => {
+        expect(claims.map((claim) => claim.id)).toEqual(["own-match"]);
+        return Promise.reject(new Error("failed"));
+      });
+
+      expect((await run(at("13:05"))).previews.triggered).toBe(0);
+
+      expect(generateContent).toHaveBeenCalledOnce();
+      expect(claims).toEqual([]);
+      error.mockRestore();
+    });
+
+    it("still generates when the claim cannot be stored", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { run } = setup({ claimInsertError: new Error("db down") });
+
+      expect((await run(at("13:05"))).previews.triggered).toBe(1);
+      error.mockRestore();
+    });
   });
 
   it("calls preview generation and lineup ingestion for T-48h matches", async () => {
@@ -469,10 +722,7 @@ describe("runOrchestrate", () => {
       now: new Date("2026-09-11T05:00:00.000Z"),
     });
 
-    expect(generateContent).toHaveBeenCalledWith(
-      "six-hours-away",
-      "preview",
-    );
+    expect(generateContent).toHaveBeenCalledWith("six-hours-away", "preview");
   });
 
   it("includes a next-day 23:00 JST preview after it enters the 24-hour window", async () => {
@@ -492,35 +742,51 @@ describe("runOrchestrate", () => {
     await runOrchestrate(friday);
     await runOrchestrate(saturday);
 
-    expect(friday.generateContent).not.toHaveBeenCalledWith("next-day-2300", "preview");
-    expect(saturday.generateContent).toHaveBeenCalledWith("next-day-2300", "preview");
+    expect(friday.generateContent).not.toHaveBeenCalledWith(
+      "next-day-2300",
+      "preview",
+    );
+    expect(saturday.generateContent).toHaveBeenCalledWith(
+      "next-day-2300",
+      "preview",
+    );
   });
 
   it.each([
     ["2026-09-19T06:00:00.000Z", false],
     ["2026-09-19T12:00:00.000Z", true],
-  ])("delays Friday-night recaps until the eligible window", async (now, eligible) => {
-    const generateContent = vi.fn().mockResolvedValue(undefined);
-    await runOrchestrate({
-      db: createMockDb({
-        finishedIds: ["friday-night"],
-        finishedKickoffAt: { "friday-night": "2026-09-18T12:00:00.000Z" },
-        scheduledIds: [],
-      }),
-      generateContent,
-      ingestLineups: vi.fn().mockResolvedValue("triggered"),
-      now: new Date(now),
-    });
-    if (eligible) {
-      expect(generateContent).toHaveBeenCalledWith("friday-night", "recap");
-    } else {
-      expect(generateContent).not.toHaveBeenCalledWith("friday-night", "recap");
-    }
-  });
+  ])(
+    "delays Friday-night recaps until the eligible window",
+    async (now, eligible) => {
+      const generateContent = vi.fn().mockResolvedValue(undefined);
+      await runOrchestrate({
+        db: createMockDb({
+          finishedIds: ["friday-night"],
+          finishedKickoffAt: { "friday-night": "2026-09-18T12:00:00.000Z" },
+          scheduledIds: [],
+        }),
+        generateContent,
+        ingestLineups: vi.fn().mockResolvedValue("triggered"),
+        now: new Date(now),
+      });
+      if (eligible) {
+        expect(generateContent).toHaveBeenCalledWith("friday-night", "recap");
+      } else {
+        expect(generateContent).not.toHaveBeenCalledWith(
+          "friday-night",
+          "recap",
+        );
+      }
+    },
+  );
 
   it("includes only previews within the 24-hour candidate window", async () => {
     const db = createMockDb({
-      scheduledIds: ["target-day-start", "target-day-last", "following-day-start"],
+      scheduledIds: [
+        "target-day-start",
+        "target-day-last",
+        "following-day-start",
+      ],
       scheduledKickoffAt: {
         "following-day-start": "2026-09-12T15:00:00.000Z",
         "target-day-last": "2026-09-12T14:59:59.999Z",
@@ -540,7 +806,10 @@ describe("runOrchestrate", () => {
     });
 
     expect(generateContent).toHaveBeenCalledWith("target-day-start", "preview");
-    expect(generateContent).not.toHaveBeenCalledWith("target-day-last", "preview");
+    expect(generateContent).not.toHaveBeenCalledWith(
+      "target-day-last",
+      "preview",
+    );
     expect(generateContent).not.toHaveBeenCalledWith(
       "following-day-start",
       "preview",
@@ -588,7 +857,7 @@ describe("runOrchestrate", () => {
     expect(result.previews).toEqual({ skipped: 1_001, triggered: 0 });
   });
 
-  it("generates English preview after Japanese preview for League One only", async () => {
+  it("generates previews in Japanese only", async () => {
     const db = createMockDb({
       competitionFamilies: {
         "league-one-preview": "league-one",
@@ -612,19 +881,10 @@ describe("runOrchestrate", () => {
       "preview",
     );
     expect(generateContent).toHaveBeenCalledWith(
-      "league-one-preview",
-      "preview",
-      "en",
-    );
-    expect(generateContent).toHaveBeenCalledWith(
       "six-nations-preview",
       "preview",
     );
-    expect(generateContent).not.toHaveBeenCalledWith(
-      "six-nations-preview",
-      "preview",
-      "en",
-    );
+    expect(generateContent).toHaveBeenCalledTimes(2);
     expect(ingestLineups).toHaveBeenCalledWith(
       "league-one-preview",
       "league-one",
@@ -716,7 +976,7 @@ describe("runOrchestrate", () => {
     expect(calls).toEqual(["lineups", "facts", "generate"]);
   });
 
-  it("generates English recap after Japanese recap for League One finished matches", async () => {
+  it("generates League One recaps in Japanese only", async () => {
     const db = createMockDb({
       competitionFamilies: {
         "league-one-finished": "league-one",
@@ -738,11 +998,7 @@ describe("runOrchestrate", () => {
       "league-one-finished",
       "recap",
     );
-    expect(generateContent).toHaveBeenCalledWith(
-      "league-one-finished",
-      "recap",
-      "en",
-    );
+    expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
   it("processes missing recaps from newest finished matches first", async () => {
@@ -773,39 +1029,47 @@ describe("runOrchestrate", () => {
   it.each([
     [computedStartDeadlineMs, 4],
     [computedStartDeadlineMs + 1_000, 3],
-  ])("starts queued work only through the computed deadline (%i ms)", async (resumeAt, expectedCalls) => {
-    let currentTime = 0;
-    const resolvers: Array<() => void> = [];
-    const generateContent = vi.fn().mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          resolvers.push(resolve);
+  ])(
+    "starts queued work only through the computed deadline (%i ms)",
+    async (resumeAt, expectedCalls) => {
+      let currentTime = 0;
+      const resolvers: Array<() => void> = [];
+      const generateContent = vi.fn().mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      );
+      const run = runOrchestrate({
+        db: createMockDb({
+          scheduledIds: [
+            "scheduled-1",
+            "scheduled-2",
+            "scheduled-3",
+            "scheduled-4",
+          ],
+          finishedIds: [],
         }),
-    );
-    const run = runOrchestrate({
-      db: createMockDb({
-        scheduledIds: ["scheduled-1", "scheduled-2", "scheduled-3", "scheduled-4"],
-        finishedIds: [],
-      }),
-      generateContent,
-      getCurrentTime: () => currentTime,
-      ingestLineups: vi.fn().mockResolvedValue("triggered"),
-      now,
-    });
+        generateContent,
+        getCurrentTime: () => currentTime,
+        ingestLineups: vi.fn().mockResolvedValue("triggered"),
+        now,
+      });
 
-    await vi.waitFor(() => expect(resolvers).toHaveLength(3));
-    currentTime = resumeAt;
-    resolvers.splice(0).forEach((resolve) => resolve());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    if (resolvers.length > 0) {
-      currentTime += 150_000;
+      await vi.waitFor(() => expect(resolvers).toHaveLength(3));
+      currentTime = resumeAt;
       resolvers.splice(0).forEach((resolve) => resolve());
-    }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (resolvers.length > 0) {
+        currentTime += 150_000;
+        resolvers.splice(0).forEach((resolve) => resolve());
+      }
 
-    const result = await run;
-    expect(generateContent).toHaveBeenCalledTimes(expectedCalls);
-    expect(result.remaining.previews).toBe(4 - expectedCalls);
-  });
+      const result = await run;
+      expect(generateContent).toHaveBeenCalledTimes(expectedCalls);
+      expect(result.remaining.previews).toBe(4 - expectedCalls);
+    },
+  );
 
   it("runs previews before recaps in a shared queue capped at three", async () => {
     let active = 0;
@@ -1088,7 +1352,10 @@ describe("runOrchestrate", () => {
   });
 
   it("reports all events-unavailable recap skips once per batch", async () => {
-    const finishedIds = Array.from({ length: 10 }, (_, index) => `finished-${index + 1}`);
+    const finishedIds = Array.from(
+      { length: 10 },
+      (_, index) => `finished-${index + 1}`,
+    );
     const db = createMockDb({ scheduledIds: [], finishedIds });
     const generateContent = vi.fn().mockResolvedValue({
       skipReason: "events_unavailable",
@@ -1155,13 +1422,15 @@ describe("runOrchestrate", () => {
       scheduledIds: [],
       finishedIds,
     });
-    const generateContent = vi.fn().mockImplementation((matchId: string) =>
-      Promise.resolve(
-        skippedIds.includes(matchId)
-          ? { skipReason: "events_unavailable", status: "skipped" }
-          : undefined,
-      ),
-    );
+    const generateContent = vi
+      .fn()
+      .mockImplementation((matchId: string) =>
+        Promise.resolve(
+          skippedIds.includes(matchId)
+            ? { skipReason: "events_unavailable", status: "skipped" }
+            : undefined,
+        ),
+      );
     const ingestLineups = vi.fn().mockResolvedValue("triggered");
     const notifyRecapSkipped = vi.fn().mockResolvedValue(undefined);
 
@@ -1194,7 +1463,9 @@ describe("runOrchestrate", () => {
       status: "skipped",
     });
     const ingestLineups = vi.fn().mockResolvedValue("triggered");
-    const notifyRecapSkipped = vi.fn().mockRejectedValue(new Error("Discord down"));
+    const notifyRecapSkipped = vi
+      .fn()
+      .mockRejectedValue(new Error("Discord down"));
     const consoleErrorSpy = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
@@ -1299,11 +1570,28 @@ describe("runOrchestrate", () => {
 });
 
 it("excludes retired and schedule-only candidates before querying existing content and counts them separately", async () => {
-  const db = createMockDb({ scheduledIds: ["premiership-1", "urc-1", "super-rugby-1", "active"], finishedIds: [], competitionFamilies: { "premiership-1": "premiership", "urc-1": "urc", "super-rugby-1": "super-rugby-pacific", active: "league-one" } });
-  const result = await getMatchIdsMissingContent({ db, status: "scheduled", contentType: "preview" });
-  expect(result.eligibleMatches.map(m => m.id)).toEqual(["active"]);
+  const db = createMockDb({
+    scheduledIds: ["premiership-1", "urc-1", "super-rugby-1", "active"],
+    finishedIds: [],
+    competitionFamilies: {
+      "premiership-1": "premiership",
+      "urc-1": "urc",
+      "super-rugby-1": "super-rugby-pacific",
+      active: "league-one",
+    },
+  });
+  const result = await getMatchIdsMissingContent({
+    db,
+    status: "scheduled",
+    contentType: "preview",
+  });
+  expect(result.eligibleMatches.map((m) => m.id)).toEqual(["active"]);
   expect(result.articleFreeSkippedCount).toBe(3);
   expect(result.skippedCount).toBe(0);
-  const query = db.from("match_content").select("match_id");
+  const from = vi.mocked(db.from);
+  const contentCall = from.mock.calls.findIndex(
+    ([table]) => (table as string) === "match_content",
+  );
+  const query = from.mock.results[contentCall]?.value;
   expect(query.in).toHaveBeenCalledWith("match_id", ["active"]);
 });

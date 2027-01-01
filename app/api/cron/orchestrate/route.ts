@@ -10,7 +10,7 @@ import { notifyRecapGenerationSkipped } from "@/lib/llm/notify";
 import { generateMatchContent } from "@/lib/llm/pipeline";
 import { fetchSourcedFactsForMatch } from "@/lib/llm/sourced-facts/fetch";
 
-import type { PushMatchInfo } from "@/lib/cron/orchestrate";
+import type { PushMatchInfo, RunOrchestrateDeps } from "@/lib/cron/orchestrate";
 
 export const maxDuration = 300;
 
@@ -70,19 +70,54 @@ async function sendPushNotification(info: PushMatchInfo): Promise<void> {
   }
 }
 
+function createDeps(): RunOrchestrateDeps {
+  return {
+    db: getSupabaseServerClient(),
+    fetchSourcedFacts: async (matchId, contentType) => {
+      await fetchSourcedFactsForMatch({ contentType, matchId });
+    },
+    generateContent: generateMatchContent,
+    ingestLineups,
+    sendPushNotification,
+  };
+}
+
+/**
+ * Evening run on Vercel cron: previews held for research are released at 22:00
+ * JST, and GitHub Actions does not reliably start before early kickoffs.
+ */
+export async function GET(request: Request) {
+  try {
+    assertCronAuthorized(request);
+
+    const result = await runOrchestrate({
+      ...createDeps(),
+      contentTypes: ["preview"],
+    });
+    console.info("[orchestrate] evening preview run", {
+      previews: result.previews,
+      remaining: result.remaining.previews,
+    });
+
+    return NextResponse.json(result);
+  } catch (error) {
+    if (error instanceof CronUnauthorizedError) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+
+    console.error("[orchestrate] evening preview run failed", error);
+
+    return NextResponse.json({ error: "internal_error" }, { status: 500 });
+  }
+}
+
 export async function POST(request: Request) {
   try {
     assertCronAuthorized(request);
 
     const result = await runOrchestrate({
-      db: getSupabaseServerClient(),
-      fetchSourcedFacts: async (matchId, contentType) => {
-        await fetchSourcedFactsForMatch({ contentType, matchId });
-      },
-      generateContent: generateMatchContent,
-      ingestLineups,
+      ...createDeps(),
       notifyRecapSkipped: notifyRecapGenerationSkipped,
-      sendPushNotification,
     });
 
     return NextResponse.json(result);

@@ -582,9 +582,9 @@ describe("isSourcedFactsEnabledForMatch", () => {
       isSourcedFactsEnabledForMatch({
         ...leagueOneMatch,
         competition: {
-          family: "premiership",
-          name: "Premiership Rugby",
-          season: "2025-26",
+          family: "six-nations",
+          name: "Six Nations",
+          season: "2027",
         },
         external_ids: { round_name: "Semi-finals" },
       }),
@@ -593,10 +593,7 @@ describe("isSourcedFactsEnabledForMatch", () => {
 
   it("enables regular-round matches for all supported overseas families", () => {
     const families = [
-      "premiership",
-      "urc",
-      "top-14",
-      "super-rugby-pacific",
+      null,
       "six-nations",
       "rugby-championship",
       "pnc",
@@ -610,7 +607,7 @@ describe("isSourcedFactsEnabledForMatch", () => {
           ...leagueOneMatch,
           competition: {
             family,
-            name: family,
+            name: family ?? "Unknown",
             season: "2025-26",
           },
           external_ids: { round_name: "Round 12" },
@@ -618,6 +615,20 @@ describe("isSourcedFactsEnabledForMatch", () => {
       ).toBe(true);
     }
   });
+});
+
+describe("isSourcedFactsEnabledForMatch without articles", () => {
+  it.each(["premiership", "urc", "top-14", "super-rugby-pacific"])(
+    "disables searches for %s",
+    (family) => {
+      expect(
+        isSourcedFactsEnabledForMatch({
+          ...leagueOneMatch,
+          competition: { family, name: family, season: "2026-27" },
+        }),
+      ).toBe(false);
+    },
+  );
 });
 
 describe("parseSourcedFactsResponse", () => {
@@ -1718,6 +1729,59 @@ describe("fetchSourcedFactsForMatch", () => {
 
     expect(openAIMock.createWebSearchJsonResponse).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    [8, false, 0],
+    [8, true, 0],
+    [7, true, 1],
+  ])(
+    "with %i manual recap facts and force=%s runs %i searches",
+    async (manualCount, force, searches) => {
+      dbMock.pipelineRun = null;
+      const cachedRows = Array.from({ length: manualCount }, (_, index) =>
+        cachedFact({
+          content_type: "recap",
+          fact: `manual fact ${index + 1}`,
+          metadata: { entry_method: "manual" },
+        }),
+      );
+      dbMock.from.mockImplementation((table: string) => {
+        if (table === "matches") return createMatchBuilder();
+        if (table === "pipeline_runs") {
+          return createPipelineRunsBuilder(dbMock.pipelineRun);
+        }
+        if (table === "match_sourced_facts") {
+          return createSourcedFactsBuilder(cachedRows);
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      });
+      openAIMock.createWebSearchJsonResponse.mockResolvedValue({
+        model: "gpt-4o-2024-11-20",
+        text: JSON.stringify({ facts: [] }),
+        usage: { inputTokens: 10, outputTokens: 10 },
+      });
+
+      const result = await fetchSourcedFactsForMatch({
+        contentType: "recap",
+        force,
+        matchId: "match-1",
+        now: new Date("2026-06-11T18:00:00.000Z"),
+      });
+
+      expect(openAIMock.createWebSearchJsonResponse).toHaveBeenCalledTimes(
+        searches,
+      );
+      if (searches === 0) {
+        expect(result).toMatchObject({
+          cached: true,
+          fetched: false,
+          skippedReason: null,
+        });
+        expect(result.facts).toHaveLength(manualCount);
+        expect(dbMock.pipelineRunInsert).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("refetches recap cached facts from stale prompt versions", async () => {
     const cachedRows = [

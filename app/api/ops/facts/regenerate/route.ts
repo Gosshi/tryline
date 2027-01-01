@@ -1,5 +1,5 @@
 import { authorizeOpsRequest } from "@/lib/auth/ops";
-import { isLeagueOneMatch } from "@/lib/cron/league-one";
+import { withGenerationClaim } from "@/lib/cron/generation-claim";
 import { getSupabaseServerClient } from "@/lib/db/server";
 import { isUuid } from "@/lib/ids";
 import { generateMatchContent } from "@/lib/llm/pipeline";
@@ -17,10 +17,12 @@ export async function POST(request: Request) {
       { error: "試合 ID を確認してください。" },
       { status: 400 },
     );
-  const { data: match, error } = await getSupabaseServerClient()
+  const { matchId } = input;
+  const db = getSupabaseServerClient();
+  const { data: match, error } = await db
     .from("matches")
-    .select("kickoff_at, competition:competitions!matches_competition_id_fkey (family)")
-    .eq("id", input.matchId)
+    .select("kickoff_at")
+    .eq("id", matchId)
     .maybeSingle();
   if (error) throw error;
   if (!match)
@@ -31,7 +33,7 @@ export async function POST(request: Request) {
   const contentType: ContentType =
     new Date(match.kickoff_at).getTime() > Date.now() ? "preview" : "recap";
   const action = await decideManualFactRegeneration({
-    matchId: input.matchId,
+    matchId,
     contentType,
   });
   if (action === "none")
@@ -41,18 +43,9 @@ export async function POST(request: Request) {
     });
   const contentLabel = contentType === "preview" ? "プレビュー" : "レビュー";
   try {
-    const result = await generateMatchContent(input.matchId, contentType, "ja");
-    if (
-      action === "generate" &&
-      isLeagueOneMatch(match.competition) &&
-      result.status !== "skipped"
-    ) {
-      try {
-        await generateMatchContent(input.matchId, contentType, "en");
-      } catch (englishError) {
-        console.error("[ops facts] League One English generation failed", englishError);
-      }
-    }
+    const result = await withGenerationClaim(db, { contentType, matchId }, () =>
+      generateMatchContent(matchId, contentType, "ja"),
+    );
     if (result.status === "published")
       return Response.json({
         status: "published",

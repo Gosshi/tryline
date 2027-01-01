@@ -268,6 +268,20 @@ describe("POST /api/discord/interactions", () => {
           update: xPostTaskMock.update,
         };
       }
+      if (table === "pipeline_runs") {
+        return {
+          delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
+          insert: () => ({
+            select: () => ({
+              single: () =>
+                Promise.resolve({
+                  data: { id: "claim", created_at: "2026-08-28T12:00:00Z" },
+                  error: null,
+                }),
+            }),
+          }),
+        };
+      }
       if (table === "matches") return matchBuilder;
       if (table === "match_sourced_facts") return sourcedFactsTableBuilder;
       if (table === "match_content") return matchContentTableBuilder;
@@ -472,7 +486,7 @@ describe("POST /api/discord/interactions", () => {
     expect(patchContents[1]).toContain("プレビューを作り直しました（公開）");
   });
 
-  it("creates a first League One preview in Japanese and English after manual facts arrive", async () => {
+  it("creates a first League One preview in Japanese only after manual facts arrive", async () => {
     vi.setSystemTime(new Date("2026-08-28T12:00:00.000Z"));
     const fetchMock = stubFetchWithStatuses();
     supabaseMocks.matchMaybeSingle.mockResolvedValue({
@@ -487,7 +501,6 @@ describe("POST /api/discord/interactions", () => {
     await runAfterCallbacks();
     expect(pipelineMocks.generateMatchContent.mock.calls).toEqual([
       [matchId, "preview", "ja"],
-      [matchId, "preview", "en"],
     ]);
     const patchContents = fetchMock.mock.calls
       .filter(([, init]) => init?.method === "PATCH")

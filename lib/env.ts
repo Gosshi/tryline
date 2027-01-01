@@ -7,8 +7,6 @@ const publicEnvSchema = z.object({
 
 const serverEnvSchema = publicEnvSchema.extend({
   CRON_SECRET: z.string(),
-  DISCORD_WEBHOOK_EN: z.string().url().optional(),
-  DISCORD_WEBHOOK_JA: z.string().url().optional(),
   DISCORD_WEBHOOK_OPS: z.string().url().optional(),
   DISCORD_PUBLIC_KEY: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
   DISCORD_OWNER_USER_ID: z.string().min(1).optional(),
