@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import {
   isValidElement,
   Suspense,
@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import RWC2027Page from "@/app/c/rwc/2027/page";
 
+import type { MatchBroadcast } from "@/lib/db/queries/match-broadcasts";
 import type { MatchContentStatus } from "@/lib/db/queries/match-content";
 import type { MatchListItem } from "@/lib/db/queries/matches";
 import type { PoolStanding, StandingRow } from "@/lib/db/queries/standings";
@@ -25,6 +26,10 @@ const competitionsMock = vi.hoisted(() => ({
 
 const contentStatusMock = vi.hoisted(() => ({
   getContentStatusMap: vi.fn(),
+}));
+
+const broadcastsMock = vi.hoisted(() => ({
+  getMatchBroadcastsForMatches: vi.fn(),
 }));
 
 const matchesMock = vi.hoisted(() => ({
@@ -75,6 +80,7 @@ vi.mock("@/components/season-match-groups", () => ({
 }));
 
 vi.mock("@/lib/db/queries/competitions", () => competitionsMock);
+vi.mock("@/lib/db/queries/match-broadcasts", () => broadcastsMock);
 vi.mock("@/lib/db/queries/match-content", () => contentStatusMock);
 vi.mock("@/lib/db/queries/matches", () => matchesMock);
 vi.mock("@/lib/db/queries/standings", () => standingsMock);
@@ -88,6 +94,27 @@ const competition = {
 
 // The scheduled Japan fixture starts on 2027-10-01.
 const RWC2027_FIXTURE_NOW = new Date("2026-07-17T03:00:00.000Z");
+const broadcastQuestion = "ラグビーワールドカップ2027はどこで見られますか？";
+const broadcastRows: MatchBroadcast[] = [
+  {
+    displayOrder: 0,
+    kind: "streaming",
+    scope: "competition",
+    serviceName: "DAZN",
+    sourceUrl: "https://dazngroup.com/press-room/1209/",
+    url: "https://www.dazn.com/ja-JP/",
+    verifiedAt: "2027-01-01T03:00:00Z",
+  },
+  {
+    displayOrder: 10,
+    kind: "tv",
+    scope: "competition",
+    serviceName: "J SPORTS（録画放送）",
+    sourceUrl: "https://www.jsports.co.jp/press_release/page/372/",
+    url: "https://www.jsports.co.jp/rugby/worldcup/",
+    verifiedAt: "2027-01-01T03:00:00Z",
+  },
+];
 
 function containsSuspenseBoundary(node: ReactNode): boolean {
   if (Array.isArray(node)) {
@@ -174,6 +201,7 @@ describe("RWC 2027 hub page", () => {
     vi.useFakeTimers();
     vi.setSystemTime(RWC2027_FIXTURE_NOW);
     vi.clearAllMocks();
+    broadcastsMock.getMatchBroadcastsForMatches.mockResolvedValue(new Map());
     competitionsMock.getCompetitionBySlug.mockResolvedValue(competition);
     competitionsMock.getCompetitionGuide.mockResolvedValue({
       guideJa: "日本での視聴方法は公式案内を確認してください。",
@@ -232,6 +260,47 @@ describe("RWC 2027 hub page", () => {
     );
   });
 
+  it("shares the full broadcast answer between FAQ structured data and the viewing section", async () => {
+    const match = buildMatch(1, "scheduled");
+    matchesMock.listMatchesForCompetition.mockResolvedValue([match]);
+    broadcastsMock.getMatchBroadcastsForMatches.mockResolvedValue(
+      new Map([[match.id, broadcastRows]]),
+    );
+    const answer =
+      "このシーズンはDAZN・J SPORTS（録画放送）で全試合を視聴できます（1月1日確認）。試合ごとのチャンネルや配信ページは各サービスの番組表でご確認ください。";
+
+    const { container } = render(await RWC2027Page());
+    const jsonLd = container.querySelector('script[type="application/ld+json"]');
+    expect(JSON.parse(jsonLd?.textContent ?? "").mainEntity).toContainEqual({
+      "@type": "Question",
+      acceptedAnswer: { "@type": "Answer", text: answer },
+      name: broadcastQuestion,
+    });
+    const viewing = within(
+      screen.getByRole("region", { name: "日本での視聴方法" }),
+    );
+    expect(viewing.getByText(answer)).toBeInTheDocument();
+    const links = viewing.getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      ...broadcastRows.map((row) => row.serviceName),
+      "大会公式サイト",
+    ]);
+    for (const row of broadcastRows) {
+      const link = viewing.getByRole("link", { name: row.serviceName });
+      expect(link).toHaveAttribute("href", row.url);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect(link).toHaveClass("min-h-11");
+    }
+    expect(links.at(-1)).toHaveAttribute(
+      "href",
+      "https://www.rugbyworldcup.com/en/news/976797/about-mens-rugby-world-cup-2027",
+    );
+    expect(broadcastsMock.getMatchBroadcastsForMatches).toHaveBeenCalledExactlyOnceWith(
+      [match.id],
+    );
+  });
+
   it("renders unique venues, the viewing guide, and FAQPage structured data", async () => {
     const matches = Array.from({ length: 36 }, (_, index) => {
       const match = buildMatch(index + 1, "scheduled");
@@ -263,7 +332,7 @@ describe("RWC 2027 hub page", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("最終確認日: 2026-07-09")).toBeInTheDocument();
     expect(
-      screen.getByText(/日本国内の放送予定は未発表です。決定次第更新します。/),
+      screen.getByText(/このシーズンの放送・配信情報は確認中です。/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "大会公式サイト" }),
@@ -271,6 +340,12 @@ describe("RWC 2027 hub page", () => {
       "href",
       "https://www.rugbyworldcup.com/en/news/976797/about-mens-rugby-world-cup-2027",
     );
+    const viewing = within(
+      screen.getByRole("region", { name: "日本での視聴方法" }),
+    );
+    expect(viewing.getAllByRole("link")).toEqual([
+      viewing.getByRole("link", { name: "大会公式サイト" }),
+    ]);
 
     const jsonLd = container.querySelector(
       'script[type="application/ld+json"]',
@@ -290,7 +365,12 @@ describe("RWC 2027 hub page", () => {
           name: "ラグビーワールドカップ2027はどこで開催されますか？",
         }),
         expect.objectContaining({
-          name: "ラグビーワールドカップ2027はどこで見られますか？",
+          name: broadcastQuestion,
+          acceptedAnswer: expect.objectContaining({
+            text: expect.stringContaining(
+              "このシーズンの放送・配信情報は確認中です。",
+            ),
+          }),
         }),
         expect.objectContaining({
           acceptedAnswer: expect.objectContaining({
@@ -349,6 +429,7 @@ describe("RWC 2027 hub page", () => {
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("RWC 2027 全日程")).not.toBeInTheDocument();
     expect(contentStatusMock.getContentStatusMap).not.toHaveBeenCalled();
+    expect(broadcastsMock.getMatchBroadcastsForMatches).not.toHaveBeenCalled();
   });
 
   it("hides the pre-tournament banner after the tournament starts", async () => {

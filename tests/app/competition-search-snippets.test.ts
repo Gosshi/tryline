@@ -122,7 +122,38 @@ describe("RWC 2027 metadata", () => {
     "ラグビーワールドカップ2027 日程（日本時間）・日本代表の試合・出場国";
   const fallback =
     "2027年10月1日〜11月13日にオーストラリアで開催。全52試合の日程を日本時間で掲載し、プール順位表・決勝トーナメント表も確認できます。";
+  const descriptionWithJapan =
+    "2027年10月1日〜11月13日にオーストラリアで開催。日本代表はサモア（10月3日）・フランス（10月9日）・アメリカ（10月15日）と対戦。全52試合の日程を日本時間で掲載し、プール順位表・決勝トーナメント表も確認できます。";
+
+  it("appends the competition broadcast sentence immediately after the schedule description", async () => {
+    const rows = [
+      { serviceName: "DAZN", displayOrder: 0, kind: "streaming" },
+      { serviceName: "J SPORTS（録画放送）", displayOrder: 10, kind: "tv" },
+    ].map((service) => ({
+      ...service,
+      scope: "competition",
+      sourceUrl: null,
+      url: "https://example.test/broadcast",
+      verifiedAt: "2027-01-01T03:00:00Z",
+    }));
+    mocks.listMatches.mockResolvedValue(japanRwcMatches);
+    mocks.broadcasts.mockResolvedValue(
+      new Map([[japanRwcMatches[0]!.id, rows]]),
+    );
+
+    expect(await generateRwcMetadata()).toEqual({
+      title,
+      description:
+        descriptionWithJapan +
+        "DAZN・J SPORTS（録画放送）で全試合を視聴できます（1月1日確認）。",
+    });
+    expect(mocks.broadcasts).toHaveBeenCalledExactlyOnceWith(
+      japanRwcMatches.map((match) => match.id),
+    );
+  });
+
   it("uses actual opponents in kickoff order, with Japan on either side and dates in JST", async () => {
+    mocks.broadcasts.mockResolvedValue(new Map());
     mocks.listMatches.mockResolvedValue([
       japanRwcMatches[2],
       snippetMatch({
@@ -147,6 +178,7 @@ describe("RWC 2027 metadata", () => {
       title,
       description: fallback,
     });
+    expect(mocks.broadcasts).not.toHaveBeenCalled();
   });
   it("returns the fallback and logs once on a match query error", async () => {
     const error = new Error("RWC query failed");
@@ -158,6 +190,22 @@ describe("RWC 2027 metadata", () => {
     });
     expect(log).toHaveBeenCalledExactlyOnceWith(
       "[rwc-2027-metadata] Failed to load matches",
+      error,
+    );
+    expect(mocks.broadcasts).not.toHaveBeenCalled();
+  });
+  it("keeps the Japan fixtures and logs once when only the broadcast query fails", async () => {
+    const error = new Error("RWC broadcast query failed");
+    mocks.listMatches.mockResolvedValue(japanRwcMatches);
+    mocks.broadcasts.mockRejectedValue(error);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await generateRwcMetadata()).toEqual({
+      title,
+      description: descriptionWithJapan,
+    });
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "[rwc-2027-metadata] Failed to load broadcasts",
       error,
     );
   });
