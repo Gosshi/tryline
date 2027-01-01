@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { getTeamKitOrNull, resolveMatchKits } from "@/lib/format/team-kit";
+import { getTeamBadgeText, getTeamKitOrNull, resolveMatchKits } from "@/lib/format/team-kit";
 
 const spec = readFileSync("specs/feat-match-scoring-figure.md", "utf8");
 const rows = [
@@ -38,6 +38,21 @@ function referenceOklab(hex: string): number[] {
 }
 
 describe("team kits", () => {
+  it("gives all 12 League One clubs distinct badge text and keeps other short codes", () => {
+    const expected = {
+      "saitama-wild-knights": "WK", "kubota-spears": "SP", "toyota-verblitz": "TV",
+      "tokyo-suntory-sungoliath": "SG", "kobelco-kobe-steelers": "KS",
+      "toshiba-brave-lupus": "BL", "urayasu-d-rocks": "DR", "canon-eagles": "YE",
+      "mitsubishi-dynaboars": "DB", "ricoh-black-rams": "BR",
+      "shizuoka-blue-revs": "SBR", "honda-heat": "TH",
+    };
+    const labels = Object.keys(expected).map((slug) => getTeamBadgeText(slug, "XXX"));
+    expect(labels).toEqual(Object.values(expected));
+    expect(new Set(labels).size).toBe(12);
+    expect(getTeamBadgeText("leinster", "LEI")).toBe("LEI");
+    expect(getTeamBadgeText("unknown", "ABCD")).toBe("ABCD");
+  });
+
   it("matches every six-digit kit color and label in the specification", () => {
     expect(rows).toHaveLength(91);
     expect(new Set(rows.map((row) => row[1])).size).toBe(91);

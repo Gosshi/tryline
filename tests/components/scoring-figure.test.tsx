@@ -13,8 +13,18 @@ import type { ScoringFigureData } from "@/lib/format/scoring-figure";
 afterEach(cleanup);
 
 const kits = resolveMatchKits("new-zealand", "south-africa");
-const home = { name: "ニュージーランド", shortCode: "NZL", kit: kits.home };
-const away = { name: "南アフリカ", shortCode: "RSA", kit: kits.away };
+const home = {
+  slug: "new-zealand",
+  name: "ニュージーランド",
+  shortCode: "NZL",
+  kit: kits.home,
+};
+const away = {
+  slug: "south-africa",
+  name: "南アフリカ",
+  shortCode: "RSA",
+  kit: kits.away,
+};
 const final: ScoringFigureData = {
   home: {
     score: 11,
@@ -29,6 +39,134 @@ const final: ScoringFigureData = {
 };
 
 describe("ScoringFigure", () => {
+  it.each([
+    ["wide", 297, 477, 247, 126, 84],
+    ["narrow", 357, 465, 245, 78, 52],
+  ])(
+    "places both flags in the %s reference positions",
+    (layout, homeX, awayX, y, w, h) => {
+      const { container } = render(
+        <ScoringFigure data={final} home={home} away={away} language="ja" />,
+      );
+      const flags = container.querySelectorAll(
+        `[data-scoring-layout="${layout}"] [data-scoring-flag]`,
+      );
+      expect(flags).toHaveLength(2);
+      [homeX, awayX].forEach((x, i) => {
+        const flag = flags[i]!;
+        expect(flag).toHaveAttribute("aria-hidden", "true");
+        const viewport = flag.querySelector("svg")!;
+        for (const [name, value] of Object.entries({
+          x,
+          y,
+          width: w,
+          height: h,
+        })) {
+          expect(viewport).toHaveAttribute(name, String(value));
+        }
+        expect(viewport).toHaveAttribute("viewBox", "0 0 3 2");
+        expect(viewport.querySelector("svg")).toBeInTheDocument();
+        expect(flag.querySelector('rect[stroke="#ffffff"]')).toHaveAttribute(
+          "stroke-width",
+          "3",
+        );
+        expect(flag.querySelector('rect[stroke="#17191f"]')).toHaveAttribute(
+          "stroke-width",
+          "1",
+        );
+      });
+    },
+  );
+
+  it.each([
+    ["wide", 360, 540, 289, 108],
+    ["narrow", 396, 504, 271, 66],
+  ])(
+    "positions both club shields in the %s reference positions",
+    (layout, homeX, awayX, y, width) => {
+      const slug = "kubota-spears",
+        awaySlug = "toshiba-brave-lupus";
+      const kits = resolveMatchKits(slug, awaySlug);
+      const { container } = render(
+        <ScoringFigure
+          data={final}
+          home={{ ...home, slug, shortCode: "KUB", kit: kits.home }}
+          away={{ ...away, slug: awaySlug, shortCode: "TBL", kit: kits.away }}
+          language="ja"
+        />,
+      );
+      const shields = container.querySelectorAll(
+        `[data-scoring-layout="${layout}"] [data-scoring-badge]`,
+      );
+      expect([...shields].map((shield) => shield.textContent)).toEqual([
+        "SP",
+        "BL",
+      ]);
+      [homeX, awayX].forEach((x, i) => {
+        expect(shields[i]).toHaveAttribute("aria-hidden", "true");
+        expect(shields[i]).toHaveAttribute(
+          "transform",
+          `translate(${x} ${y}) scale(${width / 26}) translate(-16 -16.5)`,
+        );
+      });
+      expect(shields[0]!.querySelector("text")).toHaveAttribute(
+        "fill",
+        "#17191f",
+      );
+    },
+  );
+
+  it("uses the resolved away colors for the BR Tokyo badge", () => {
+    const slug = "honda-heat",
+      awaySlug = "ricoh-black-rams";
+    const kits = resolveMatchKits(slug, awaySlug);
+    const { container } = render(
+      <ScoringFigure
+        data={final}
+        home={{ ...home, slug, kit: kits.home }}
+        away={{ ...away, slug: awaySlug, kit: kits.away }}
+        language="ja"
+      />,
+    );
+    const badges = container.querySelectorAll(
+      '[data-scoring-side="away"] [data-scoring-badge]',
+    );
+    expect(badges).toHaveLength(2);
+    for (const badge of badges) {
+      expect(badge).toHaveTextContent("BR");
+      expect(
+        [...badge.querySelectorAll("path")].map((path) =>
+          path.getAttribute("fill"),
+        ),
+      ).toEqual(["#000000", "#ffffff"]);
+    }
+  });
+
+  it("renders a flag against a club and fits a long fallback badge text", () => {
+    const kits = resolveMatchKits("japan", "leinster");
+    const { container } = render(
+      <ScoringFigure
+        data={final}
+        home={{ ...home, slug: "japan", kit: kits.home }}
+        away={{ ...away, slug: "leinster", shortCode: "LEIN", kit: kits.away }}
+        language="en"
+      />,
+    );
+    expect(
+      container.querySelectorAll(
+        '[data-scoring-side="home"] [data-scoring-flag]',
+      ),
+    ).toHaveLength(2);
+    const labels = container.querySelectorAll(
+      '[data-scoring-side="away"] [data-scoring-badge] text',
+    );
+    expect(labels).toHaveLength(2);
+    for (const label of labels) {
+      expect(label).toHaveTextContent("LEIN");
+      expect(label).toHaveAttribute("textLength", "17");
+    }
+  });
+
   it("gives both layouts the same full accessibility label and reference coordinates", () => {
     const { container } = render(
       <ScoringFigure data={final} home={home} away={away} language="ja" />,
@@ -129,6 +267,14 @@ describe("ScoringFigure", () => {
         const tries = svg.querySelector(
           '[data-scoring-side="home"] [data-scoring-tries]',
         )!;
+        expect(
+          svg.querySelector(
+            '[data-scoring-side="home"] [data-scoring-flag]',
+          ) !== null,
+        ).toBe(language === "ja");
+        expect(
+          svg.querySelector('[data-scoring-side="away"] [data-scoring-flag]'),
+        ).toBeInTheDocument();
         expect(kicks.querySelectorAll("[data-scoring-ball]")).toHaveLength(5);
         expect(kicks).toHaveTextContent("DG");
         expect(

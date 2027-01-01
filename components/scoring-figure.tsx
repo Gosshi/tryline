@@ -1,20 +1,33 @@
 import { Fragment } from "react";
 
+import { KitBadge } from "@/components/kit-badge";
+import { getTeamFlagSvg } from "@/lib/format/team-identity";
+import { getTeamBadgeText } from "@/lib/format/team-kit";
+
 import type {
   ScoringFigureData,
   ScoringFigureSide,
 } from "@/lib/format/scoring-figure";
 import type { ResolvedTeamKit } from "@/lib/format/team-kit";
 
-type Team = { name: string; shortCode: string; kit: ResolvedTeamKit };
+type Team = {
+  name: string;
+  shortCode: string;
+  slug: string;
+  kit: ResolvedTeamKit;
+};
 type Language = "ja" | "en";
 type Ball = { minute: number | null; mark?: "DG" | "+2" | "PT" };
 
 const CENTER = 450;
 const GOLD = "#ffcf5c";
+const KICK_LIMIT = 6;
 const layouts = {
   wide: {
     halfWidth: 180,
+    badgeY: 289,
+    badgeWidth: 108,
+    flagWidth: 126,
     tryLine: 392,
     nameOffset: 90,
     kickOffsets: [32, 88, 144],
@@ -30,6 +43,9 @@ const layouts = {
   },
   narrow: {
     halfWidth: 108,
+    badgeY: 271,
+    badgeWidth: 66,
+    flagWidth: 78,
     tryLine: 336,
     nameOffset: 84,
     kickOffsets: [27, 76],
@@ -112,6 +128,68 @@ function BallSlot({
   );
 }
 
+function ScoringTeamMark({
+  team,
+  x,
+  layout,
+}: {
+  team: Team;
+  x: number;
+  layout: keyof typeof layouts;
+}) {
+  const { badgeY, badgeWidth, flagWidth } = layouts[layout];
+  const flag = getTeamFlagSvg(team.slug);
+  if (flag) {
+    const height = (flagWidth * 2) / 3;
+    const left = x - flagWidth / 2;
+    const top = badgeY - height / 2;
+
+    return (
+      <g aria-hidden data-scoring-flag>
+        <svg
+          x={left}
+          y={top}
+          width={flagWidth}
+          height={height}
+          viewBox="0 0 3 2"
+          dangerouslySetInnerHTML={{ __html: flag }}
+        />
+        <rect
+          x={left}
+          y={top}
+          width={flagWidth}
+          height={height}
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth={3}
+        />
+        <rect
+          x={left - 2}
+          y={top - 2}
+          width={flagWidth + 4}
+          height={height + 4}
+          fill="none"
+          stroke="#17191f"
+          strokeWidth={1}
+        />
+      </g>
+    );
+  }
+
+  return (
+    <g
+      aria-hidden
+      data-scoring-badge
+      transform={`translate(${x} ${badgeY}) scale(${badgeWidth / 26}) translate(-16 -16.5)`}
+    >
+      <KitBadge
+        kit={team.kit}
+        text={getTeamBadgeText(team.slug, team.shortCode)}
+      />
+    </g>
+  );
+}
+
 function ScoringSide({
   team,
   side,
@@ -134,9 +212,10 @@ function ScoringSide({
       minute: kick.minute,
       mark: kick.kind === "drop_goal" ? "DG" : undefined,
     })),
-    6,
+    KICK_LIMIT,
     true,
   );
+  const showTeamMark = language !== "en" || side.kicks.length <= KICK_LIMIT;
   const tries = ballSlots(
     side.tries.map((attempt) => ({
       minute: attempt.minute,
@@ -198,6 +277,13 @@ function ScoringSide({
           );
         })}
       </g>
+      {showTeamMark && (
+        <ScoringTeamMark
+          team={team}
+          x={CENTER + (direction * l.halfWidth) / 2}
+          layout={layout}
+        />
+      )}
       <g data-scoring-tries className="font-number">
         {tries.map((slot, i) => (
           <BallSlot

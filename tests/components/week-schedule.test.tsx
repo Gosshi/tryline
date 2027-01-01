@@ -361,3 +361,15 @@ describe("WeekSchedule", () => {
     expect(board).toHaveTextContent("24–19");
   });
 });
+
+
+it("keeps the existing club badge colors and short code in the calendar", () => {
+  const { container } = render(<WeekSchedule matches={[baseMatch]} />);
+  const badges = container.querySelectorAll('svg[aria-label="KUB"]');
+  expect(badges.length).toBeGreaterThan(0);
+  for (const badge of badges) {
+    expect(badge.querySelector("path")).toHaveAttribute("fill", "url(#badge-kubota-spears)");
+    expect(badge.querySelector("stop")).toHaveAttribute("stop-color", "#F28C00");
+    expect(badge.querySelector("text")).toHaveTextContent("KUB");
+  }
+});
