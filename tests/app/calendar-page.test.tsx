@@ -10,6 +10,7 @@ import type { CalendarMatch } from "@/lib/db/queries/matches";
 
 const matchQueryMock = vi.hoisted(() => ({
   getMatchesInRange: vi.fn(),
+  getNextUpcomingMatch: vi.fn(),
 }));
 const standingsQueryMock = vi.hoisted(() => ({
   getStandingPositionLookupForCompetitions: vi.fn(),
@@ -91,6 +92,7 @@ describe("/calendar page", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-08T03:00:00.000Z"));
     matchQueryMock.getMatchesInRange.mockResolvedValue([]);
+    matchQueryMock.getNextUpcomingMatch.mockResolvedValue(null);
     authMock.getUser.mockResolvedValue(null);
     spoilerGuardMock.getSpoilerGuardEnabledForUser.mockResolvedValue(false);
     standingsQueryMock.getStandingPositionLookupForCompetitions.mockResolvedValue(
@@ -227,6 +229,88 @@ describe("/calendar page", () => {
     expect(
       screen.getByText(/この週に表示できる試合はありません/),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the current message on an empty week without an upcoming match", async () => {
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+
+    expect(
+      screen.getByText(/大会ページから過去シーズンの試合を確認できます/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "次の試合" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("points an empty week to the next match and its week", async () => {
+    matchQueryMock.getNextUpcomingMatch.mockResolvedValue(
+      createCalendarMatch({ id: "next-match" }),
+    );
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+
+    expect(
+      screen.getByRole("heading", { name: "次の試合" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("7/18 (土) 19:00 JST")).toBeInTheDocument();
+    expect(
+      screen.getByText("ネーションズチャンピオンシップ 2026"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Japan 対 France" }),
+    ).toHaveAttribute("href", "/matches/next-match");
+    expect(
+      screen.getByRole("link", { name: "7月13日 - 19日 JST の試合を見る" }),
+    ).toHaveAttribute("href", "/calendar?week=2026-07-13");
+  });
+
+  it("does not present a provisional kickoff time on an empty week", async () => {
+    matchQueryMock.getNextUpcomingMatch.mockResolvedValue(
+      createCalendarMatch({ kickoffTimeTbd: true }),
+    );
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+
+    expect(screen.getByText("7/18 (土) 時刻未定")).toBeInTheDocument();
+    expect(screen.queryByText(/19:00/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { kickoffAt: "2026-09-05T10:00:00.000Z", linked: true },
+    { kickoffAt: "2026-09-12T10:00:00.000Z", linked: false },
+  ])(
+    "links the week of the next match only within the calendar range ($kickoffAt)",
+    async ({ kickoffAt, linked }) => {
+      matchQueryMock.getNextUpcomingMatch.mockResolvedValue(
+        createCalendarMatch({ kickoffAt }),
+      );
+      const { default: CalendarPage } = await import("@/app/calendar/page");
+
+      render(await CalendarPage({}));
+
+      expect(
+        screen.getByRole("link", { name: "Japan 対 France" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryAllByRole("link", { name: /の試合を見る$/ }),
+      ).toHaveLength(linked ? 1 : 0);
+    },
+  );
+
+  it("does not query the next match when the week has matches", async () => {
+    matchQueryMock.getMatchesInRange.mockResolvedValue([createCalendarMatch()]);
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+
+    expect(matchQueryMock.getNextUpcomingMatch).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("heading", { name: "次の試合" }),
+    ).not.toBeInTheDocument();
   });
 
   it("places the calendar description and CTAs after the weekly schedule", async () => {
