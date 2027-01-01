@@ -1991,6 +1991,57 @@
   border-color: var(--color-ink);
 }
 
+.tl-scoring-layout {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(6px, 1.5vw, 18px);
+}
+.tl-scoring-art {
+  flex: 1 1 0;
+  min-width: 0;
+  container-type: inline-size;
+  display: grid;
+}
+.tl-scoring-frame {
+  min-height: min(clamp(360px, 50vw, 620px), calc(100cqw / .53));
+  height: max(100%, calc(100cqw * 620 / 900));
+  max-height: calc(100cqw / .53);
+  outline: 1px solid var(--color-ink);
+  overflow: hidden;
+}
+.tl-scoring-headline {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-family: var(--font-heading), serif;
+  font-size: clamp(36px, 11.3vw, 84px);
+  font-weight: 800;
+  line-height: 1.22;
+}
+.tl-scoring-headline > span {
+  display: block;
+}
+.tl-scoring-combine {
+  text-combine-upright: all;
+}
+[data-scoring-layout="wide"] {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .tl-scoring-frame {
+    min-height: min(clamp(360px, 50vw, 620px), calc(100cqw / 1.3));
+    max-height: calc(100cqw / 1.3);
+  }
+  [data-scoring-layout="wide"] {
+    display: block;
+  }
+  [data-scoring-layout="narrow"] {
+    display: none;
+  }
+}
+
 /* Spoiler guard: keep results in server HTML, hide them before hydration. */
 [data-spoiler-reveal] {
   display: none;
@@ -2013,6 +2064,15 @@ html[data-spoiler-guard="on"] [data-spoiler-card-team] {
 html[data-spoiler-guard="on"] [data-match-spoiler="finished"]:not([data-match-revealed="true"]) [data-spoiler-team-outcome] {
   box-shadow: none;
   font-weight: 700;
+}
+[data-spoiler-fallback] {
+  display: none;
+}
+html[data-spoiler-guard="on"] [data-match-spoiler="finished"]:not([data-match-revealed="true"]) [data-spoiler-fallback] {
+  display: block;
+}
+html[data-spoiler-guard="on"] [data-match-spoiler="finished"]:not([data-match-revealed="true"]) [data-scoring-team-links] {
+  display: none;
 }
 /* End spoiler guard */
 

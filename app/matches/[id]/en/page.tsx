@@ -21,6 +21,7 @@ import {
 } from "@/lib/db/queries/matches";
 import { formatCompetitionTitle } from "@/lib/format/competition";
 import { formatRoundLabel } from "@/lib/format/round-label";
+import { buildScoringFigure } from "@/lib/format/scoring-figure";
 import { isUuid } from "@/lib/ids";
 import { extractDescription } from "@/lib/match-content/description";
 import { splitRecapForPaywall } from "@/lib/match-content/markdown";
@@ -131,6 +132,14 @@ export default async function MatchEnglishPage({
 
   const homeDisplayName = match.homeTeam.englishName ?? match.homeTeam.name;
   const awayDisplayName = match.awayTeam.englishName ?? match.awayTeam.name;
+  const scoring = buildScoringFigure({
+    awayScore: match.awayScore,
+    awayTeamId: match.awayTeamId,
+    events,
+    homeScore: match.homeScore,
+    homeTeamId: match.homeTeamId,
+    status: match.status,
+  });
   const isSample = await isSampleMatch(id);
   const isFreeSampleRecap =
     isSample && englishContent.recap !== null;
@@ -179,6 +188,7 @@ export default async function MatchEnglishPage({
           homeDisplayName={homeDisplayName}
           language="en"
           match={match}
+          scoring={scoring}
         />
 
         <PremiumMatchChat isSample={isSample} matchId={id} />
@@ -188,14 +198,16 @@ export default async function MatchEnglishPage({
         </div>
 
         <MatchEventsSection
+          awayTeamId={match.awayTeamId}
           awayTeamName={awayDisplayName}
           awayTeamSlug={match.awayTeam.slug}
           events={events}
-          finalAwayScore={match.awayScore ?? 0}
-          finalHomeScore={match.homeScore ?? 0}
+          finalAwayScore={match.awayScore}
+          finalHomeScore={match.homeScore}
           homeTeamId={match.homeTeamId}
           homeTeamName={homeDisplayName}
           homeTeamSlug={match.homeTeam.slug}
+          status={match.status}
         />
 
         <MatchLineupsSection

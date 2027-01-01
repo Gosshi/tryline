@@ -16,6 +16,7 @@ import type {
   RecentlyReviewedMatch,
   TeamNextMatch,
 } from "@/lib/db/queries/matches";
+import type { ScoringFigureData } from "@/lib/format/scoring-figure";
 
 type MatchTeams = Array<{
   id: string;
@@ -27,9 +28,11 @@ type MatchTeams = Array<{
 export function MatchDetailHeader({
   headToHeadHref,
   match,
+  scoring,
 }: {
   headToHeadHref: string | null;
   match: MatchDetail;
+  scoring?: ScoringFigureData | null;
 }) {
   const userState = useUserState();
 
@@ -38,6 +41,7 @@ export function MatchDetailHeader({
       <MatchHeader
         headToHeadHref={headToHeadHref}
         match={match}
+        scoring={scoring}
       />
     </MotionCountGate>
   );

@@ -236,11 +236,11 @@ describe("MatchEventsSection", () => {
       paddingRight: "8px",
     });
     expect(rows[1]?.children[0]).toHaveStyle({
-      borderLeft: "3px solid #009A44",
+      borderLeft: "3px solid #00804c",
       paddingLeft: "8px",
     });
     expect(rows[2]?.children[2]).toHaveStyle({
-      borderRight: "3px solid #002395",
+      borderRight: "3px solid #1f3f93",
       paddingRight: "8px",
     });
   });

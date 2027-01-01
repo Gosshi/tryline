@@ -4,7 +4,7 @@ import { ScoreGraph } from "@/components/score-graph";
 import { deriveMatchEventHighlights } from "@/lib/format/match-key-moment";
 import { buildScoreTimeline } from "@/lib/format/match-timeline";
 import { formatPlayerNameDisplay } from "@/lib/format/player-name-display";
-import { getTeamColor } from "@/lib/format/team-identity";
+import { resolveMatchKits } from "@/lib/format/team-kit";
 import {
   computeEventPointTotals,
   eventTotalsMatchFinalScore,
@@ -120,8 +120,9 @@ export function MatchEventsSection({
     );
   }
 
-  const homeColor = getTeamColor(homeTeamSlug);
-  const awayColor = getTeamColor(awayTeamSlug);
+  const { home, away } = resolveMatchKits(homeTeamSlug, awayTeamSlug);
+  const homeColor = home.lineColor;
+  const awayColor = away.lineColor;
   const sorted = sortEvents(
     events.map((event) => ({
       ...event,

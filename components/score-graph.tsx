@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { getTeamColor } from "@/lib/format/team-identity";
+import { resolveMatchKits } from "@/lib/format/team-kit";
 
 import type { ScorePoint } from "@/lib/format/match-timeline";
 
@@ -36,26 +36,24 @@ export function ScoreGraph({
   } | null>(null);
   const maxMinute = Math.max(...timeline.map((point) => point.minute), 80);
   const maxScore = Math.max(finalHomeScore, finalAwayScore, 20) + 5;
-  const homeColor = getTeamColor(homeTeamSlug);
-  const awayColor = getTeamColor(awayTeamSlug);
+  const { home, away, dashAwayLine } = resolveMatchKits(homeTeamSlug, awayTeamSlug);
+  const homeColor = home.lineColor;
+  const awayColor = away.lineColor;
   const toX = (minute: number) =>
     PADDING.left +
     (minute / maxMinute) * (WIDTH - PADDING.left - PADDING.right);
   const toY = (score: number) =>
     PADDING.top +
     (1 - score / maxScore) * (HEIGHT - PADDING.top - PADDING.bottom);
-  const homePath = timeline
-    .map(
-      (point, index) =>
-        `${index === 0 ? "M" : "L"}${toX(point.minute)},${toY(point.homeScore)}`,
-    )
-    .join(" ");
-  const awayPath = timeline
-    .map(
-      (point, index) =>
-        `${index === 0 ? "M" : "L"}${toX(point.minute)},${toY(point.awayScore)}`,
-    )
-    .join(" ");
+  function stepPath(scoreKey: "homeScore" | "awayScore") {
+    let path = `M${toX(0)},${toY(0)}`;
+    for (const point of timeline) {
+      path += ` H${toX(point.minute)} V${toY(point[scoreKey])}`;
+    }
+    return path + ` H${toX(maxMinute)}`;
+  }
+  const homePath = stepPath("homeScore");
+  const awayPath = stepPath("awayScore");
 
   return (
     <div className="tl-score-graph relative w-full overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-panel)] px-2 pt-2">
@@ -101,22 +99,6 @@ export function ScoreGraph({
           <path
             d={homePath}
             fill="none"
-            stroke="#20232a"
-            strokeOpacity={0.65}
-            strokeWidth={5}
-            strokeLinejoin="round"
-          />
-          <path
-            d={awayPath}
-            fill="none"
-            stroke="#20232a"
-            strokeOpacity={0.65}
-            strokeWidth={5}
-            strokeLinejoin="round"
-          />
-          <path
-            d={homePath}
-            fill="none"
             stroke={homeColor}
             strokeLinejoin="round"
             strokeWidth={3}
@@ -125,6 +107,7 @@ export function ScoreGraph({
             d={awayPath}
             fill="none"
             stroke={awayColor}
+            strokeDasharray={dashAwayLine ? "6 4" : undefined}
             strokeLinejoin="round"
             strokeWidth={3}
           />
@@ -194,13 +177,13 @@ export function ScoreGraph({
       <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--color-rule)] py-3 text-xs text-[var(--color-ink-muted)]">
         {[
           { name: homeTeamName, color: homeColor },
-          { name: awayTeamName, color: awayColor },
-        ].map(({ name, color }) => (
+          { name: awayTeamName, color: awayColor, dashed: dashAwayLine },
+        ].map(({ name, color, dashed }) => (
           <span className="inline-flex items-center gap-2" key={name}>
             <i
               aria-hidden="true"
-              className="h-[3px] w-5 border border-[var(--color-ink-muted)]"
-              style={{ backgroundColor: color }}
+              className="w-5"
+              style={{ borderTop: `3px ${dashed ? "dashed" : "solid"} ${color}` }}
             />
             {name}
           </span>

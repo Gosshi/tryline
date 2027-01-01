@@ -275,3 +275,9 @@ Contrast is calculated with the WCAG relative-luminance formula (linearized sRGB
 Interactive elements use visible focus treatment. The shared `--ring` token is `357 57% 51%`, and existing controls commonly use `focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]`.
 
 `prefers-reduced-motion: reduce` is implemented once in the global base layer. It reduces animation and transition duration to `0.01ms`, limits animation iteration to one, and restores automatic scrolling for readers who request reduced motion. Keep transitions nonessential and do not make motion required to understand state.
+
+## 試合ページの得点図とチーム配色
+
+終了試合の得点が最終スコアと一致するとき、H 型のポストにペナルティゴールとドロップゴール、芝にトライを置く。球の数字は分、DG はドロップゴール、+2 はコンバージョン成功、PT はペナルティトライを表す。縦書きの見出しは日本語ページで勝者と点差を示す。図と読み方は結果と一緒に CSS で隠し、その間は通常のスコア帯から結果を表示できる。
+
+ジャージ由来の2色は試合ページのヘッダー・得点図・得点推移・得点一覧にだけ使う。地色が近い対戦ではアウェイ、次にホームの色の入れ替えを試す。得点推移は得点した時だけ高さが変わる階段状の線とし、線の色が近ければアウェイ側を破線にする。
