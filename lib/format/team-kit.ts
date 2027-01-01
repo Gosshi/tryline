@@ -182,6 +182,25 @@ const UNKNOWN_KIT: KitColors = {
   label: null,
 };
 
+const TEAM_BADGE_TEXT: Record<string, string> = {
+  "saitama-wild-knights": "WK",
+  "kubota-spears": "SP",
+  "toyota-verblitz": "TV",
+  "tokyo-suntory-sungoliath": "SG",
+  "kobelco-kobe-steelers": "KS",
+  "toshiba-brave-lupus": "BL",
+  "urayasu-d-rocks": "DR",
+  "canon-eagles": "YE",
+  "mitsubishi-dynaboars": "DB",
+  "ricoh-black-rams": "BR",
+  "shizuoka-blue-revs": "SBR",
+  "honda-heat": "TH",
+};
+
+export function getTeamBadgeText(slug: string, shortCode: string): string {
+  return Object.hasOwn(TEAM_BADGE_TEXT, slug) ? TEAM_BADGE_TEXT[slug]! : shortCode;
+}
+
 export function getTeamKitOrNull(slug: string): TeamKit | null {
   return Object.hasOwn(TEAM_KITS, slug) ? TEAM_KITS[slug]! : null;
 }

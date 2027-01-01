@@ -90,7 +90,7 @@ export function getTeamBadgeText(slug: string, shortCode: string): string;
 
 ## 受け入れ条件
 
-1. 国旗: 13 の slug で `getTeamFlagSvg` が `<svg` で始まり、`flags/<slug>.svg` と一致する（前後の空白を除く）。25 の代表すべてで空でない。クラブと未登録は空のまま。`canada` が空であることを見ている既存テスト 2 件（`tests/format/team-identity.test.ts`、`tests/components/team-badge.test.tsx`）は新しい期待値に直す
+1. 国旗: 13 の slug で `getTeamFlagSvg` が `<svg` で始まり、`flags/<slug>.svg` と一致する（前後の空白を除く）。25 の代表すべてで空でない。クラブと未登録は空のまま。`canada` が空であることを見ている既存テスト 3 件（`tests/format/team-identity.test.ts`、`tests/components/team-badge.test.tsx`、`tests/components/flag-icon.test.tsx`）は新しい期待値に直す
 2. `getTeamBadgeText`: 表の 12 件が一致し、互いに重複しない。`leinster` は `shortCode`、未登録も `shortCode`
 3. 図: NZ 対 南アフリカで国旗が 2 つ、S東京ベイ 対 BL武蔵でバッジ「SP」「BL」が、wide と narrow の両方に出る。位置と大きさが参照 SVG と一致する
 4. 代表とクラブの対戦（例 `japan` 対 `leinster`）で、片方が国旗、片方がバッジになる

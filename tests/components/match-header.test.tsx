@@ -576,6 +576,31 @@ describe("scoring figure in the match header", () => {
     }
   });
 
+  it("shows the resolved club badges in the hidden score band", () => {
+    writeSpoilerGuard(true);
+    const current = {
+      ...finished,
+      homeTeam: { englishName: null, slug: "honda-heat", name: "三重ホンダヒート", shortCode: "HND" },
+      awayTeam: { englishName: null, slug: "ricoh-black-rams", name: "リコーブラックラムズ東京", shortCode: "RBR" },
+    };
+    const { container } = render(
+      <MatchSpoilerBoundary finished>
+        <MatchHeader match={current} scoring={scoring} />
+      </MatchSpoilerBoundary>,
+    );
+    const fallback = container.querySelector<HTMLElement>("[data-spoiler-fallback]")!;
+    const homeBadge = within(fallback).getByRole("img", { name: "TH" });
+    const awayBadge = within(fallback).getByRole("img", { name: "BR" });
+    expect(homeBadge).toBeVisible();
+    expect(awayBadge).toBeVisible();
+    expect(awayBadge).toHaveAttribute("width", "36");
+    expect([...awayBadge.querySelectorAll("path")].map((path) => path.getAttribute("fill"))).toEqual(["#000000", "#ffffff"]);
+    for (const shield of container.querySelectorAll("[data-scoring-badge]")) {
+      expect(shield).not.toBeVisible();
+    }
+    expect(container.querySelectorAll("[data-scoring-badge]")).toHaveLength(4);
+  });
+
   it("shows only the hidden score band until revealing the figure, then restores it when the guard is toggled", () => {
     writeSpoilerGuard(true);
     const { container } = render(
