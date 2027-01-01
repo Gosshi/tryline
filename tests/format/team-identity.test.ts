@@ -9,6 +9,7 @@ import {
   getTeamStripe,
   getTeamStripeColors,
 } from "@/lib/format/team-identity";
+import { getTeamKitOrNull } from "@/lib/format/team-kit";
 
 // Production teams snapshot from specs/feat-team-colors-api.md (2026-10-05).
 const productionTeamSlugs = [
@@ -264,4 +265,8 @@ describe("team identity formatter", () => {
     expect(getTeamStripeColors("saracens")).toEqual(["#000000", "#EF3340"]);
     expect(getTeamStripeColors("unknown")).toEqual(["#94a3b8"]);
   });
+});
+
+it("has match-page kits for every production team slug", () => {
+  expect(productionTeamSlugs.filter((slug) => !getTeamKitOrNull(slug))).toEqual([]);
 });
