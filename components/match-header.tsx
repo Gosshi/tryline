@@ -71,6 +71,9 @@ export function MatchHeader({
     match.homeScore !== null &&
     match.awayScore !== null;
   const verifiedDate = formatBroadcastVerifiedDate(match.broadcasts);
+  const actionFocusRing = scoring
+    ? "focus-visible:ring-[var(--color-accent)]"
+    : "focus-visible:ring-white";
 
   const competitionLabel =
     formatCompetitionTitle(match.competition, match.competition.season) +
@@ -331,7 +334,10 @@ export function MatchHeader({
           <div className="mt-3 flex flex-wrap gap-2">
             {match.broadcasts.map((broadcast) => (
               <a
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[var(--color-ink)] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98]"
+                className={cn(
+                  "inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[var(--color-ink)] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 active:scale-[0.98]",
+                  actionFocusRing,
+                )}
                 href={broadcast.url}
                 key={`${broadcast.kind}:${broadcast.serviceName}`}
                 rel="noopener noreferrer"
@@ -372,7 +378,10 @@ export function MatchHeader({
         >
           {match.status === "finished" && (
             <a
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#b4232a] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98]"
+              className={cn(
+                "inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#b4232a] transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 active:scale-[0.98]",
+                actionFocusRing,
+              )}
               href={buildYouTubeSearchUrl(homeName, awayName, match.kickoffAt)}
               rel="noreferrer noopener"
               target="_blank"
@@ -394,8 +403,9 @@ export function MatchHeader({
               className={cn(
                 "inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2",
                 scoring
-                  ? "border-[var(--color-rule)] bg-white hover:bg-[var(--color-panel)] focus-visible:ring-[var(--color-accent)]"
-                  : "border-white/30 bg-[var(--color-ink-strong)] text-white backdrop-blur-sm hover:bg-[#262930] focus-visible:ring-white",
+                  ? "border-[var(--color-rule)] bg-white hover:bg-[var(--color-panel)]"
+                  : "border-white/30 bg-[var(--color-ink-strong)] text-white backdrop-blur-sm hover:bg-[#262930]",
+                actionFocusRing,
               )}
               href={headToHeadHref}
             >

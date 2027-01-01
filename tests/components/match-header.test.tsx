@@ -565,6 +565,17 @@ describe("scoring figure in the match header", () => {
     playerName: "Fixture", isPenaltyTry: false, points: null }];
   const scoring = buildScoringFigure({ ...finished, events });
 
+  it.each([false, true])("uses a focus ring that contrasts with the header (figure=%s)", (hasFigure) => {
+    render(<MatchHeader match={finished} scoring={hasFigure ? scoring : null} headToHeadHref="/h2h/france-vs-ireland" />);
+    const expected = hasFigure ? "focus-visible:ring-[var(--color-accent)]" : "focus-visible:ring-white";
+    const opposite = hasFigure ? "focus-visible:ring-white" : "focus-visible:ring-[var(--color-accent)]";
+    for (const name of [/J SPORTS/, /YouTube/, /両者の対戦成績/]) {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveClass(expected);
+      expect(link).not.toHaveClass(opposite);
+    }
+  });
+
   it("shows only the hidden score band until revealing the figure, then restores it when the guard is toggled", () => {
     writeSpoilerGuard(true);
     const { container } = render(

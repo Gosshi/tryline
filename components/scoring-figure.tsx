@@ -69,6 +69,7 @@ function BallSlot({
   radius,
   kit,
   summaryColor,
+  language,
 }: {
   slot: Ball | number;
   x: number;
@@ -76,11 +77,12 @@ function BallSlot({
   radius: number;
   kit: ResolvedTeamKit;
   summaryColor: string;
+  language: Language;
 }) {
   if (typeof slot === "number") {
     return (
       <text data-scoring-overflow x={x} y={y + 8} fill={summaryColor}>
-        {`ほか${slot}`}
+        {language === "en" ? `+${slot} more` : `ほか${slot}`}
       </text>
     );
   }
@@ -176,15 +178,22 @@ function ScoringSide({
           const column = i % columns;
           const rowLength = Math.min(columns, kicks.length - row * columns);
           const offset = l.kickOffsets[home ? rowLength - column - 1 : column]!;
+          const englishOverflow = language === "en" && typeof slot === "number";
           return (
             <BallSlot
               key={i}
               slot={slot}
-              x={CENTER + direction * offset}
-              y={l.kickTop + row * l.kickStep}
+              x={
+                CENTER +
+                direction * (englishOverflow ? l.halfWidth / 2 : offset)
+              }
+              y={
+                englishOverflow ? crossbarY + 32 : l.kickTop + row * l.kickStep
+              }
               radius={l.radius}
               kit={team.kit}
               summaryColor={team.kit.nameColor}
+              language={language}
             />
           );
         })}
@@ -197,11 +206,17 @@ function ScoringSide({
             radius={l.radius}
             x={
               CENTER +
-              direction * (l.tryOffset + (i % l.tryColumns) * l.tryStepX)
+              direction *
+                (l.tryOffset +
+                  (i % l.tryColumns) * l.tryStepX +
+                  (language === "en" && typeof slot === "number"
+                    ? l.radius
+                    : 0))
             }
             y={l.tryLine + l.tryTop + Math.floor(i / l.tryColumns) * l.tryStepY}
             kit={team.kit}
             summaryColor="#ffffff"
+            language={language}
           />
         ))}
       </g>

@@ -88,60 +88,71 @@ describe("ScoringFigure", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps DG when kicks overflow and retains all events in the accessible label", () => {
-    const { container } = render(
-      <ScoringFigure
-        data={{
-          ...final,
-          home: {
-            score: 99,
-            kicks: [
-              ...Array.from({ length: 7 }, (_, i) => ({
-                minute: i + 1,
-                kind: "penalty_goal" as const,
+  it.each(["ja", "en"] as const)(
+    "keeps DG when kicks overflow and localizes the label in %s",
+    (language) => {
+      const { container } = render(
+        <ScoringFigure
+          data={{
+            ...final,
+            home: {
+              score: 99,
+              kicks: [
+                ...Array.from({ length: 7 }, (_, i) => ({
+                  minute: i + 1,
+                  kind: "penalty_goal" as const,
+                })),
+                { minute: 8, kind: "drop_goal" },
+              ],
+              tries: Array.from({ length: 15 }, (_, i) => ({
+                minute: i + 10,
+                converted: false,
+                isPenaltyTry: false,
               })),
-              { minute: 8, kind: "drop_goal" },
-            ],
-            tries: Array.from({ length: 15 }, (_, i) => ({
-              minute: i + 10,
-              converted: false,
-              isPenaltyTry: false,
-            })),
-          },
-        }}
-        home={home}
-        away={away}
-        language="ja"
-      />,
-    );
-    for (const [layout, tryCount, omitted] of [
-      ["wide", 13, 2],
-      ["narrow", 8, 7],
-    ] as const) {
-      const svg = container.querySelector(`[data-scoring-layout="${layout}"]`)!;
-      const kicks = svg.querySelector(
-        '[data-scoring-side="home"] [data-scoring-kicks]',
-      )!;
-      const tries = svg.querySelector(
-        '[data-scoring-side="home"] [data-scoring-tries]',
-      )!;
-      expect(kicks.querySelectorAll("[data-scoring-ball]")).toHaveLength(5);
-      expect(kicks).toHaveTextContent("DG");
-      expect(kicks.querySelector("[data-scoring-overflow]")).toHaveTextContent(
-        "ほか3",
+            },
+          }}
+          home={home}
+          away={away}
+          language={language}
+        />,
       );
-      expect(tries.querySelectorAll("[data-scoring-ball]")).toHaveLength(
-        tryCount,
-      );
-      expect(tries.querySelector("[data-scoring-overflow]")).toHaveTextContent(
-        `ほか${omitted}`,
-      );
-      expect(svg.getAttribute("aria-label")).toContain(
-        "1分・2分・3分・4分・5分・6分・7分",
-      );
-      expect(svg.getAttribute("aria-label")).toContain("23分・24分");
-    }
-  });
+      for (const [layout, tryCount, omitted] of [
+        ["wide", 13, 2],
+        ["narrow", 8, 7],
+      ] as const) {
+        const svg = container.querySelector(
+          `[data-scoring-layout="${layout}"]`,
+        )!;
+        const kicks = svg.querySelector(
+          '[data-scoring-side="home"] [data-scoring-kicks]',
+        )!;
+        const tries = svg.querySelector(
+          '[data-scoring-side="home"] [data-scoring-tries]',
+        )!;
+        expect(kicks.querySelectorAll("[data-scoring-ball]")).toHaveLength(5);
+        expect(kicks).toHaveTextContent("DG");
+        expect(
+          kicks.querySelector("[data-scoring-overflow]"),
+        ).toHaveTextContent(language === "ja" ? "ほか3" : "+3 more");
+        expect(tries.querySelectorAll("[data-scoring-ball]")).toHaveLength(
+          tryCount,
+        );
+        expect(
+          tries.querySelector("[data-scoring-overflow]"),
+        ).toHaveTextContent(
+          language === "ja" ? `ほか${omitted}` : `+${omitted} more`,
+        );
+        expect(svg.getAttribute("aria-label")).toContain(
+          language === "ja"
+            ? "1分・2分・3分・4分・5分・6分・7分"
+            : "1 min, 2 min, 3 min, 4 min, 5 min, 6 min, 7 min",
+        );
+        expect(svg.getAttribute("aria-label")).toContain(
+          language === "ja" ? "23分・24分" : "23 min, 24 min",
+        );
+      }
+    },
+  );
 
   it("marks conversions and penalty tries and keeps the unknown minute at the end", () => {
     const { container } = render(

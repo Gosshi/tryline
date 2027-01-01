@@ -2013,6 +2013,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
+  gap: clamp(6px, 1vw, 12px);
   writing-mode: vertical-rl;
   text-orientation: mixed;
   font-family: var(--font-heading), serif;
@@ -2024,6 +2025,7 @@
   display: block;
 }
 .tl-scoring-combine {
+  font-size: 0.82em;
   text-combine-upright: all;
 }
 [data-scoring-layout="wide"] {
