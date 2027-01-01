@@ -132,23 +132,33 @@ describe("team identity formatter", () => {
     expect(getTeamFlag("saitama-wild-knights")).toBe("🏉");
   });
 
-  it("returns inline SVG flags for supported international teams", () => {
-    expect(getTeamFlagSvg("england")).toContain("<svg");
-    expect(getTeamFlagSvg("japan")).toContain('circle cx="256.5"');
-    expect(getTeamFlagSvg("wales")).toContain("viewBox");
+  const addedFlags = [
+    "canada", "chile", "georgia", "hong-kong-china", "namibia", "portugal",
+    "romania", "samoa", "spain", "tonga", "uruguay", "usa", "zimbabwe",
+  ];
+
+  it.each(addedFlags)("uses the supplied SVG for %s unchanged", (slug) => {
+    const svg = readFileSync(
+      `docs/notes/match-figure-badges-2027-01-01/flags/${slug}.svg`,
+      "utf8",
+    );
+    expect(getTeamFlagSvg(slug)).toMatch(/^<svg/);
+    expect(getTeamFlagSvg(slug).trim()).toBe(svg.trim());
+  });
+
+  it("returns SVG flags for all 25 national teams", () => {
     for (const slug of [
-      "argentina",
-      "australia",
-      "fiji",
-      "new-zealand",
-      "south-africa",
+      ...addedFlags,
+      "argentina", "australia", "england", "fiji", "france", "ireland",
+      "italy", "japan", "new-zealand", "scotland", "south-africa", "wales",
     ]) {
       expect(getTeamFlagSvg(slug)).toMatch(/^<svg/);
     }
+    expect(getTeamFlagSvg("japan")).toContain('circle cx="256.5"');
+    expect(getTeamFlag("canada")).toBe("🇨🇦");
   });
 
-  it("keeps the empty SVG fallback for unsupported teams", () => {
-    expect(getTeamFlagSvg("canada")).toBe("");
+  it("keeps the empty SVG fallback for club and unknown teams", () => {
     expect(getTeamFlagSvg("bath")).toBe("");
     expect(getTeamFlagSvg("unknown")).toBe("");
   });

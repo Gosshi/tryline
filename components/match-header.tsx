@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { KitBadge } from "@/components/kit-badge";
 import { ScoringFigure } from "@/components/scoring-figure";
 import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
 import { MotionCountGate, MotionNumber } from "@/components/touchline-motion";
@@ -15,7 +16,8 @@ import {
 } from "@/lib/format/kickoff";
 import { getMatchOutcome } from "@/lib/format/match-outcome";
 import { formatRoundLabel } from "@/lib/format/round-label";
-import { resolveMatchKits } from "@/lib/format/team-kit";
+import { getTeamFlag } from "@/lib/format/team-identity";
+import { getTeamBadgeText, resolveMatchKits } from "@/lib/format/team-kit";
 import {
   formatVenueDisplay,
   resolveVenueTimezone,
@@ -29,6 +31,7 @@ import { TeamBadge } from "./team-badge";
 import type { MatchBroadcast } from "@/lib/db/queries/match-broadcasts";
 import type { MatchDetail } from "@/lib/db/queries/matches";
 import type { ScoringFigureData } from "@/lib/format/scoring-figure";
+import type { ResolvedTeamKit } from "@/lib/format/team-kit";
 
 type MatchHeaderProps = {
   awayDisplayName?: string;
@@ -92,8 +95,7 @@ export function MatchHeader({
   const scoreBand = (
     <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:mt-8 sm:gap-5">
       <TeamBlock
-        background={homeColor}
-        foreground={kits.home.nameColor}
+        kit={kits.home}
         dimmed={outcome === "away_win"}
         isWinner={outcome === "home_win"}
         name={homeName}
@@ -127,8 +129,7 @@ export function MatchHeader({
       </div>
 
       <TeamBlock
-        background={awayColor}
-        foreground={kits.away.nameColor}
+        kit={kits.away}
         dimmed={outcome === "home_win"}
         isWinner={outcome === "away_win"}
         name={awayName}
@@ -229,11 +230,13 @@ export function MatchHeader({
             data={scoring}
             home={{
               name: homeName,
+              slug: match.homeTeam.slug,
               shortCode: match.homeTeam.shortCode,
               kit: kits.home,
             }}
             away={{
               name: awayName,
+              slug: match.awayTeam.slug,
               shortCode: match.awayTeam.shortCode,
               kit: kits.away,
             }}
@@ -441,24 +444,24 @@ function ScoreNumber({
 }
 
 function TeamBlock({
-  background,
   dimmed,
-  foreground,
   isWinner,
+  kit,
   name,
   slug,
   shortCode,
 }: {
-  background: string;
   dimmed: boolean;
-  foreground: string;
   isWinner: boolean;
+  kit: ResolvedTeamKit;
   name: string;
   slug: string;
   shortCode: string;
 }) {
+  const badgeText = getTeamBadgeText(slug, shortCode);
+
   return (
-    <div className="min-w-0 text-center" style={{ color: foreground }}>
+    <div className="min-w-0 text-center" style={{ color: kit.nameColor }}>
       <div
         data-spoiler-team-outcome
         className={cn(
@@ -466,18 +469,30 @@ function TeamBlock({
           isWinner &&
             "ring-2 ring-current ring-offset-2 ring-offset-transparent",
         )}
-        style={{ borderColor: foreground }}
+        style={{ borderColor: kit.nameColor }}
       >
-        <TeamBadge shortCode={shortCode} size={36} slug={slug} />
+        {getTeamFlag(slug) === "🏉" ? (
+          <svg
+            aria-label={badgeText}
+            role="img"
+            height={36}
+            width={36}
+            viewBox="0 0 32 32"
+          >
+            <KitBadge kit={kit} text={badgeText} />
+          </svg>
+        ) : (
+          <TeamBadge shortCode={shortCode} size={36} slug={slug} />
+        )}
       </div>
       <span
-        style={{ backgroundColor: background }}
+        style={{ backgroundColor: kit.ground }}
         className="mt-0.5 block font-number text-xs font-bold tracking-[0.16em]"
       >
         {shortCode}
       </span>
       <Link
-        style={{ backgroundColor: background }}
+        style={{ backgroundColor: kit.ground }}
         className={cn(
           "mx-auto mt-2 flex min-h-11 max-w-full items-center justify-center whitespace-normal break-words text-sm leading-relaxed hover:underline sm:text-lg",
           dimmed ? "font-medium" : "font-bold",

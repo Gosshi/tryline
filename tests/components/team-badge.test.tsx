@@ -21,10 +21,11 @@ describe("TeamBadge", () => {
     expect(screen.queryByRole("img", { name: "FRA" })).not.toBeInTheDocument();
   });
 
-  it("keeps existing emoji flags for international teams without inline SVGs", () => {
-    render(<TeamBadge shortCode="CAN" size={28} slug="canada" />);
+  it("renders an SVG for Canada", () => {
+    const { container } = render(<TeamBadge shortCode="CAN" size={28} slug="canada" />);
 
-    expect(screen.getByText("🇨🇦")).toBeInTheDocument();
+    expect(container.querySelector("span[aria-hidden=true] > svg")).toBeInTheDocument();
+    expect(screen.queryByText("🇨🇦")).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "CAN" })).not.toBeInTheDocument();
   });
 

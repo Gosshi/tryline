@@ -24,9 +24,10 @@ describe("FlagIcon", () => {
     expect(screen.getByText("🏉")).toBeInTheDocument();
   });
 
-  it("renders the emoji flag for a known team without an SVG flag", () => {
-    render(<FlagIcon slug="canada" />);
+  it("renders the SVG flag instead of the emoji for Canada", () => {
+    const { container } = render(<FlagIcon slug="canada" />);
 
-    expect(screen.getByText("🇨🇦")).toBeInTheDocument();
+    expect(container.querySelector("svg")).toBeInTheDocument();
+    expect(screen.queryByText("🇨🇦")).not.toBeInTheDocument();
   });
 });

@@ -62,6 +62,17 @@ const baseMatch: MatchListItem = {
 };
 
 describe("MatchCard", () => {
+  it("keeps the existing gradient and short code for a League One club", () => {
+    render(<MatchCard match={{
+      ...baseMatch,
+      homeTeam: { slug: "kubota-spears", name: "クボタスピアーズ", shortCode: "KUB" },
+    }} />);
+    const badge = screen.getByRole("img", { name: "KUB" });
+    expect(badge.querySelector("path")).toHaveAttribute("fill", "url(#badge-kubota-spears)");
+    expect(badge.querySelector("stop")).toHaveAttribute("stop-color", "#F28C00");
+    expect(badge.querySelector("text")).toHaveTextContent("KUB");
+  });
+
   it("keeps preview and review availability visible while masking the score and winner badges", () => {
     writeSpoilerGuard(true);
     render(<MatchCard contentStatus={{ hasPreview: true, hasRecap: true }} match={{ ...baseMatch, status: "finished", homeScore: 24, awayScore: 21 }} />);
