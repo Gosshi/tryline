@@ -50,6 +50,10 @@ import {
   formatPoolName,
 } from "@/lib/format/competition";
 import { getCompetitionMetadataTeams } from "@/lib/format/competition-metadata";
+import {
+  type CompetitionPeriod,
+  getKnownCompetitionPeriod,
+} from "@/lib/format/competition-period";
 import { groupMatchesByRound } from "@/lib/format/match-groups";
 import {
   hasIncompleteSchedule,
@@ -297,7 +301,10 @@ function formatMetadataDate(kickoffAt: string): string {
   }).format(date);
 }
 
-function formatMetadataDateRange(matches: MatchListItem[]): string | null {
+function formatMetadataDateRange(
+  matches: MatchListItem[],
+  knownPeriod: CompetitionPeriod | null,
+): string | null {
   const kickoffTimes = matches
     .filter((match) => match.status !== "cancelled")
     .map((match) => match.kickoffAt)
@@ -309,8 +316,16 @@ function formatMetadataDateRange(matches: MatchListItem[]): string | null {
     return null;
   }
 
-  const firstDate = formatMetadataDate(firstKickoff);
-  const lastDate = formatMetadataDate(lastKickoff);
+  const [startDate, endDate] = knownPeriod
+    ? getSeasonDisplayDates(
+        matches,
+        knownPeriod.startDate,
+        knownPeriod.endDate,
+        false,
+      )
+    : [null, null];
+  const firstDate = formatMetadataDate(startDate ?? firstKickoff);
+  const lastDate = formatMetadataDate(endDate ?? lastKickoff);
 
   return firstDate === lastDate ? firstDate : `${firstDate}〜${lastDate}`;
 }
@@ -319,6 +334,7 @@ function formatCompetitionHubDescription({
   competitionTitle,
   hasRecap,
   hasStandings,
+  knownPeriod,
   matches,
   metadataCopy,
   hasIncompleteSchedule,
@@ -328,12 +344,13 @@ function formatCompetitionHubDescription({
   hasRecap: boolean;
   hasStandings: boolean;
   hasIncompleteSchedule: boolean;
+  knownPeriod: CompetitionPeriod | null;
   matches: MatchListItem[];
   metadataCopy: { description: string; title: string };
   teams: string[];
 }): string {
   const activeMatches = matches.filter((match) => match.status !== "cancelled");
-  const dateRange = formatMetadataDateRange(matches);
+  const dateRange = formatMetadataDateRange(matches, knownPeriod);
 
   if (activeMatches.length === 0 || !dateRange) {
     return `${competitionTitle} の${metadataCopy.description}`;
@@ -355,6 +372,11 @@ function formatCompetitionHubDescription({
     const observedParticipants = teams.length > 0 ? `${participants}の` : "";
 
     return `${competitionTitle}の掲載中${activeMatches.length}試合。${observedParticipants}確認できた日程・見どころ${suffix}を掲載。`;
+  }
+
+  // The known period runs past the last fixture while the finals are undecided.
+  if (dateRange !== formatMetadataDateRange(matches, null)) {
+    return `${competitionTitle}は${participants}が参加し、期間は${dateRange}。対戦が決まっている${activeMatches.length}試合の${metadataCopy.title}${suffix}を掲載。`;
   }
 
   return `${competitionTitle}は${participants}が参加する全${activeMatches.length}試合。${dateRange}の${metadataCopy.title}${suffix}を掲載。`;
@@ -411,6 +433,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     hasRecap: Object.values(contentStatusMap).some((status) => status.hasRecap),
     hasStandings: standings.length > 0,
     hasIncompleteSchedule: hasIncompleteMetadataSchedule,
+    knownPeriod: getKnownCompetitionPeriod(comp.slug),
     matches,
     metadataCopy,
     teams,
@@ -591,8 +614,14 @@ export default async function SeasonPage({ params }: Props) {
   const hasIncompleteScheduleCoverage = hasMissingScheduleData(
     incompleteScheduleCoverage,
   );
+  const knownPeriod = getKnownCompetitionPeriod(comp.slug);
   const dateRange = formatDateRange(
-    ...getSeasonDisplayDates(matches, comp.startDate, comp.endDate, hasIncompleteScheduleCoverage),
+    ...getSeasonDisplayDates(
+      matches,
+      knownPeriod?.startDate ?? comp.startDate,
+      knownPeriod?.endDate ?? comp.endDate,
+      hasIncompleteScheduleCoverage,
+    ),
   );
   let reasons: Record<string, string> = {};
   if (family === "six-nations" && matches.some((match) => match.status === "scheduled")) {

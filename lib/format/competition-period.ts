@@ -12,6 +12,12 @@ const KNOWN_COMPETITION_PERIODS: Record<string, CompetitionPeriod> = {
     endDate: "2027-11-13",
     startDate: "2027-10-01",
   },
+  // The finals have no fixtures until the regular season ends, so the ingested
+  // dates stop at 5 June.
+  "super-rugby-pacific-2027": {
+    endDate: "2027-06-26",
+    startDate: "2027-02-12",
+  },
 };
 
 export function getKnownCompetitionPeriod(

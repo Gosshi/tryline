@@ -464,6 +464,26 @@ describe("season page information architecture", () => {
     return { params: Promise.resolve({ competition: "six-nations", season: "2027" }) };
   }
 
+  it("shows the Super Rugby final date in the header and the FAQ before the finals have fixtures", async () => {
+    const superRugby = {
+      ...competition, family: "super-rugby-pacific", season: "2027", slug: "super-rugby-pacific-2027",
+      name: "Super Rugby Pacific", startDate: "2027-02-12", endDate: "2027-06-05", totalRounds: null,
+    };
+    competitionMocks.getCompetitionBySlug.mockResolvedValue(superRugby);
+    competitionMocks.listSeasonsByFamily.mockResolvedValue([superRugby]);
+    matchesMocks.listMatchesForCompetition.mockResolvedValue([
+      { ...match, id: "first", kickoffAt: "2027-02-12T06:35:00Z" },
+      { ...match, id: "last", kickoffAt: "2027-06-05T09:35:00Z" },
+    ]);
+    standingsMocks.getStandingsForCompetition.mockResolvedValue([]);
+    const { container } = render(await SeasonPage({
+      params: Promise.resolve({ competition: "super-rugby-pacific", season: "2027" }),
+    }));
+    const period = "2027年2月12日 〜 2027年6月26日";
+    expect(within(container.querySelector("header")!).getByText(period)).toBeInTheDocument();
+    expect(getFaqJsonLd(container)?.mainEntity[0]?.acceptedAnswer.text).toContain(period);
+  });
+
   it("places the watch guide between the hero and calendar, with the same answer as the FAQ", async () => {
     const props = setupWatchSeason();
     const track = vi.spyOn(analytics, "trackCtaClick").mockImplementation(() => {});
