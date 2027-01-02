@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { getDaysUntilKickoff } from "@/components/home-matchday-board";
 import { LangToggle } from "@/components/lang-toggle";
 import { MatchContentSection } from "@/components/match-content-section";
 import { MatchContentTrustStrip } from "@/components/match-content-trust-strip";
@@ -13,6 +14,7 @@ import {
 import { MatchEventsSection } from "@/components/match-events-section";
 import { MatchLineupsSection } from "@/components/match-lineups-section";
 import { MatchSpoilerBoundary } from "@/components/match-spoiler-boundary";
+import { PendingArticles } from "@/components/pending-articles";
 import { PremiumMatchChat } from "@/components/premium-match-chat";
 import { PremiumRecapSection } from "@/components/premium-recap-section";
 import { SampleRecapCta } from "@/components/sample-recap-cta";
@@ -46,7 +48,7 @@ import { formatKickoffJstDate } from "@/lib/format/kickoff";
 import { buildMatchEventPlayerLinks } from "@/lib/format/match-event-player-links";
 import { formatRoundLabel } from "@/lib/format/round-label";
 import { buildScoringFigure } from "@/lib/format/scoring-figure";
-import { formatVenueDisplay } from "@/lib/format/venue-timezone";
+import { formatVenueJa } from "@/lib/format/venue-ja";
 import { isUuid } from "@/lib/ids";
 import {
   computeEventPointTotals,
@@ -309,6 +311,15 @@ export default async function MatchDetailPage({
     nextMatches.some(
       (entry) => entry.match.competition.slug === match.competition.slug,
     );
+  const daysUntilKickoff = getDaysUntilKickoff(match.kickoffAt);
+  const countdownLabel =
+    match.status !== "scheduled" || Date.parse(match.kickoffAt) < Date.now()
+      ? null
+      : daysUntilKickoff <= 0
+        ? "今日"
+        : daysUntilKickoff === 1
+          ? "明日"
+          : `あと${daysUntilKickoff}日`;
   const calendarSubscription = isRetiredCompetitionFamily(
     match.competition.family,
   )
@@ -361,7 +372,7 @@ export default async function MatchDetailPage({
       ? {
           location: {
             "@type": "Place",
-            name: formatVenueDisplay(match.venue),
+            name: formatVenueJa(match.venue),
           },
         }
       : {}),
@@ -444,6 +455,8 @@ export default async function MatchDetailPage({
           </nav>
 
           <MatchDetailHeader
+            calendarSubscription={calendarSubscription}
+            countdownLabel={countdownLabel}
             headToHeadHref={headToHeadHref}
             match={match}
             scoring={scoring}
@@ -488,7 +501,7 @@ export default async function MatchDetailPage({
           )}
 
           <section className="space-y-4">
-            {match.status !== "finished" && (
+            {match.status !== "finished" && publishedContent.preview && (
               <MatchContentSection
                 afterBody={
                   publishedContent.preview ? (
@@ -530,7 +543,12 @@ export default async function MatchDetailPage({
                 </ul>
               </section>
             )}
-            {isFreeSampleRecap ? (
+            {match.status !== "finished" && !publishedContent.recap ? (
+              <PendingArticles
+                hasPreview={publishedContent.preview !== null}
+                match={match}
+              />
+            ) : isFreeSampleRecap ? (
               <>
                 <MatchContentSection
                   afterBody={
@@ -678,7 +696,7 @@ export default async function MatchDetailPage({
             ]}
           />
 
-          {calendarSubscription && (
+          {match.status !== "scheduled" && calendarSubscription && (
             <CalendarSubscribe
               compact
               location="match_detail"

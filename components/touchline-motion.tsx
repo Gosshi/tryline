@@ -225,7 +225,7 @@ export function TouchlineMotion({
             ? "#guide h2, #guide h3"
             : "h2, h3";
       root.querySelectorAll<HTMLElement>(reveals).forEach((node) => {
-        if (!node.dataset.tlMotion && !node.closest("[data-tl-score]"))
+        if (!node.dataset.tlMotion)
           node.dataset.tlMotion = "reveal";
       });
       root

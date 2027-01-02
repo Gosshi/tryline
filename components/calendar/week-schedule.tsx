@@ -14,7 +14,7 @@ import {
 } from "@/lib/format/kickoff";
 import { getStatusPresentation } from "@/lib/format/status";
 import { getTeamColor } from "@/lib/format/team-identity";
-import { formatVenueDisplay } from "@/lib/format/venue-timezone";
+import { formatVenueJa } from "@/lib/format/venue-ja";
 
 import type { CalendarMatch } from "@/lib/db/queries/matches";
 import type { CSSProperties, ReactNode } from "react";
@@ -220,7 +220,7 @@ function MobileMatchRow({
             </div>
             {match.venue && (
               <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-                {formatVenueDisplay(match.venue)}
+                {formatVenueJa(match.venue)}
               </p>
             )}
           </div>

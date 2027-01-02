@@ -31,13 +31,20 @@ function getJstStartOfDay(date: Date): number {
   );
 }
 
+export function getDaysUntilKickoff(
+  kickoffAt: string,
+  now = new Date(),
+): number {
+  return Math.ceil(
+    (getJstStartOfDay(new Date(kickoffAt)) - getJstStartOfDay(now)) / DAY_MS,
+  );
+}
+
 export function getNextMatchCountdownLabel(
   kickoffAt: string,
   now = new Date(),
 ): string {
-  const daysUntilKickoff = Math.ceil(
-    (getJstStartOfDay(new Date(kickoffAt)) - getJstStartOfDay(now)) / DAY_MS,
-  );
+  const daysUntilKickoff = getDaysUntilKickoff(kickoffAt, now);
 
   if (daysUntilKickoff <= 0) {
     return "次の試合は今日";

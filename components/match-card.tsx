@@ -8,7 +8,7 @@ import {
 } from "@/lib/format/kickoff";
 import { getMatchOutcome } from "@/lib/format/match-outcome";
 import { getTeamColor, getTeamStripe } from "@/lib/format/team-identity";
-import { formatVenueDisplay } from "@/lib/format/venue-timezone";
+import { formatVenueJa } from "@/lib/format/venue-ja";
 import { cn } from "@/lib/utils";
 
 import { StatusBadge } from "./status-badge";
@@ -203,9 +203,9 @@ export function MatchCard({
         {match.venue && (
           <p
             className="mt-4 truncate text-xs text-[var(--color-ink-muted)]"
-            title={formatVenueDisplay(match.venue)}
+            title={formatVenueJa(match.venue)}
           >
-            {formatVenueDisplay(match.venue)}
+            {formatVenueJa(match.venue)}
           </p>
         )}
 

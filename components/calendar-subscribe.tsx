@@ -18,6 +18,7 @@ type CalendarSubscribeLocation =
   | "team_page";
 
 type CalendarSubscribeProps = {
+  button?: boolean;
   compact?: boolean;
   location: CalendarSubscribeLocation;
   subscription: CalendarSubscription;
@@ -37,7 +38,7 @@ function getHeading(subject: string): string {
 function SubscribeActions({
   location,
   subscription,
-}: Omit<CalendarSubscribeProps, "compact">) {
+}: Omit<CalendarSubscribeProps, "button" | "compact">) {
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const links = getCalendarSubscribeLinks(subscription.feed);
 
@@ -114,11 +115,28 @@ function SubscribeActions({
 }
 
 export function CalendarSubscribe({
+  button = false,
   compact = false,
   location,
   subscription,
 }: CalendarSubscribeProps) {
   const heading = getHeading(subscription.subject);
+
+  if (button) {
+    return (
+      <details className="open:w-full">
+        <summary
+          className={`${PRIMARY_CLASS} cursor-pointer list-none marker:content-none [&::-webkit-details-marker]:hidden`}
+        >
+          カレンダーに追加
+        </summary>
+        <div className="mt-3 border border-[var(--color-rule)] bg-card p-4">
+          <p className="mb-2 text-sm font-bold">{heading}</p>
+          <SubscribeActions location={location} subscription={subscription} />
+        </div>
+      </details>
+    );
+  }
 
   if (compact) {
     return (

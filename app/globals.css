@@ -148,12 +148,6 @@
 .tl-running[data-tl-motion="row"] {
   animation: tl-row 0.3s ease-out var(--tl-delay, 0ms) both;
 }
-.tl-running[data-tl-motion="score"] [data-tl-team="home"] {
-  animation: tl-team-left 0.5s ease-out both;
-}
-.tl-running[data-tl-motion="score"] [data-tl-team="away"] {
-  animation: tl-team-right 0.5s ease-out both;
-}
 .tl-running[data-tl-motion="chart"] [data-tl-lines] {
   animation: tl-graph 0.55s ease-out both;
 }
@@ -282,22 +276,6 @@
     opacity: 1;
   }
 }
-@keyframes tl-team-left {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes tl-team-right {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: none;
-  }
-}
 @keyframes tl-count {
   from {
     transform: translateY(0);
@@ -328,7 +306,6 @@
   }
   .tl-scope [data-tl-motion],
   .tl-scope [data-tl-loop],
-  .tl-scope [data-tl-team],
   .tl-scope .tl-hover {
     transform: none !important;
     opacity: 1 !important;
@@ -674,21 +651,6 @@
   border-top-style: double;
   border-top-width: 3px;
 }
-.tl-scope .tl-score-hero {
-  border-radius: 0;
-}
-.tl-scope .tl-score-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(0deg, #17191f38, transparent 60%);
-  pointer-events: none;
-}
-.tl-scope .tl-score-box {
-  outline: 1px solid #fff6;
-  border-radius: 0;
-}
 .tl-scope .tl-note-panel {
   border: 1px solid var(--color-rule);
   border-radius: 3px;
@@ -759,12 +721,6 @@
 }
 .tl-scope .tl-standings-panel > div:last-child {
   padding: 0;
-}
-
-@media (min-width: 700px) {
-  .tl-scope .tl-score-box p {
-    font-size: 72px;
-  }
 }
 
 .tl-scope .tl-score-graph svg {
@@ -1943,18 +1899,11 @@ html[data-spoiler-guard="on"] [data-spoiler-outcome] {
 html[data-spoiler-guard="on"] [data-spoiler-card-team] {
   color: var(--color-ink);
 }
-html[data-spoiler-guard="on"] [data-match-spoiler="finished"]:not([data-match-revealed="true"]) [data-spoiler-team-outcome] {
-  box-shadow: none;
-  font-weight: 700;
-}
 [data-spoiler-fallback] {
   display: none;
 }
 html[data-spoiler-guard="on"] [data-match-spoiler="finished"]:not([data-match-revealed="true"]) [data-spoiler-fallback] {
   display: block;
-}
-html[data-spoiler-guard="on"] [data-match-spoiler="finished"]:not([data-match-revealed="true"]) [data-scoring-team-links] {
-  display: none;
 }
 /* End spoiler guard */
 

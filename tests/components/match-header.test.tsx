@@ -69,7 +69,7 @@ describe("MatchHeader", () => {
         }}
       />,
     );
-    expect(container).toHaveTextContent("2026-10-09 (金) 時刻未定");
+    expect(container).toHaveTextContent("10月9日(金)時刻未定");
     expect(container).not.toHaveTextContent("09:00");
     expect(container).not.toHaveTextContent("01:00");
   });
@@ -85,10 +85,16 @@ describe("MatchHeader", () => {
       const { container } = render(<MatchHeader match={{ ...match, venue }} />);
 
       expect(screen.queryByText(/^現地 /)).not.toBeInTheDocument();
-      expect(screen.getByText("2027-02-07 (日) 00:00 JST")).toBeInTheDocument();
+      expect(container.querySelector("time")).toHaveTextContent(
+        "2月7日(日)00:00日本時間",
+      );
       expect(container.querySelectorAll("time")).toHaveLength(1);
       if (venue) {
-        expect(screen.getByText(venue)).toBeInTheDocument();
+        expect(
+          screen.getByText(
+            venue.startsWith("Prince") ? "秩父宮ラグビー場" : venue,
+          ),
+        ).toBeInTheDocument();
       }
     },
   );
@@ -111,7 +117,9 @@ describe("MatchHeader", () => {
       expect(
         screen.getByText(/^現地 2026-08-15 \(Sat\) 15:00 (AEST|GMT\+10)$/),
       ).toBeInTheDocument();
-      expect(screen.getByText("2026-08-15 (土) 14:00 JST")).toBeInTheDocument();
+      expect(screen.getByText("8月15日(土)").closest("time")).toHaveTextContent(
+        "14:00日本時間",
+      );
       expect(
         screen.getByText("North Queensland Stadium, Townsville"),
       ).toBeInTheDocument();
@@ -147,98 +155,86 @@ describe("MatchHeader", () => {
     ).toHaveClass("sr-only", "font-heading");
   });
 
-  it("uses both team colors in the score hero background", () => {
-    const { container } = render(<MatchHeader match={match} />);
-    const hero = container.querySelector("section");
+  it("draws both team colors with the flags or shields", () => {
+    const { container, rerender } = render(<MatchHeader match={match} />);
+    const figure = container.querySelector("[data-pitch-figure=panorama]")!;
+    expect(figure.innerHTML).toContain("#00804c");
+    expect(figure.innerHTML).toContain("#1f3f93");
+    expect(figure.querySelectorAll(":scope > svg")).toHaveLength(2);
 
-    expect(hero).toHaveStyle("--team-home: #00804c");
-    expect(hero).toHaveStyle("--team-away: #1f3f93");
-    expect(hero?.getAttribute("style")).toContain("#00804c");
-    expect(hero?.getAttribute("style")).toContain("#1f3f93");
+    rerender(
+      <MatchHeader
+        match={{
+          ...match,
+          homeTeam: { ...match.homeTeam, name: "知らないチーム", slug: "unknown" },
+        }}
+      />,
+    );
+    const unknown = container.querySelector("[data-pitch-figure=panorama]")!;
+    expect(unknown.innerHTML).toContain("#475467");
+    expect(unknown).toHaveTextContent("知らないチーム");
   });
 
-  it("renders separate team faces and the ink score box for unknown teams", () => {
+  it.each([
+    ["scheduled", true],
+    ["in_progress", true],
+    ["finished", false],
+    ["postponed", false],
+    ["cancelled", false],
+  ] as const)("shows the ball for %s: %s", (status, visible) => {
+    const { container } = render(<MatchHeader match={{ ...match, status }} />);
+    expect(container.querySelector("ellipse") !== null).toBe(visible);
+  });
+
+  it.each([
+    ["finished", "試合終了"],
+    ["postponed", "延期"],
+    ["cancelled", "中止"],
+  ] as const)("labels a %s match without a score", (status, label) => {
+    render(<MatchHeader match={{ ...match, status }} />);
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText("2027-02-07 (日) 00:00 JST")).toBeInTheDocument();
+  });
+
+  it("shrinks long names so that they stay between the edge and the post", () => {
     const { container } = render(
       <MatchHeader
         match={{
           ...match,
-          homeTeam: { ...match.homeTeam, slug: "unknown-home" },
-          awayTeam: { ...match.awayTeam, slug: "unknown-away" },
-          homeScore: 24,
-          awayScore: 18,
-          status: "finished",
+          homeTeam: { ...match.homeTeam, name: "ニュージーランド" },
         }}
       />,
     );
-    expect(container.querySelector("section")).toHaveStyle(
-      "--team-home: #475467",
-    );
-    expect(container.querySelector("section")).toHaveStyle(
-      "--team-away: #ffffff",
-    );
-    const panels = container.querySelector("section > [aria-hidden]")!;
-    expect(panels.children[0]).toHaveStyle("background-color: #475467");
-    expect(panels.children[1]).toHaveStyle("background-color: #ffffff");
-    expect(screen.getByText("24").closest("div")).toHaveClass(
-      "bg-[var(--color-ink-strong)]",
-    );
+    const name = container.querySelector(
+      "[data-pitch-figure=narrow] > text",
+    )!;
+    expect(name).toHaveTextContent("ニュージーランド");
+    expect(Number(name.getAttribute("font-size")) * 8).toBeLessThanOrEqual(126);
   });
 
-  it.each([
-    ["australia", "#ffb81c"],
-    ["france", "#1f3f93"],
-    ["south-africa", "#00553b"],
-    ["toulouse", "#000000"],
-    ["unknown-team", "#475467"],
-  ])(
-    "keeps %s team text above 4.5:1 on its actual team face",
-    (slug, background) => {
-      const { container } = render(
-        <MatchHeader
-          match={{ ...match, homeTeam: { ...match.homeTeam, slug } }}
-        />,
-      );
-      const team = container.querySelector(
-        `a[href="/teams/${slug}"]`,
-      )!.parentElement!;
-      const color = team.style.color;
-      expect(color).not.toBe("");
-      const luminance = (rgb: number[]) =>
-        rgb.reduce((sum, channel, index) => {
-          const s = channel / 255;
-          return (
-            sum +
-            (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4) *
-              [0.2126, 0.7152, 0.0722][index]!
-          );
-        }, 0);
-      const bg = luminance(
-        background
-          .slice(1)
-          .match(/../g)!
-          .map((hex) => parseInt(hex, 16)),
-      );
-      const fg = luminance((color.match(/\d+/g) ?? []).map(Number));
-      expect(
-        (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05),
-      ).toBeGreaterThanOrEqual(4.5);
-      expect(
-        container.querySelector("section > [aria-hidden]")?.children,
-      ).toHaveLength(2);
-      if (slug === "australia") expect(color).toBe("rgb(0, 67, 47)");
-      expect(team).not.toHaveClass("opacity-95");
-    },
-  );
+  it("opens the calendar subscription only for scheduled matches", () => {
+    const calendarSubscription = { feed: "six-nations-2027", subject: "大会" };
+    const { rerender } = render(
+      <MatchHeader
+        calendarSubscription={calendarSubscription}
+        countdownLabel="あと7日"
+        match={match}
+      />,
+    );
+    expect(screen.getByText("カレンダーに追加").closest("details")).not.toBeNull();
+    expect(screen.getByText("iPhone・Mac")).toHaveAttribute(
+      "href",
+      expect.stringContaining("six-nations-2027.ics"),
+    );
+    expect(screen.getByText("あと7日")).toBeInTheDocument();
 
-  it("renders SVG flags with the team short codes", () => {
-    const { container } = render(<MatchHeader match={match} />);
-    const header = within(container);
-    const homeCode = header.getByText("IRL");
-    const awayCode = header.getByText("FRA");
-
-    expect(homeCode).toHaveClass("font-number");
-    expect(awayCode).toHaveClass("font-number");
-    expect(container.querySelectorAll("svg")).toHaveLength(2);
+    rerender(
+      <MatchHeader
+        calendarSubscription={calendarSubscription}
+        match={{ ...match, awayScore: 1, homeScore: 2, status: "finished" }}
+      />,
+    );
+    expect(screen.queryByText("カレンダーに追加")).not.toBeInTheDocument();
   });
 
   it("shows live scores for an in-progress match", () => {
@@ -256,21 +252,6 @@ describe("MatchHeader", () => {
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("10")).toBeInTheDocument();
     expect(screen.getByText("LIVE")).toBeInTheDocument();
-  });
-
-  it("shows a WIN badge beside the finished-match winner", () => {
-    render(
-      <MatchHeader
-        match={{
-          ...match,
-          awayScore: 18,
-          homeScore: 24,
-          status: "finished",
-        }}
-      />,
-    );
-
-    expect(screen.getByText("WIN")).toBeInTheDocument();
   });
 
   it("hides finished scores behind spoiler guard until clicked", () => {
@@ -477,22 +458,14 @@ describe("MatchHeader", () => {
     expect(screen.queryByText(/Round 1/)).not.toBeInTheDocument();
   });
 
-  it("keeps the complete long team name wrapping at every viewport", () => {
+  it("keeps the complete long team name outside the figure", () => {
+    const name = "Northampton Saints RFC Extended Name";
     render(
       <MatchHeader
-        match={{
-          ...match,
-          awayTeam: {
-            ...match.awayTeam,
-            name: "Northampton Saints RFC Extended Name",
-          },
-        }}
+        match={{ ...match, awayTeam: { ...match.awayTeam, name } }}
       />,
     );
-
-    expect(
-      screen.getByText("Northampton Saints RFC Extended Name"),
-    ).toHaveClass("max-w-full", "whitespace-normal", "break-words");
+    expect(screen.getByRole("link", { name })).toHaveClass("break-words");
   });
 
   it("links both team names to the new team pages", () => {
@@ -534,7 +507,7 @@ describe("MatchHeader competition broadcast explanation", () => {
     const text = screen.queryByText(explanation);
     if (visible) {
       expect(text).toBeInTheDocument();
-      expect(text).toHaveClass("text-[11px]", "text-white/80");
+      expect(text).toHaveClass("text-[var(--color-ink-muted)]");
     } else expect(text).not.toBeInTheDocument();
     if (broadcasts.length > 0) {
       const section = within(
@@ -565,14 +538,10 @@ describe("scoring figure in the match header", () => {
     playerName: "Fixture", isPenaltyTry: false, points: null }];
   const scoring = buildScoringFigure({ ...finished, events });
 
-  it.each([false, true])("uses a focus ring that contrasts with the header (figure=%s)", (hasFigure) => {
+  it.each([false, true])("uses a visible focus ring (figure=%s)", (hasFigure) => {
     render(<MatchHeader match={finished} scoring={hasFigure ? scoring : null} headToHeadHref="/h2h/france-vs-ireland" />);
-    const expected = hasFigure ? "focus-visible:ring-[var(--color-accent)]" : "focus-visible:ring-white";
-    const opposite = hasFigure ? "focus-visible:ring-white" : "focus-visible:ring-[var(--color-accent)]";
     for (const name of [/J SPORTS/, /YouTube/, /両者の対戦成績/]) {
-      const link = screen.getByRole("link", { name });
-      expect(link).toHaveClass(expected);
-      expect(link).not.toHaveClass(opposite);
+      expect(screen.getByRole("link", { name })).toHaveClass("focus-visible:ring-[var(--color-accent)]");
     }
   });
 
@@ -589,12 +558,11 @@ describe("scoring figure in the match header", () => {
       </MatchSpoilerBoundary>,
     );
     const fallback = container.querySelector<HTMLElement>("[data-spoiler-fallback]")!;
-    const homeBadge = within(fallback).getByRole("img", { name: "TH" });
-    const awayBadge = within(fallback).getByRole("img", { name: "BR" });
-    expect(homeBadge).toBeVisible();
-    expect(awayBadge).toBeVisible();
-    expect(awayBadge).toHaveAttribute("width", "36");
-    expect([...awayBadge.querySelectorAll("path")].map((path) => path.getAttribute("fill"))).toEqual(["#000000", "#ffffff"]);
+    expect(fallback).toBeVisible();
+    for (const text of ["TH", "BR", "BR東京"]) {
+      expect(within(fallback).getAllByText(text)).toHaveLength(2);
+    }
+    expect(fallback.querySelector("ellipse")).toBeNull();
     for (const shield of container.querySelectorAll("[data-scoring-badge]")) {
       expect(shield).not.toBeVisible();
     }
@@ -639,15 +607,16 @@ describe("scoring figure in the match header", () => {
   });
 
   it.each(["scheduled", "in_progress", "cancelled"] as const)(
-    "preserves the previous header for %s matches",
+    "uses the match poster instead of the scoring figure for %s matches",
     (status) => {
       const current = { ...finished, status };
       const { container } = render(<MatchHeader match={current}
         scoring={buildScoringFigure({ ...current, events })} />);
-      expect(container.querySelector(".tl-score-box")).toBeVisible();
+      expect(container.querySelector("[data-pitch-figure]")).not.toBeNull();
       expect(container.querySelector("[data-scoring-layout]")).toBeNull();
       expect(container.querySelector("[data-spoiler-fallback]")).toBeNull();
-      expect(container.querySelector(".tl-score-box")).toHaveTextContent(status === "in_progress" ? "5" : "VS");
+      if (status === "in_progress") expect(screen.getByText("5")).toBeInTheDocument();
+      else expect(screen.queryByText("5")).not.toBeInTheDocument();
     },
   );
 });
