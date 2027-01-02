@@ -136,9 +136,9 @@ describe("competition guide metadata", () => {
     {
       competition: "six-nations",
       family: "six-nations",
-      nameJa: "シックスネイションズ",
+      nameJa: "シックス・ネーションズ",
       season: "2026",
-      title: "シックスネイションズ 2026 日程・見どころ",
+      title: "シックス・ネーションズ 2026 日程・見どころ",
     },
     {
       competition: "urc",

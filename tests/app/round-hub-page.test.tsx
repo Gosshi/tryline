@@ -154,7 +154,7 @@ describe("round hub page", () => {
       }),
     ).toBeInTheDocument();
     expect(container.querySelector('a[href="/matches/match-1"]')).toBeTruthy();
-    expect(screen.getByText("シックスネイションズ 2025")).toBeInTheDocument();
+    expect(screen.getByText("シックス・ネーションズ 2025")).toBeInTheDocument();
     expect(screen.getByText("アイルランド 3点差で勝利")).toBeInTheDocument();
     expect(screen.getByText("2月15日")).toBeInTheDocument();
 

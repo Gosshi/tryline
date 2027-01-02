@@ -11,7 +11,7 @@ export const HEADER_COMPETITIONS = [
   {
     family: "six-nations",
     href: "/c/six-nations",
-    label: "シックスネイションズ",
+    label: "シックス・ネーションズ",
   },
   {
     family: "super-rugby-pacific",

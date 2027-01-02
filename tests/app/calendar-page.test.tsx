@@ -401,7 +401,7 @@ describe("/calendar page", () => {
     ).toHaveLength(1);
     expect(
       within(competitionList!).getByRole("link", {
-        name: "シックスネイションズ 2027",
+        name: "シックス・ネーションズ 2027",
       }),
     ).toHaveAttribute("href", "/c/six-nations/2027");
   });
@@ -567,7 +567,7 @@ describe("/calendar page", () => {
 
     render(await CalendarPage({}));
     fireEvent.click(
-      screen.getByRole("button", { name: "シックスネイションズ" }),
+      screen.getByRole("button", { name: "シックス・ネーションズ" }),
     );
 
     expect(document.querySelector('a[href="/matches/six"]')).not.toBeNull();

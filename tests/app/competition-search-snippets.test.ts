@@ -321,6 +321,49 @@ describe("family hub metadata", () => {
 });
 
 describe("season metadata descriptions", () => {
+  it("uses the new Six Nations title and puts the previous spelling in the 2027 description", async () => {
+    vi.setSystemTime(new Date("2027-01-02T00:00:00Z"));
+    mocks.getCompetition.mockResolvedValue({
+      ...leagueOneSeason,
+      family: "six-nations",
+      name: "Six Nations",
+      nameJa: "シックス・ネーションズ",
+      season: "2027",
+      slug: "six-nations-2027",
+      totalRounds: null,
+    });
+    const matches = [
+      {
+        awayTeam: { name: "Ireland", shortCode: "IRE", slug: "ireland" },
+        homeTeam: { name: "France", shortCode: "FRA", slug: "france" },
+        kickoffAt: "2027-02-05T20:10:00Z",
+      },
+      {
+        awayTeam: { name: "Wales", shortCode: "WAL", slug: "wales" },
+        homeTeam: { name: "England", shortCode: "ENG", slug: "england" },
+        kickoffAt: "2027-02-06T16:40:00Z",
+      },
+      {
+        awayTeam: { name: "Scotland", shortCode: "SCO", slug: "scotland" },
+        homeTeam: { name: "Italy", shortCode: "ITA", slug: "italy" },
+        kickoffAt: "2027-02-06T14:10:00Z",
+      },
+    ].map((match) => snippetMatch({ ...match, id: match.homeTeam.slug }));
+    mocks.listMatches.mockResolvedValue(matches);
+    mocks.broadcasts.mockResolvedValue(
+      new Map([[matches[0]!.id, competitionBroadcasts]]),
+    );
+
+    const metadata = await generateSeasonMetadata(seasonParams("six-nations", "2027"));
+    const title = "シックス・ネーションズ 2027 日程・放送予定・見どころ";
+    expect(metadata.title).toBe(title);
+    expect(metadata.openGraph?.title).toBe(`${title} | Tryline`);
+    expect(metadata.description).toMatch(
+      /^シックス・ネーションズ 2027（シックスネイションズ、6カ国対抗）は/,
+    );
+    expect(metadata.description?.match(/シックスネイションズ/g)).toHaveLength(1);
+  });
+
   const leagueDescription =
     "ジャパンラグビー リーグワン 2026-27は12チームが参加する全101試合。2026/12/12〜2027/5/9の日程・見どころを掲載。";
   it("appends the competition sentence to the exact League One season description", async () => {
