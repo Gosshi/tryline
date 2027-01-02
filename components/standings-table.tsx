@@ -59,7 +59,8 @@ export function StandingsTable({
   excerptThreshold?: number;
   highlightedTeams?: string[];
   standings: StandingRow[];
-  title?: string;
+  /** 置く側に見出しがあるときは null にして省く。 */
+  title?: string | null;
 }) {
   if (standings.length === 0) {
     return null;
@@ -264,6 +265,7 @@ export function StandingsTable({
           : "overflow-hidden rounded-sm border border-[var(--color-rule)] bg-card"
       }
     >
+      {title && (
       <div
         className={
           compact
@@ -275,6 +277,7 @@ export function StandingsTable({
           {title}
         </h2>
       </div>
+      )}
       <div className={compact ? "p-3" : "p-5 sm:p-6"}>
         {shouldUseExcerpt ? (
           <div className="space-y-4">

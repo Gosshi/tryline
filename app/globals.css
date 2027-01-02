@@ -930,7 +930,9 @@ html[data-spoiler-guard="on"] .tl-calendar-loser {
   [data-scoring-motion="on"] .tl-scoring-late {
     animation: tl-appear 0.4s ease-out var(--ball-start) backwards;
   }
+  /* 色の帯が試合の枠の外へ出ると、ページが横に動いてしまう。 */
   .tl-running[data-match-layout] {
+    position: relative;
     overflow: clip;
   }
   .tl-running[data-match-layout]::before {
