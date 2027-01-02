@@ -199,7 +199,15 @@ export default async function CalendarPage({
     getStandingPositionLookupForCompetitions(competitionIds),
     getBroadcastNames(openMatchIds),
   ]);
+  const futureMatches = matches.filter(
+    ({ kickoffAt, status }) =>
+      status === "scheduled" && Date.parse(kickoffAt) > now,
+  );
   const focusMatchId = selectCalendarFocusMatchId(matches, standingPositions);
+  // 順位で選べない週や、選んだ試合が終わった後は、ホームと同じく次の試合を出す。
+  const posterMatchId = (
+    futureMatches.find(({ id }) => id === focusMatchId) ?? futureMatches[0]
+  )?.id;
   const competitionsInWeek = [
     ...new Map(
       matches.map(({ competition }) => [
@@ -240,30 +248,27 @@ export default async function CalendarPage({
         .filter((match) => toJstDate(match.kickoffAt) === date)
         .map((match) => {
           const names = broadcastNames.get(match.id) ?? null;
-          const isPoster =
-            match.id === focusMatchId &&
-            match.status === "scheduled" &&
-            Date.parse(match.kickoffAt) > now;
 
           return {
             competition: formatFamilyShortName(match.competition.family),
             id: match.id,
             marks: <CalendarMatchMarks match={match} />,
-            row: isPoster ? (
-              <CalendarPoster
-                broadcasts={names}
-                className="mb-1 md:col-start-1 md:row-span-4 md:mt-1.5"
-                label="注目の試合"
-                match={match}
-                now={now}
-              />
-            ) : (
-              <CalendarMatchRow
-                broadcasts={sharedBroadcasts ? null : names}
-                match={match}
-                showCompetition={hasSeveralCompetitions}
-              />
-            ),
+            row:
+              match.id === posterMatchId ? (
+                <CalendarPoster
+                  broadcasts={names}
+                  className="mb-1 md:col-start-1 md:row-span-4 md:mt-1.5"
+                  label="注目の試合"
+                  match={match}
+                  now={now}
+                />
+              ) : (
+                <CalendarMatchRow
+                  broadcasts={sharedBroadcasts ? null : names}
+                  match={match}
+                  showCompetition={hasSeveralCompetitions}
+                />
+              ),
           };
         }),
       weekday: "月火水木金土日"[index]!,
