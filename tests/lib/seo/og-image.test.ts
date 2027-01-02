@@ -2,11 +2,34 @@ import { describe, expect, it } from "vitest";
 
 import {
   createCalendarOgImage,
+  createMatchOgImage,
   createRoundScoreboardOgImage,
 } from "@/lib/seo/og-image";
 import { buildRoundScoreboardUrlFromCliArgs } from "@/tools/get-round-scoreboard-url";
 
 describe("OG image helpers", () => {
+  it("changes the match image URL when the status, score or kickoff changes", () => {
+    const match = {
+      awayScore: null,
+      homeScore: null,
+      id: "match-1",
+      kickoffAt: "2027-02-05T20:10:00.000Z",
+      kickoffTimeTbd: false,
+      status: "scheduled" as const,
+    };
+    const urls = [
+      match,
+      { ...match, kickoffAt: "2027-02-06T20:10:00.000Z" },
+      { ...match, kickoffTimeTbd: true },
+      { ...match, status: "finished" as const },
+      { ...match, awayScore: 3, homeScore: 10, status: "finished" as const },
+    ].map((value) => createMatchOgImage(value).url);
+
+    expect(new Set(urls).size).toBe(urls.length);
+    expect(urls[0]).toMatch(/^\/api\/og\/match\/match-1\?v=scheduled-x-x-\d+$/);
+    expect(createMatchOgImage(match, "en").url).toBe(`${urls[0]}&lang=en`);
+  });
+
   it("builds calendar OG image URLs with optional focus match", () => {
     expect(
       createCalendarOgImage({

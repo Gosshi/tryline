@@ -95,13 +95,7 @@ export async function generateMetadata({
     openGraph: {
       description,
       images: [
-        createMatchOgImage({
-          away: awayDisplayName,
-          competition,
-          home: homeDisplayName,
-          score,
-          status: match.status === "in_progress" ? "live" : match.status,
-        }),
+        createMatchOgImage(match, "en"),
       ],
       title,
       type: "article",

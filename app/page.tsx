@@ -1,10 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { CheckoutSuccessTracker } from "@/components/checkout-success-tracker";
 import { FeaturedCompetitionCard } from "@/components/featured-competition-card";
-import { HeroTexture } from "@/components/hero-texture";
 import { HomeIntroFilm } from "@/components/home-intro-film";
 import {
   getNextMatchCountdownLabel,
@@ -15,6 +13,7 @@ import {
   HomepagePremiumCta,
   HomepageSpoilerScore,
 } from "@/components/home-user-state";
+import { MatchPoster } from "@/components/match-poster";
 import { NewsletterSignup } from "@/components/newsletter-signup";
 import { StandingsTable } from "@/components/standings-table";
 import {
@@ -52,6 +51,7 @@ import {
   formatFamilyName,
 } from "@/lib/format/competition";
 import {
+  formatKickoffJstCompact,
   formatKickoffJstDate,
   formatKickoffJstTime,
 } from "@/lib/format/kickoff";
@@ -181,10 +181,6 @@ export default async function HomePage() {
     const nextMatch = await getNextUpcomingMatch();
     if (nextMatch) homepageBoardMatches.push(nextMatch);
   }
-  const homepageNextUpcomingMatch =
-    homepageWeekMatches.length === 0
-      ? (homepageBoardMatches.find((match) => match.kickoffAt > nowIso) ?? null)
-      : null;
   const weekCompetitionIds = homepageBoardMatches
     .map((match) => match.competition.id)
     .filter((id): id is string => Boolean(id));
@@ -193,6 +189,15 @@ export default async function HomePage() {
   const homepageFocusMatchId = selectCalendarFocusMatchId(
     homepageWeekMatches,
     homepageStandingPositions,
+  );
+  const homepageFutureMatches = homepageBoardMatches.filter(
+    (match) => match.status === "scheduled" && match.kickoffAt > nowIso,
+  );
+  const homepageHeroMatch =
+    homepageFutureMatches.find((match) => match.id === homepageFocusMatchId) ??
+    homepageFutureMatches[0];
+  const homepageHeroNextMatch = homepageFutureMatches.find(
+    (match) => match.id !== homepageHeroMatch?.id,
   );
   const featuredCompetitionMatches = homepageWeekMatches.filter((match) =>
     isFeaturedCompetitionMatch(match, featuredCompetition),
@@ -278,105 +283,101 @@ export default async function HomePage() {
         <Suspense>
           <CheckoutSuccessTracker />
         </Suspense>
-        <section className="tl-home-hero relative min-h-[480px] overflow-clip bg-[var(--color-ink-strong)] py-14 sm:min-h-[560px] sm:py-20">
-          <HeroTexture />
+        <section className="tl-home-hero overflow-clip border-b border-[var(--color-rule)]">
           <div
-            aria-hidden
-            data-tl-loop="poster"
-            className="tl-poster-field absolute inset-0 z-0"
+            className={
+              homepageHeroMatch
+                ? "grid items-center lg:grid-cols-[minmax(0,1fr)_min(57vw,900px)] lg:gap-11 lg:py-10"
+                : "mx-auto max-w-[1536px] py-8"
+            }
           >
-            <Image
-              alt=""
-              className="object-cover object-center"
-              fill
-              priority
-              sizes="100vw"
-              src="/visuals/home-hero.jpg"
-            />
-            <span className="tl-stadium-ring" />
-            <span className="tl-stadium-ring tl-ring-two" />
-            <span className="tl-pitch-lines" />
-            <span className="tl-goal-post" />
-            <div className="tl-hero-scrim absolute inset-0" />
-          </div>
-
-          <div className="relative z-10 mx-auto max-w-[1536px] px-4 sm:px-6 md:px-8">
-            <div className="tl-hero-layout grid items-center gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(360px,0.7fr)] lg:gap-12">
-              <div>
-                <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#d5b88b]">
-                  Rugby Analysis in Japanese
-                </p>
-                <h1 className="tl-hero-heading max-w-5xl text-balance font-serif text-[clamp(2.5rem,6.5vw,6rem)] font-extrabold leading-[1.25] tracking-tight text-white">
-                  <span data-tl-motion="headline" className="inline-block">
-                    {homepageWeekMatches.length > 0 ? "今週の海外" : "次の海外"}
-                  </span>
-                  <span data-tl-motion="headline" className="inline-block">
-                    ラグビーを、
-                  </span>
-                  <span data-tl-motion="headline" className="inline-block">
-                    {homepageWeekMatches.length > 0
-                      ? "日本時間で追う。"
-                      : "日本時間で待つ。"}
-                  </span>
-                </h1>
-                <p className="mt-5 max-w-xl text-base leading-relaxed text-white/[0.85]">
-                  {homepageWeekMatches.length > 0
-                    ? "Six Nations、Nations Championship、リーグワン。週末に重なる試合を、日程・結果・順位・日本語レビューまでひとつの流れで確認できます。"
-                    : "次のキックオフに備えて、日程と応援したいチームを確認。試合が始まれば、日本語レビューまでひとつの流れで追えます。"}
-                </p>
-                {homepageWeekMatches.length === 0 &&
-                  homepageNextUpcomingMatch && (
-                    <div className="mt-4 space-y-2 text-sm font-semibold text-white/[0.85]">
-                      <p>
-                        {getNextMatchCountdownLabel(
-                          homepageNextUpcomingMatch.kickoffAt,
-                        )}
-                      </p>
-                      <p className="flex flex-wrap items-center gap-2">
-                        <Link
-                          className="inline-flex min-h-11 items-center underline underline-offset-4"
-                          href={`/teams/${homepageNextUpcomingMatch.homeTeam.slug}`}
-                        >
-                          {homepageNextUpcomingMatch.homeTeam.name}
-                        </Link>
-                        <span>対</span>
-                        <Link
-                          className="inline-flex min-h-11 items-center underline underline-offset-4"
-                          href={`/teams/${homepageNextUpcomingMatch.awayTeam.slug}`}
-                        >
-                          {homepageNextUpcomingMatch.awayTeam.name}
-                        </Link>
-                        <Link
-                          className="inline-flex min-h-11 items-center rounded-full border border-white/30 px-4"
-                          href="/?notifications=open"
-                        >
-                          通知設定を開く
-                        </Link>
-                      </p>
-                    </div>
+            {homepageHeroMatch && (
+              <div className="min-w-0 lg:order-2">
+                <MatchPoster
+                  countdownLabel={getNextMatchCountdownLabel(
+                    homepageHeroMatch.kickoffAt,
+                    now,
                   )}
-                <div className="mt-8 flex flex-wrap gap-3">
-                  <TrackedLink
-                    analytics={{
-                      cta_id: "home_hero_calendar",
-                      cta_location: "home_hero",
-                      destination: "calendar",
-                      label:
-                        homepageWeekMatches.length > 0
-                          ? "今週の試合を見る"
-                          : "試合カレンダーを見る",
-                    }}
-                    className="rounded-full bg-[var(--color-accent)] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                    href="/calendar"
+                  match={homepageHeroMatch}
+                />
+                {homepageHeroNextMatch && (
+                  <Link
+                    className="mx-4 flex min-h-11 flex-wrap items-center gap-x-4 border-b border-[var(--color-ink)] py-2 text-sm hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] sm:mx-6 lg:ml-0 lg:mr-8"
+                    href={`/matches/${homepageHeroNextMatch.id}`}
                   >
-                    {homepageWeekMatches.length > 0
-                      ? "今週の試合を見る"
-                      : "試合カレンダーを見る"}
-                  </TrackedLink>
-                  <HomepagePremiumCta />
-                </div>
+                    <span className="text-[13px] text-[var(--color-ink-muted)]">
+                      ほかの試合
+                    </span>
+                    <span className="font-bold">
+                      {homepageHeroNextMatch.homeTeam.name} 対{" "}
+                      {homepageHeroNextMatch.awayTeam.name}
+                    </span>
+                    <span className="tabular-nums sm:ml-auto">
+                      {formatKickoffJstCompact(
+                        homepageHeroNextMatch.kickoffAt,
+                        homepageHeroNextMatch.kickoffTimeTbd,
+                      )}
+                    </span>
+                  </Link>
+                )}
               </div>
-              <HomeIntroFilm />
+            )}
+            <div className="min-w-0 px-4 py-6 sm:px-6 md:px-8 lg:order-1 lg:pl-[max(2rem,calc((100vw-1536px)/2+2rem))] lg:pr-0">
+              <h1 className="font-serif text-[clamp(1.5rem,7.9vw,2.75rem)] font-extrabold leading-[1.35] tracking-tight text-[var(--color-ink)] lg:text-[clamp(2.1rem,3.3vw,3.5rem)]">
+                <span data-tl-motion="headline" className="block">
+                  {homepageWeekMatches.length > 0
+                    ? "今週の海外ラグビーを、"
+                    : "次の海外ラグビーを、"}
+                </span>
+                <span data-tl-motion="headline" className="block">
+                  {homepageWeekMatches.length > 0
+                    ? "日本時間で追う。"
+                    : "日本時間で待つ。"}
+                </span>
+              </h1>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--color-ink-muted)]">
+                日程と視聴方法、試合後の日本語レビューまで、ひとつのサイトで追えます。
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <TrackedLink
+                  analytics={{
+                    cta_id: "home_hero_calendar_subscribe",
+                    cta_location: "home_hero",
+                    destination: "calendar_subscription",
+                    label: "カレンダーに追加",
+                  }}
+                  className="inline-flex min-h-11 items-center rounded-full bg-[var(--color-accent)] px-5 text-sm font-bold text-white transition-colors hover:bg-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2"
+                  href="/calendar#subscribe"
+                >
+                  カレンダーに追加
+                </TrackedLink>
+                <TrackedLink
+                  analytics={{
+                    cta_id: "home_hero_calendar",
+                    cta_location: "home_hero",
+                    destination: "calendar",
+                    label:
+                      homepageWeekMatches.length > 0
+                        ? "今週の試合を見る"
+                        : "試合カレンダーを見る",
+                  }}
+                  className="inline-flex min-h-11 items-center rounded-full border border-[var(--color-ink)] px-5 text-sm font-bold text-[var(--color-ink)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                  href="/calendar"
+                >
+                  {homepageWeekMatches.length > 0
+                    ? "今週の試合を見る"
+                    : "試合カレンダーを見る"}
+                </TrackedLink>
+                <HomepagePremiumCta />
+              </div>
+              {homepageWeekMatches.length === 0 && homepageHeroMatch && (
+                <Link
+                  className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-ink-muted)] underline underline-offset-4 hover:text-[var(--color-accent)]"
+                  href="/?notifications=open"
+                >
+                  通知設定を開く
+                </Link>
+              )}
             </div>
           </div>
         </section>
@@ -731,6 +732,12 @@ export default async function HomePage() {
               )}
             </section>
           )}
+
+          <section className="bg-[var(--color-ink-strong)] p-4 sm:p-6">
+            <div className="mx-auto max-w-3xl">
+              <HomeIntroFilm />
+            </div>
+          </section>
 
           <NewsletterSignup source="home" />
 

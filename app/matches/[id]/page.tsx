@@ -180,13 +180,7 @@ export async function generateMetadata({
     openGraph: {
       description,
       images: [
-        createMatchOgImage({
-          away: match.awayTeam.name,
-          competition: competitionTitle,
-          home: match.homeTeam.name,
-          score,
-          status: match.status === "in_progress" ? "live" : match.status,
-        }),
+        createMatchOgImage(match),
       ],
       title: `${title} | Tryline`,
       type: "article",
@@ -345,13 +339,7 @@ export default async function MatchDetailPage({
           : isScheduledPoolMatch && poolTeams.length > 0
             ? `${matchupTitle}（${poolContextTitle}）の試合情報。同プール: ${poolTeams.map((team) => team.name).join("、")}。`
             : `${matchupTitle} の試合情報。${competitionTitle}。`;
-  const ogImageUrl = createMatchOgImage({
-    away: match.awayTeam.name,
-    competition: competitionTitle,
-    home: match.homeTeam.name,
-    score,
-    status: match.status === "in_progress" ? "live" : match.status,
-  }).url;
+  const ogImageUrl = createMatchOgImage(match).url;
   const sportsEventJsonLd = {
     "@context": "https://schema.org",
     "@type": "SportsEvent",

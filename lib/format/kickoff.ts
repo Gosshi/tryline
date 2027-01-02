@@ -87,3 +87,29 @@ export function formatKickoffLocal(
     }),
   );
 }
+
+/** 画像や大きな図に載せる短い表記。例: 「2月6日(土)」と「05:10」 */
+export function formatKickoffPoster(
+  kickoffAtUtc: string,
+  language: "en" | "ja" = "ja",
+): { date: string; time: string } {
+  const parts = getFormatterParts(kickoffAtUtc, {
+    locale: language === "ja" ? "ja-JP" : "en-GB",
+    timeZone: "Asia/Tokyo",
+  });
+
+  return {
+    date:
+      language === "ja"
+        ? `${Number(parts.month)}月${Number(parts.day)}日(${parts.weekday})`
+        : new Intl.DateTimeFormat("en-GB", {
+            day: "numeric",
+            month: "short",
+            timeZone: "Asia/Tokyo",
+            weekday: "short",
+          })
+            .format(new Date(kickoffAtUtc))
+            .replace(",", ""),
+    time: `${parts.hour}:${parts.minute}`,
+  };
+}

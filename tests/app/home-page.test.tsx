@@ -368,7 +368,6 @@ describe("HomePage", () => {
 
     const heading = container.querySelector("h1");
     expect(heading).toHaveTextContent("次の海外ラグビーを、日本時間で待つ。");
-    expect(heading).toHaveClass("text-balance");
     expect(heading?.querySelectorAll("wbr")).toHaveLength(0);
     expect(heading?.querySelector("br")).not.toBeInTheDocument();
     expect(
@@ -426,11 +425,13 @@ describe("HomePage", () => {
     expect(
       screen.queryByText("home_hero_sample_recap"),
     ).not.toBeInTheDocument();
-    const heroLinks = screen.getAllByRole("link").slice(0, 2);
-    expect(heroLinks[0]).toHaveTextContent("試合カレンダーを見る");
-    expect(heroLinks[0]).toHaveAttribute("href", "/calendar");
-    expect(heroLinks[1]).toHaveTextContent("Premium無料体験");
-    expect(heroLinks[1]).toHaveAttribute("href", "/pricing");
+    const heroLinks = screen.getAllByRole("link").slice(0, 3);
+    expect(heroLinks[0]).toHaveTextContent("カレンダーに追加");
+    expect(heroLinks[0]).toHaveAttribute("href", "/calendar#subscribe");
+    expect(heroLinks[1]).toHaveTextContent("試合カレンダーを見る");
+    expect(heroLinks[1]).toHaveAttribute("href", "/calendar");
+    expect(heroLinks[2]).toHaveTextContent("Premium無料体験");
+    expect(heroLinks[2]).toHaveAttribute("href", "/pricing");
   });
 
   it("renders the matchday board from current week matches", async () => {
@@ -632,18 +633,46 @@ describe("HomePage", () => {
     expect(screen.queryByText("7月第3週")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("試合と結果")).not.toBeInTheDocument();
     expect(screen.getByText("次の試合まであと3日")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Japan" })).toHaveAttribute(
-      "href",
-      "/teams/japan",
-    );
-    expect(screen.getByRole("link", { name: "Ireland" })).toHaveAttribute(
-      "href",
-      "/teams/ireland",
-    );
+    expect(
+      screen.getByRole("link", { name: "Japan 対 Ireland の試合ページ" }),
+    ).toHaveAttribute("href", "/matches/next-match");
     expect(
       screen.getByRole("link", { name: "通知設定を開く" }),
     ).toHaveAttribute("href", "/?notifications=open");
     expect(matchMocks.getNextUpcomingMatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("leads the hero with the focus match and the calendar subscription", async () => {
+    matchMocks.getUpcomingMatches.mockResolvedValue([
+      createCalendarMatch({ id: "first", kickoffAt: "2026-07-20T09:00:00.000Z" }),
+      createCalendarMatch({ id: "second", kickoffAt: "2026-07-21T09:00:00.000Z" }),
+    ]);
+    const { container } = render(await HomePage());
+    const hero = container.querySelector<HTMLElement>("section.tl-home-hero")!;
+
+    expect(
+      within(hero).getByRole("link", { name: /の試合ページ$/ }),
+    ).toHaveAttribute("href", "/matches/first");
+    expect(
+      within(hero).getByRole("link", { name: /^ほかの試合/ }),
+    ).toHaveAttribute("href", "/matches/second");
+    expect(
+      within(hero).getByRole("link", { name: "カレンダーに追加" }),
+    ).toHaveAttribute("href", "/calendar#subscribe");
+    expect(container.innerHTML).not.toContain("home-hero.jpg");
+  });
+
+  it("keeps the hero copy and buttons when no match is scheduled", async () => {
+    const { container } = render(await HomePage());
+    const hero = container.querySelector<HTMLElement>("section.tl-home-hero")!;
+
+    expect(hero.querySelector("svg")).not.toBeInTheDocument();
+    expect(
+      within(hero).getByRole("link", { name: "カレンダーに追加" }),
+    ).toBeInTheDocument();
+    expect(
+      within(hero).queryByRole("link", { name: "通知設定を開く" }),
+    ).not.toBeInTheDocument();
   });
 
   it("reserves the introduction film with a 16:9 poster", async () => {

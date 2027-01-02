@@ -280,6 +280,22 @@ describe("Touchline motion", () => {
     expect(count).not.toHaveClass("tl-running");
   });
 
+  it("never fades the home hero on load", () => {
+    render(
+      <TouchlineMotion page="home">
+        <section aria-label="最初の画面" className="tl-home-hero" />
+        <section aria-label="次の節" />
+      </TouchlineMotion>,
+    );
+    expect(screen.getByLabelText("最初の画面")).not.toHaveAttribute(
+      "data-tl-motion",
+    );
+    expect(screen.getByLabelText("次の節")).toHaveAttribute(
+      "data-tl-motion",
+      "reveal",
+    );
+  });
+
   it("preserves readable schedule/rank ancestors and caps row staggering at 225ms", () => {
     render(fixture());
     const critical = screen.getByLabelText("日程と順位");

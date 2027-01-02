@@ -1,29 +1,29 @@
-type OgImageParams = {
-  away: string;
-  competition: string;
-  home: string;
-  score?: string;
-  status?: string;
+import type { MatchStatus } from "@/lib/format/status";
+
+type MatchOgImageParams = {
+  awayScore: number | null;
+  homeScore: number | null;
+  id: string;
+  kickoffAt: string;
+  kickoffTimeTbd: boolean;
+  status: MatchStatus;
 };
 
-export function createMatchOgImage(params: OgImageParams) {
-  const searchParams = new URLSearchParams({
-    away: params.away,
-    competition: params.competition,
-    home: params.home,
-  });
-
-  if (params.score) {
-    searchParams.set("score", params.score);
-  }
-
-  if (params.status) {
-    searchParams.set("status", params.status);
-  }
+/** 状態・点数・日時が変わると URL も変わり、SNS に古い画像が残らない。 */
+export function createMatchOgImage(
+  match: MatchOgImageParams,
+  language: "en" | "ja" = "ja",
+) {
+  const version = [
+    match.status,
+    match.homeScore ?? "x",
+    match.awayScore ?? "x",
+    match.kickoffTimeTbd ? "tbd" : Date.parse(match.kickoffAt) / 60_000,
+  ].join("-");
 
   return {
     height: 630,
-    url: `/api/og?${searchParams.toString()}`,
+    url: `/api/og/match/${match.id}?v=${version}${language === "en" ? "&lang=en" : ""}`,
     width: 1200,
   };
 }

@@ -1,3 +1,7 @@
+/** 盾の輪郭。32×33 の座標で描く。 */
+export const KIT_BADGE_PATH =
+  "M16 2 L29 7 L29 18.5 Q29 27 16 31 Q3 27 3 18.5 L3 7 Z";
+
 export type TeamKit = { ground: string; accent: string; label: string };
 
 export type ResolvedTeamKit = {
@@ -203,6 +207,19 @@ export function getTeamBadgeText(slug: string, shortCode: string): string {
 
 export function getTeamKitOrNull(slug: string): TeamKit | null {
   return Object.hasOwn(TEAM_KITS, slug) ? TEAM_KITS[slug]! : null;
+}
+
+/** 大きな図に載せる名前。入りきらない長さなら短い呼び名にする。 */
+export function getTeamPosterName(
+  team: { name: string; shortCode: string; slug: string },
+  language: "en" | "ja" = "ja",
+): string {
+  const length = [...team.name].length;
+  if (language === "en") return length <= 16 ? team.name : team.shortCode;
+
+  return length <= 8
+    ? team.name
+    : (getTeamKitOrNull(team.slug)?.label ?? team.shortCode);
 }
 
 function linearRgb(hex: string): [number, number, number] {

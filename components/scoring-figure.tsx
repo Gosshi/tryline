@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 
 import { KitBadge } from "@/components/kit-badge";
+import { ballSlots, type Ball } from "@/lib/format/scoring-balls";
 import { getTeamFlagSvg } from "@/lib/format/team-identity";
 import { getTeamBadgeText } from "@/lib/format/team-kit";
 
@@ -17,7 +18,6 @@ type Team = {
   kit: ResolvedTeamKit;
 };
 type Language = "ja" | "en";
-type Ball = { minute: number | null; mark?: "DG" | "+2" | "PT" };
 
 const CENTER = 450;
 const GOLD = "#ffcf5c";
@@ -60,23 +60,6 @@ const layouts = {
     tryLimit: 9,
   },
 };
-
-function ballSlots(balls: Ball[], limit: number, reserveDropGoals = false) {
-  if (balls.length <= limit) return balls;
-  let visible = balls.slice(0, limit - 1);
-  if (reserveDropGoals) {
-    const dropGoals = balls
-      .filter((ball) => ball.mark === "DG")
-      .slice(0, limit - 1);
-    visible = [
-      ...balls
-        .filter((ball) => ball.mark !== "DG")
-        .slice(0, limit - 1 - dropGoals.length),
-      ...dropGoals,
-    ];
-  }
-  return [...visible, balls.length - visible.length];
-}
 
 function BallSlot({
   slot,
