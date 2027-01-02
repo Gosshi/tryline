@@ -4,9 +4,15 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
-import { MatchCard } from "@/components/match-card";
-import { RoundHeading } from "@/components/round-heading";
+import { CalendarMatchRow } from "@/components/calendar/calendar-match";
+import { MatchBand } from "@/components/match-band";
 import { formatPoolName } from "@/lib/format/competition";
+import { formatKickoffJstDate } from "@/lib/format/kickoff";
+import {
+  formatGroupLabel,
+  getRoundFilterValue,
+  groupMatchesByDay,
+} from "@/lib/format/match-groups";
 
 import type { MatchContentStatus } from "@/lib/db/queries/match-content";
 import type { MatchListItem } from "@/lib/db/queries/matches";
@@ -28,32 +34,6 @@ type RoundFilter = {
 };
 
 type MatchClassification = "test" | "tour";
-
-function ChevronIcon({ open }: { open: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={`h-4 w-4 text-[var(--color-ink-muted)] transition-transform ${open ? "rotate-180" : ""}`}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
-      <path d="M6 9l6 6 6-6" />
-    </svg>
-  );
-}
-
-export function shouldCollapseRoundGroups(
-  groupedMatches: Array<[GroupKey, MatchListItem[]]>,
-): boolean {
-  return (
-    groupedMatches.length >= 10 &&
-    groupedMatches.every(([groupKey]) => groupKey.type === "round")
-  );
-}
 
 export function getDefaultOpenGroupIndex(
   groupedMatches: Array<[GroupKey, MatchListItem[]]>,
@@ -85,47 +65,15 @@ export function getDefaultOpenGroupIndex(
   return completedIndex + 1;
 }
 
-export function getDefaultOpenGroupIndexes(
-  groupedMatches: Array<[GroupKey, MatchListItem[]]>,
-  now = new Date(),
-): Set<number> {
-  if (groupedMatches.length === 0) {
-    return new Set();
-  }
+const JAPAN_FILTER: RoundFilter = { label: "日本", value: "japan" };
+const PILL_CLASS =
+  "inline-flex min-h-11 shrink-0 items-center rounded-full border border-[var(--color-ink)] px-4 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]";
 
-  const center = getDefaultOpenGroupIndex(groupedMatches, now);
-
-  if (center < 0) {
-    return new Set([0]);
-  }
-
-  return new Set(
-    [center - 1, center, center + 1].filter(
-      (index) => index >= 0 && index < groupedMatches.length,
-    ),
-  );
+function isJapanMatch(match: MatchListItem): boolean {
+  return match.homeTeam.slug === "japan" || match.awayTeam.slug === "japan";
 }
 
-// Return original indexes so expansion state and round links keep their identity.
-export function getSeasonGroupDisplayOrder(
-  groupedMatches: Array<[GroupKey, MatchListItem[]]>,
-  defaultOpenIndexes: ReadonlySet<number>,
-): number[] {
-  const indexes = groupedMatches.map((_, index) => index);
-  const open = indexes.filter((index) => defaultOpenIndexes.has(index));
-
-  const firstOpen = open[0];
-  const lastOpen = open[open.length - 1];
-
-  if (firstOpen === undefined || lastOpen === undefined) return indexes;
-
-  return [
-    ...open,
-    ...indexes.filter((index) => index > lastOpen),
-    ...indexes.filter((index) => index < firstOpen).reverse(),
-  ];
-}
-
+/** 節がある大会は節を 1 つずつ、プールがある大会は日ごとに並べる。 */
 export function SeasonMatchGroups({
   contentStatusMap,
   family,
@@ -134,220 +82,310 @@ export function SeasonMatchGroups({
   matchNotes,
   roundHubBasePath,
 }: SeasonMatchGroupsProps) {
-  const pathname = usePathname();
   const roundFilters = useMemo(
     () => getRoundFilters(groupedMatches),
     [groupedMatches],
   );
-  const [selectedRound, setSelectedRound] = useState("all");
-  const showRoundFilter = roundFilters.length > 0;
-  const visibleGroups = useMemo(
+
+  return roundFilters.length > 0 ? (
+    <PoolSchedule
+      contentStatusMap={contentStatusMap}
+      groupedMatches={groupedMatches}
+      matchNotes={matchNotes}
+      roundFilters={roundFilters}
+    />
+  ) : (
+    <RoundSchedule
+      contentStatusMap={contentStatusMap}
+      family={family}
+      groupedMatches={groupedMatches}
+      initialNow={initialNow}
+      matchNotes={matchNotes}
+      roundHubBasePath={roundHubBasePath}
+    />
+  );
+}
+
+function DayHeading({ count, kickoffAt }: { count: number; kickoffAt: string }) {
+  const [date, weekday] = formatKickoffJstDate(kickoffAt).split(" ");
+  const [, month, day] = date!.split("-").map(Number);
+
+  return (
+    <h3 className="flex items-baseline gap-2 border-t border-[var(--color-ink)] pb-1.5 pt-2 text-base font-bold">
+      <span>
+        <span className="font-number text-[28px] leading-none">
+          {month}/{day}
+        </span>
+        {weekday}
+      </span>
+      <span className="ml-auto text-[13px] text-[var(--color-ink-muted)]">
+        {count}試合
+      </span>
+    </h3>
+  );
+}
+
+function getShortDate(kickoffAt: string): string {
+  return formatKickoffJstDate(kickoffAt)
+    .slice(5, 10)
+    .split("-")
+    .map(Number)
+    .join("/");
+}
+
+function RoundSchedule({
+  contentStatusMap,
+  family,
+  groupedMatches,
+  initialNow,
+  matchNotes,
+  roundHubBasePath,
+}: SeasonMatchGroupsProps) {
+  const defaultIndex = useMemo(
     () =>
-      showRoundFilter
-        ? filterGroupsByRound(groupedMatches, selectedRound, roundFilters)
-        : groupedMatches,
-    [groupedMatches, roundFilters, selectedRound, showRoundFilter],
+      getDefaultOpenGroupIndex(
+        groupedMatches,
+        new Date(initialNow ?? Date.now()),
+      ),
+    [groupedMatches, initialNow],
   );
-  const collapsible = shouldCollapseRoundGroups(groupedMatches);
-  const now = useMemo(() => new Date(initialNow ?? Date.now()), [initialNow]);
-  const defaultOpenIndexes = useMemo(
-    () => getDefaultOpenGroupIndexes(visibleGroups, now),
-    [now, visibleGroups],
-  );
-  const reorderRounds =
-    visibleGroups.length > 1 &&
-    visibleGroups.every(([key]) => key.type === "round");
-  const displayOrder = reorderRounds
-    ? getSeasonGroupDisplayOrder(visibleGroups, defaultOpenIndexes)
-    : visibleGroups.map((_, index) => index);
-  const firstPastIndex = reorderRounds
-    ? Math.min(...defaultOpenIndexes) - 1
-    : -1;
-  const defaultScrollIndex = useMemo(() => {
-    const indexes = [...defaultOpenIndexes].sort((left, right) => left - right);
-
-    return indexes[Math.floor(indexes.length / 2)] ?? -1;
-  }, [defaultOpenIndexes]);
-  const didAutoScroll = useRef(false);
-  const [openIndexes, setOpenIndexes] = useState<Set<number>>(() =>
-    collapsible
-      ? defaultOpenIndexes
-      : new Set(visibleGroups.map((_, index) => index)),
-  );
+  const [selected, setSelected] = useState(defaultIndex);
+  const stripRef = useRef<HTMLElement>(null);
+  const hasStrip = groupedMatches.length > 1;
 
   useEffect(() => {
-    setOpenIndexes(
-      collapsible
-        ? defaultOpenIndexes
-        : new Set(visibleGroups.map((_, index) => index)),
-    );
-  }, [collapsible, defaultOpenIndexes, visibleGroups]);
+    const strip = stripRef.current;
+    const button = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
 
-  useEffect(() => {
-    if (!collapsible || didAutoScroll.current || defaultScrollIndex < 0) {
-      return;
+    if (strip && button) {
+      strip.scrollLeft =
+        button.offsetLeft -
+        strip.offsetLeft -
+        (strip.clientWidth - button.offsetWidth) / 2;
     }
-
-    const target = document.querySelector<HTMLElement>(
-      `[data-round-index="${defaultScrollIndex}"]`,
-    );
-
-    target?.scrollIntoView({ behavior: "smooth", block: "start" });
-    didAutoScroll.current = true;
-  }, [collapsible, defaultScrollIndex]);
+  }, [selected]);
 
   return (
     <>
-      {showRoundFilter && (
-        <Suspense
-          fallback={
-            <RoundFilterTabs roundFilters={roundFilters} selectedRound="all" />
-          }
+      {hasStrip && (
+        <nav
+          aria-label="節を選ぶ"
+          className="-mx-4 flex overflow-x-auto border-y border-[var(--color-ink)] bg-card [scrollbar-width:none] sm:mx-0 [&::-webkit-scrollbar]:hidden"
+          ref={stripRef}
         >
-          <RoundFilterControls
-            onRoundChange={setSelectedRound}
-            roundFilters={roundFilters}
-          />
-        </Suspense>
+          {groupedMatches.map(([groupKey, matches], index) => {
+            const label = formatGroupLabel(groupKey, family);
+            const number = /^第(\d+)節$/.exec(label)?.[1];
+            const isSelected = index === selected;
+            const isDone = matches.every(({ status }) => status === "finished");
+
+            return (
+              <button
+                aria-label={label}
+                aria-pressed={isSelected}
+                className={`min-h-[62px] min-w-14 flex-1 shrink-0 border-r border-[var(--color-rule)] px-2 py-2 text-center leading-tight transition-colors last:border-r-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-ink)] ${
+                  isSelected
+                    ? "bg-[var(--color-accent)] text-white"
+                    : `hover:bg-[#f3ecdc] ${isDone ? "bg-[#e9e3d6]" : ""}`
+                }`}
+                data-round-index={index}
+                key={index}
+                onClick={() => setSelected(index)}
+                type="button"
+              >
+                <span
+                  className={`block whitespace-nowrap font-bold ${number ? "font-number text-[22px]" : "py-1 text-sm"}`}
+                >
+                  {number ?? label}
+                </span>
+                <span
+                  className={`block text-xs ${isSelected ? "" : "text-[var(--color-ink-muted)]"}`}
+                >
+                  {matches[0] && getShortDate(matches[0].kickoffAt)}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
       )}
+      {groupedMatches.map(([groupKey, matches], index) => {
+        const days = groupMatchesByDay(matches);
+        const first = days[0]?.[0];
+        const last = days.at(-1)?.[0];
+        const hubHref = getRoundHubHref(groupKey, roundHubBasePath);
+        const isDone = matches.every(({ status }) => status === "finished");
 
-      {visibleGroups.length === 0 ? (
-        <div className="rounded-sm border border-[var(--color-rule)] bg-card px-6 py-10 text-center">
-          <p className="text-sm font-medium text-[var(--color-ink)]">
-            この絞り込みに該当する試合はありません。
-          </p>
-          <Link
-            className="mt-4 inline-flex text-sm font-medium text-[var(--color-accent)] underline underline-offset-4"
-            href={pathname}
+        return (
+          <section
+            className="space-y-3"
+            data-round-panel={index}
+            hidden={index !== selected}
+            key={index}
           >
-            全試合に戻る
-          </Link>
-        </div>
-      ) : (
-        displayOrder.map((index) => {
-          const group = visibleGroups[index];
-          if (!group) return null;
-          const [groupKey, roundMatches] = group;
-          const key =
-            groupKey.type === "round"
-              ? (groupKey.round ?? groupKey.roundName ?? "unassigned")
-              : `week-${groupKey.weekIndex}`;
-          const isOpen = openIndexes.has(index);
-          const roundHubHref = getRoundHubHref(groupKey, roundHubBasePath);
-          const roundHubRound =
-            groupKey.type === "round" ? groupKey.round : null;
-
-          return (
-            <section className="space-y-2" key={key}>
-              {index === firstPastIndex && (
-                <h3 className="border-t border-[var(--color-rule)] pt-4 text-sm font-semibold text-[var(--color-ink-muted)]">
-                  これまでの節
-                </h3>
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h2 className="font-heading text-[28px] font-extrabold">
+                {formatGroupLabel(groupKey, family)}
+              </h2>
+              {first && last && (
+                <span className="font-number text-xl font-bold">
+                  {getShortDate(first.kickoffAt)}
+                  {first !== last && ` – ${getShortDate(last.kickoffAt)}`}
+                </span>
               )}
-              {collapsible ? (
-                <>
-                  <button
-                    aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 py-1 text-left"
-                    data-round-index={index}
-                    onClick={() =>
-                      setOpenIndexes((current) => {
-                        const next = new Set(current);
+              <span className="text-sm font-bold text-[var(--color-brass)]">
+                {isDone ? "結果" : index === defaultIndex ? "次の節" : "日程"}
+              </span>
+              {hubHref && groupKey.type === "round" && (
+                <Link
+                  className="ml-auto inline-flex min-h-11 items-center text-sm font-bold text-[var(--color-accent)] underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                  href={hubHref}
+                >
+                  {`第${groupKey.round}節の結果・日程`}
+                </Link>
+              )}
+            </div>
+            {days.map((dayMatches) => (
+              <div key={dayMatches[0]!.id}>
+                <DayHeading
+                  count={dayMatches.length}
+                  kickoffAt={dayMatches[0]!.kickoffAt}
+                />
+                <div className="grid gap-3 pb-3 sm:grid-cols-2 sm:gap-4">
+                  {dayMatches.map((match) => {
+                    const classification = getMatchClassification(
+                      family,
+                      match,
+                    );
 
-                        if (next.has(index)) {
-                          next.delete(index);
-                        } else {
-                          next.add(index);
-                        }
-
-                        return next;
-                      })
-                    }
-                    type="button"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-3">
-                        {groupKey.type === "round" &&
-                          groupKey.round !== null && (
-                            <span
-                              aria-hidden="true"
-                              data-round-number
-                              className="font-number text-[64px] font-semibold italic tabular-nums leading-none tracking-[-0.06em] text-[var(--color-brass)]"
-                            >
-                              {String(groupKey.round).padStart(2, "0")}
-                            </span>
-                          )}
-                        <div className="min-w-0 flex-1">
-                          <RoundHeading family={family} groupKey={groupKey} />
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronIcon open={isOpen} />
-                  </button>
-                  {roundHubHref && (
-                    <RoundHubLink href={roundHubHref} round={roundHubRound} />
-                  )}
-                  <div
-                    className={
-                      isOpen
-                        ? "divide-y divide-[var(--color-rule)] border-y border-[var(--color-rule)]"
-                        : "hidden"
-                    }
-                  >
-                    {roundMatches.map((match) => (
-                      <ClassifiedMatchCard
-                        contentStatus={contentStatusMap[match.id]}
-                        family={family}
+                    return (
+                      <div
+                        className="grid"
+                        data-match-type={classification ?? undefined}
                         key={match.id}
-                        match={match}
-                        note={matchNotes?.[match.id]}
-                      />
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="space-y-2">
-                    <div className="flex min-w-0 items-center gap-3">
-                      {groupKey.type === "round" && groupKey.round !== null && (
-                        <span
-                          aria-hidden="true"
-                          data-round-number
-                          className="font-number text-[64px] font-semibold italic tabular-nums leading-none tracking-[-0.06em] text-[var(--color-brass)]"
-                        >
-                          {String(groupKey.round).padStart(2, "0")}
-                        </span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <RoundHeading family={family} groupKey={groupKey} />
-                      </div>
-                    </div>
-                    {roundHubHref && (
-                      <div className="text-center">
-                        <RoundHubLink
-                          href={roundHubHref}
-                          round={roundHubRound}
+                      >
+                        <MatchBand
+                          contentStatus={contentStatusMap[match.id]}
+                          location="season_schedule"
+                          match={match}
+                          note={matchNotes?.[match.id]}
+                          tag={
+                            classification === "test"
+                              ? "テストマッチ"
+                              : classification === "tour"
+                                ? "ツアー戦"
+                                : null
+                          }
                         />
                       </div>
-                    )}
-                  </div>
-                  <div className="divide-y divide-[var(--color-rule)] border-y border-[var(--color-rule)]">
-                    {roundMatches.map((match) => (
-                      <ClassifiedMatchCard
-                        contentStatus={contentStatusMap[match.id]}
-                        family={family}
-                        key={match.id}
-                        match={match}
-                        note={matchNotes?.[match.id]}
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
-            </section>
-          );
-        })
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </section>
+        );
+      })}
+      {hasStrip && (
+        <div className="flex justify-between">
+          {([-1, 1] as const).map((step) => {
+            const target = selected + step;
+
+            return target >= 0 && target < groupedMatches.length ? (
+              <button
+                className={`${PILL_CLASS} hover:bg-card`}
+                key={step}
+                onClick={() => {
+                  setSelected(target);
+                  stripRef.current?.scrollIntoView({ block: "nearest" });
+                }}
+                type="button"
+              >
+                {step === -1 ? "前の節" : "次の節"}
+              </button>
+            ) : (
+              <span key={step} />
+            );
+          })}
+        </div>
       )}
+    </>
+  );
+}
+
+function PoolSchedule({
+  contentStatusMap,
+  groupedMatches,
+  matchNotes,
+  roundFilters,
+}: Pick<
+  SeasonMatchGroupsProps,
+  "contentStatusMap" | "groupedMatches" | "matchNotes"
+> & { roundFilters: RoundFilter[] }) {
+  const [selectedRound, setSelectedRound] = useState("all");
+  const filters = useMemo(() => {
+    const [all, ...pools] = roundFilters;
+
+    return groupedMatches.some(([, matches]) => matches.some(isJapanMatch))
+      ? [all!, JAPAN_FILTER, ...pools]
+      : roundFilters;
+  }, [groupedMatches, roundFilters]);
+  const days = useMemo(
+    () =>
+      groupMatchesByDay(
+        filterGroupsByRound(groupedMatches, selectedRound, roundFilters).flatMap(
+          ([, matches]) => matches,
+        ),
+      ),
+    [groupedMatches, roundFilters, selectedRound],
+  );
+
+  return (
+    <>
+      <Suspense
+        fallback={
+          <RoundFilterButtons roundFilters={filters} selectedRound="all" />
+        }
+      >
+        <RoundFilterControls
+          onRoundChange={setSelectedRound}
+          roundFilters={filters}
+        />
+      </Suspense>
+      {days.map((matches) => (
+        <section key={matches[0]!.id}>
+          <DayHeading
+            count={matches.length}
+            kickoffAt={matches[0]!.kickoffAt}
+          />
+          <div className="grid pb-3 sm:grid-cols-2 sm:gap-x-9">
+            {matches.map((match) => {
+              const content = contentStatusMap[match.id];
+
+              return (
+                <div
+                  className={
+                    isJapanMatch(match)
+                      ? "bg-card px-3 shadow-[inset_4px_0_#bf1a2f]"
+                      : undefined
+                  }
+                  key={match.id}
+                >
+                  <CalendarMatchRow
+                    broadcasts={matchNotes?.[match.id]?.broadcast ?? null}
+                    label={match.poolName ? formatPoolName(match.poolName) : null}
+                    location="season_schedule"
+                    match={{
+                      ...match,
+                      hasPreview: content?.hasPreview ?? false,
+                      hasRecap: content?.hasRecap ?? false,
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </>
   );
 }
@@ -372,7 +410,7 @@ function RoundFilterControls({
   }, [onRoundChange, selectedRound]);
 
   return (
-    <RoundFilterTabs
+    <RoundFilterButtons
       onSelect={(filter) => {
         const params = new URLSearchParams(searchParams.toString());
 
@@ -394,7 +432,7 @@ function RoundFilterControls({
   );
 }
 
-function RoundFilterTabs({
+function RoundFilterButtons({
   onSelect,
   roundFilters,
   selectedRound,
@@ -405,24 +443,19 @@ function RoundFilterTabs({
 }) {
   return (
     <div
-      aria-label="ラウンドで絞り込み"
-      className="flex gap-2 overflow-x-auto pb-1"
-      role="tablist"
+      aria-label="日程の絞り込み"
+      className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+      role="group"
     >
       {roundFilters.map((filter) => {
         const selected = selectedRound === filter.value;
 
         return (
           <button
-            aria-selected={selected}
-            className={
-              selected
-                ? "inline-flex min-h-11 shrink-0 items-center rounded-full bg-[var(--color-accent)] px-4 py-2 text-xs font-bold text-white"
-                : "inline-flex min-h-11 shrink-0 items-center rounded-full border border-[var(--color-rule)] bg-card px-4 py-2 text-xs font-semibold text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-ink-muted)] hover:text-[var(--color-ink)]"
-            }
+            aria-pressed={selected}
+            className={`${PILL_CLASS} ${selected ? "bg-[var(--color-ink-strong)] text-white" : "hover:bg-card"}`}
             key={filter.value}
             onClick={onSelect ? () => onSelect(filter) : undefined}
-            role="tab"
             type="button"
           >
             {filter.label}
@@ -455,71 +488,6 @@ export function getMatchClassification(
   return null;
 }
 
-function ClassifiedMatchCard({
-  contentStatus,
-  family,
-  match,
-  note,
-}: {
-  contentStatus: MatchContentStatus | undefined;
-  family: string | undefined;
-  match: MatchListItem;
-  note?: SeasonMatchNote;
-}) {
-  const classification = getMatchClassification(family, match);
-  const defaultContentStatus = {
-    hasPreview: false,
-    hasRecap: false,
-  };
-
-  if (!classification) {
-    return (
-      <MatchCard
-        contentStatus={contentStatus ?? defaultContentStatus}
-        layout="row"
-        match={match}
-        note={note}
-      />
-    );
-  }
-
-  const isTestMatch = classification === "test";
-
-  return (
-    <div
-      className={
-        isTestMatch
-          ? "rounded-sm border-2 border-[var(--color-accent)] bg-card p-1.5"
-          : "rounded-sm border border-[var(--color-rule)] bg-[var(--color-panel)] p-1"
-      }
-      data-match-type={classification}
-    >
-      <div className="flex items-center justify-between px-2 pb-1 pt-0.5">
-        <span
-          className={
-            isTestMatch
-              ? "rounded-full bg-[var(--color-accent)] px-2 py-0.5 text-[10px] font-black tracking-wide text-white"
-              : "rounded-full border border-[var(--color-rule)] bg-card px-2 py-0.5 text-[10px] font-bold tracking-wide text-[var(--color-ink-muted)]"
-          }
-        >
-          {isTestMatch ? "テストマッチ" : "ツアー戦"}
-        </span>
-        {isTestMatch && (
-          <span className="text-[10px] font-semibold text-[var(--color-accent)]">
-            代表戦
-          </span>
-        )}
-      </div>
-      <MatchCard
-        contentStatus={contentStatus ?? defaultContentStatus}
-        layout="row"
-        match={match}
-        note={note}
-      />
-    </div>
-  );
-}
-
 function getRoundHubHref(
   groupKey: GroupKey,
   roundHubBasePath: string | undefined,
@@ -535,17 +503,6 @@ function getRoundHubHref(
   return `${roundHubBasePath}/round/${groupKey.round}`;
 }
 
-function RoundHubLink({ href, round }: { href: string; round: number | null }) {
-  return (
-    <Link
-      className="inline-flex text-xs font-semibold text-[var(--color-accent)] underline-offset-4 transition-colors hover:text-[var(--color-ink)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-      href={href}
-    >
-      {round === null ? "この節のページ" : `第${round}節の結果・日程 →`}
-    </Link>
-  );
-}
-
 function isRoundFilterValue(
   value: string | null,
   roundFilters: RoundFilter[],
@@ -553,19 +510,15 @@ function isRoundFilterValue(
   return roundFilters.some((filter) => filter.value === value);
 }
 
-function normalizeRoundLabel(value: string | null): string {
-  return (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-}
-
 function isKnockoutLabel(value: string): boolean {
   return /(?:knockout|quarter|semi|final|playoff|third-place|bronze)/.test(
-    normalizeRoundLabel(value),
+    getRoundFilterValue(value),
   );
 }
 
 function isRegularRoundLabel(value: string): boolean {
   return (
-    /^(?:round|week)-\d+$/.test(normalizeRoundLabel(value)) ||
+    /^(?:round|week)-\d+$/.test(getRoundFilterValue(value)) ||
     /^第\d+節$/.test(value)
   );
 }
@@ -585,7 +538,7 @@ function getPoolLabel(
   poolValues: Set<string>,
 ): string | null {
   return (
-    labels.map(normalizeRoundLabel).find((label) => poolValues.has(label)) ??
+    labels.map(getRoundFilterValue).find((label) => poolValues.has(label)) ??
     null
   );
 }
@@ -597,7 +550,7 @@ export function getRoundFilters(
 
   for (const [groupKey, matches] of groupedMatches) {
     for (const label of getGroupLabels(groupKey, matches)) {
-      const value = normalizeRoundLabel(label);
+      const value = getRoundFilterValue(label);
 
       if (
         value &&
@@ -650,6 +603,14 @@ export function filterGroupsByRound(
 ): Array<[GroupKey, MatchListItem[]]> {
   if (filter === "all") {
     return groupedMatches;
+  }
+
+  if (filter === JAPAN_FILTER.value) {
+    return groupedMatches.flatMap(([groupKey, matches]) => {
+      const japanMatches = matches.filter(isJapanMatch);
+
+      return japanMatches.length > 0 ? [[groupKey, japanMatches]] : [];
+    });
   }
 
   const poolValues = new Set(

@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { existsSync, readdirSync } from "node:fs";
@@ -16,10 +15,11 @@ import { SeasonMatchGroups } from "@/components/season-match-groups";
 import { SeasonSwitcher } from "@/components/season-switcher";
 import { SeasonWatchGuide } from "@/components/season-watch-guide";
 import { StandingsTable } from "@/components/standings-table";
+import { TeamIcon } from "@/components/team-icon";
+import { TeamNameText } from "@/components/team-name-text";
 import { TouchlineMotion } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
 import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
-import { getCompetitionHeroImage } from "@/lib/competition-hero-images";
 import {
   getCompetitionRetirementNotice,
   isRetiredCompetitionFamily,
@@ -69,6 +69,8 @@ import {
   isJapanMatch,
   selectStandingsExcerpt,
 } from "@/lib/format/season-summary";
+import { listSeasonTeams } from "@/lib/format/season-teams";
+import { resolveTeamKit } from "@/lib/format/team-kit";
 import { getWatchReasons } from "@/lib/format/watch-reasons";
 import { isSeasonNotStarted } from "@/lib/season-standings";
 import { createCompetitionOgImage } from "@/lib/seo/og-image";
@@ -751,6 +753,8 @@ export default async function SeasonPage({ params }: Props) {
       rwcMatches: rwc.status === "fulfilled" ? rwc.value : [],
     });
   }
+  const showOpeningMatch = hubState === "pre" && nextMatch !== null;
+  const seasonTeams = listSeasonTeams(matches);
   const matchNotes = getSeasonMatchNotes(matches, broadcastsByMatch, reasons);
   const nextMatchJst = nextMatch
     ? formatMatchKickoffJst(nextMatch.kickoffAt, nextMatch.kickoffTimeTbd)
@@ -879,124 +883,81 @@ export default async function SeasonPage({ params }: Props) {
         type="application/ld+json"
       />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-4 sm:gap-5 sm:px-6 sm:py-6 md:px-8">
-        <header className="tl-season-band relative overflow-hidden rounded-[var(--radius-md)] bg-[var(--color-ink-strong)]">
-          <div className="relative min-h-40 overflow-hidden sm:min-h-44">
-            <Image
-              alt={formatFamilyName(family)}
-              className="object-cover object-center"
-              fill
-              priority
-              sizes="(max-width: 768px) 100vw, 1152px"
-              src={getCompetitionHeroImage(family)}
-            />
-            <div
-              aria-hidden
-              className="tl-band-art absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(100deg, rgb(23 25 31 / 0.92) 0%, rgb(23 25 31 / 0.78) 45%, rgb(23 25 31 / 0.45) 100%)",
-              }}
-            />
-            <div className="relative z-10 flex min-h-40 flex-col justify-center px-5 py-5 sm:min-h-44 sm:px-6 sm:pr-72">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/75">
-                {formatFamilyName(family)}
+        <header>
+          <div className="flex flex-wrap gap-x-4 border-b border-t-[3px] border-[var(--color-rule)] border-t-[var(--color-ink)] py-2 text-[13px] font-bold [border-top-style:double]">
+            {dateRange && <p>{dateRange}</p>}
+            {seasonTeams.length > 0 && <p>{seasonTeams.length}チーム</p>}
+            {leaderLabel && (
+              <p>
+                <span className="text-[var(--color-brass)]">首位</span>{" "}
+                {leaderLabel}
               </p>
-              <h1 className="mt-2 max-w-3xl font-heading text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                {formatCompetitionTitle(comp, comp.season)}
-              </h1>
-              {getCompetitionRetirementNotice(competition) && (
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/80">{getCompetitionRetirementNotice(competition)}</p>
-              )}
-              {dateRange && (
-                <p className="mt-3 text-sm font-medium text-white/80">
-                  {dateRange}
-                </p>
-              )}
-            </div>
+            )}
+            {seasonProgress && !showOpeningMatch && (
+              <p>
+                <span className="text-[var(--color-brass)]">進行</span>{" "}
+                {seasonProgress.completedRounds}節 / 全
+                {seasonProgress.totalRounds}節
+              </p>
+            )}
           </div>
-          {(leaderLabel || seasonProgress) && (
-            <div className="relative z-10 grid divide-y divide-white/15 bg-[var(--color-ink-strong)] text-white sm:absolute sm:right-6 sm:top-4 sm:w-56 sm:bg-transparent">
-              {leaderLabel && (
-                <div className="px-5 py-2 sm:px-0 sm:py-3">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
-                    首位
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-white">
-                    {leaderLabel}
-                  </p>
-                </div>
-              )}
-              {seasonProgress && (hubState === "pre" && nextMatch ? (
-                <div className="px-5 py-2 sm:px-0 sm:py-3">
-                  <p className="text-[10px] font-bold tracking-[0.18em] text-white/60">開幕戦</p>
-                  <TrackedLink
-                    analytics={{
-                      cta_id: "hub_hero_opening_match",
-                      cta_location: "hub_hero",
-                      destination: "match",
-                      match_id: nextMatch.id,
-                    }}
-                    className="inline-flex min-h-11 flex-col justify-center text-sm font-bold text-white underline underline-offset-4"
-                    href={`/matches/${nextMatch.id}`}
-                  >
-                    <span>{getMatchLabel(nextMatch)}</span>
-                    <span className="text-xs font-medium text-white/80">{nextMatchJst}</span>
-                  </TrackedLink>
-                </div>
-              ) : (
-                <div className="px-5 py-2 sm:px-0 sm:py-3">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
-                    進行
-                  </p>
-                  <p className="mt-1 text-sm font-bold text-white">
-                    {seasonProgress.completedRounds}節 / 全
-                    {seasonProgress.totalRounds}節
-                  </p>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
-                    <div
-                      className="h-full rounded-full bg-white"
-                      style={{
-                        width: `${(seasonProgress.completedRounds / seasonProgress.totalRounds) * 100}%`,
-                      }}
-                    />
-                  </div>
-                </div>
+          <h1 className="text-balance pb-2.5 pt-3.5 font-heading text-[30px] font-extrabold leading-tight [word-break:keep-all] sm:text-[46px]">
+            {competitionTitle}
+          </h1>
+          {seasonTeams.length > 0 && (
+            <div aria-hidden className="flex h-3.5">
+              {seasonTeams.map((team) => (
+                <span
+                  className="flex-1"
+                  key={team.slug}
+                  style={{ backgroundColor: resolveTeamKit(team.slug).ground }}
+                />
               ))}
             </div>
           )}
+          {getCompetitionRetirementNotice(competition) && (
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--color-ink-muted)]">
+              {getCompetitionRetirementNotice(competition)}
+            </p>
+          )}
+          {showOpeningMatch && nextMatch && (
+            <TrackedLink
+              analytics={{
+                cta_id: "hub_hero_opening_match",
+                cta_location: "hub_hero",
+                destination: "match",
+                match_id: nextMatch.id,
+              }}
+              className="mt-2 flex min-h-11 flex-wrap items-center gap-x-3 text-[15px] font-bold underline underline-offset-4 hover:text-[var(--color-accent)]"
+              href={`/matches/${nextMatch.id}`}
+            >
+              <span className="text-[13px] text-[var(--color-brass)]">
+                開幕戦
+              </span>
+              <span>{getMatchLabel(nextMatch)}</span>
+              <span>{nextMatchJst}</span>
+            </TrackedLink>
+          )}
         </header>
 
-        {showWatchGuide && (
-          <SeasonWatchGuide competitionSlug={competition} guide={seasonBroadcastGuide} season={season} />
-        )}
-
         <div className="flex flex-wrap items-center gap-2">
+          <SeasonSwitcher
+            competition={competition}
+            currentSeason={comp.season}
+            seasons={seasons}
+          />
           {hubState !== "post" && !isRetiredCompetitionFamily(family) && (
             <CalendarSubscribe
-              compact
+              button
               location="hub_hero"
               subscription={{ feed: comp.slug, subject: competitionTitle }}
             />
           )}
-          <TrackedLink
-            analytics={{
-              cta_id: "hub_hero_calendar",
-              cta_location: "hub_hero",
-              destination: "calendar",
-              label: "今週の全試合を見る",
-            }}
-            className="inline-flex items-center px-1 text-sm font-semibold text-[var(--color-accent)] transition-colors hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-            href="/calendar"
-          >
-            今週の全試合を見る →
-          </TrackedLink>
         </div>
 
-        <SeasonSwitcher
-          competition={competition}
-          currentSeason={comp.season}
-          seasons={seasons}
-        />
+        {showWatchGuide && (
+          <SeasonWatchGuide competitionSlug={competition} guide={seasonBroadcastGuide} season={season} />
+        )}
 
         <nav
           aria-label="シーズンページ内ナビ"
@@ -1155,6 +1116,7 @@ export default async function SeasonPage({ params }: Props) {
                   <PoolTeamGrid
                     ariaLabel="参加チーム"
                     poolStandings={teamPools}
+                    teams={seasonTeams}
                   />
                 </>
               ) : poolStandings.length > 0 ? (
@@ -1180,6 +1142,33 @@ export default async function SeasonPage({ params }: Props) {
             </section>
           )}
         </div>
+
+        {seasonTeams.length > 0 && !(hasStandings && seasonNotStarted) && (
+          <section
+            aria-labelledby="season-teams-heading"
+            className="border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]"
+          >
+            <h2
+              className="font-heading text-2xl font-extrabold"
+              id="season-teams-heading"
+            >
+              {seasonTeams.length}チーム
+            </h2>
+            <ul className="mt-2 grid grid-cols-2 gap-x-4 sm:grid-cols-3">
+              {seasonTeams.map((team) => (
+                <li key={team.slug}>
+                  <Link
+                    className="flex min-h-14 items-center gap-2 border-b border-[var(--color-rule)] text-[13px] font-bold leading-snug transition-colors hover:bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] sm:text-[15px]"
+                    href={`/teams/${team.slug}`}
+                  >
+                    <TeamIcon kit={resolveTeamKit(team.slug)} team={team} />
+                    <TeamNameText name={team.name} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <SeasonSummaryBand
           competition={competition}

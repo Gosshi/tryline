@@ -325,9 +325,7 @@ function ScoringSide({
               direction *
                 (l.tryOffset +
                   (i % l.tryColumns) * l.tryStepX +
-                  (language === "en" && typeof slot === "number"
-                    ? l.radius
-                    : 0))
+                  (typeof slot === "number" ? l.radius : 0))
             }
             y={l.tryLine + l.tryTop + Math.floor(i / l.tryColumns) * l.tryStepY}
             kit={team.kit}

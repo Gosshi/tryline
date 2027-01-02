@@ -36,7 +36,7 @@ export async function getFeaturedCompetition(
   );
 
   return {
-    description: `次戦は${nextJapanMatch.homeTeam.name} 対 ${nextJapanMatch.awayTeam.name}（${formatKickoffJstDate(nextJapanMatch.kickoffAt)}）。日程・結果・日本語レビューまでひとつのページで追えます。`,
+    description: `日本の次の試合は${nextJapanMatch.homeTeam.name} 対 ${nextJapanMatch.awayTeam.name}（${formatKickoffJstDate(nextJapanMatch.kickoffAt)}）。日程・結果・日本語レビューまでひとつのページで追えます。`,
     family: nextJapanMatch.competition.family,
     headline: `${competitionTitle}を追う`,
     season: nextJapanMatch.competition.season,

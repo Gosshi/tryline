@@ -639,18 +639,6 @@
 .tl-scope .tl-season-band p:first-child {
   color: #e2c79c;
 }
-.tl-scope [data-round-number] {
-  font-size: 64px;
-  font-style: italic;
-  letter-spacing: -0.06em;
-}
-.tl-scope #schedule [data-match-layout="row"] {
-  background: #fffdf880;
-}
-.tl-scope #schedule section > div:last-child {
-  border-top-style: double;
-  border-top-width: 3px;
-}
 .tl-scope .tl-note-panel {
   border: 1px solid var(--color-rule);
   border-radius: 3px;
@@ -695,9 +683,6 @@
   }
   .tl-scope .tl-review-small .tl-review-score {
     font-size: 32px;
-  }
-  .tl-scope [data-round-number] {
-    font-size: 43px;
   }
 }
 
@@ -1001,143 +986,6 @@ html[data-spoiler-guard="on"] .tl-calendar-loser {
   }
 }
 
-/* Team and player profiles retain their data on A4's printed surfaces. */
-.tl-scope .tl-profile-band {
-  isolation: isolate;
-  border-bottom: 3px solid var(--color-brass);
-  background: var(--color-ink-strong);
-  color: #f5f2eb;
-}
-.tl-scope .tl-profile-art {
-  background:
-    linear-gradient(90deg, #17191f 0 45%, #17191fcc),
-    linear-gradient(180deg, transparent, #17191faa),
-    linear-gradient(110deg, #17191f 0 55%, var(--team-primary) 55% 100%);
-}
-.tl-scope .tl-profile-art::after {
-  content: "";
-  position: absolute;
-  top: -170px;
-  right: -40px;
-  width: 430px;
-  height: 430px;
-  border: 1px solid #ddba8755;
-  border-radius: 50%;
-  box-shadow: 0 0 0 36px #ddba8710;
-}
-.tl-scope .tl-profile-band nav ol,
-.tl-scope .tl-profile-band nav li,
-.tl-scope .tl-profile-heading p,
-.tl-scope .tl-profile-heading > div:last-child {
-  color: #dedbd4;
-}
-.tl-scope .tl-profile-band a,
-.tl-scope .tl-profile-band h1 {
-  color: #fffdf8;
-}
-.tl-scope .tl-profile-band a:hover {
-  color: #ddba87;
-}
-.tl-scope .tl-profile-band a:focus-visible {
-  outline: 2px solid #fffdf8;
-  outline-offset: 3px;
-}
-.tl-scope .tl-profile-heading h1 {
-  font-size: 40px;
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
-.tl-scope .tl-profile-heading svg {
-  flex-shrink: 0;
-}
-.tl-scope.tl-player-page .tl-profile-heading > div:first-child > svg {
-  outline: 1px solid #ffffff66;
-  outline-offset: 4px;
-  border-radius: 50%;
-}
-.tl-scope.tl-player-page .tl-profile-heading p:first-child {
-  color: #ddba87;
-}
-.tl-scope .tl-profile-section h2 {
-  border-top: 3px double var(--color-ink);
-  padding-top: 14px;
-  font-family: var(--font-heading), serif;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: 0;
-  color: var(--color-ink);
-}
-.tl-scope .tl-player-metrics > div,
-.tl-scope .tl-player-next article,
-.tl-scope .tl-player-next article + div {
-  border: 1px solid var(--color-rule);
-  border-radius: 3px;
-  background: #fffdf880;
-  box-shadow: none;
-}
-.tl-scope .tl-player-next h3 {
-  color: var(--color-brass);
-}
-.tl-scope .tl-player-metrics dd {
-  font-size: 32px;
-}
-.tl-scope .tl-player-metrics > div {
-  border-top: 3px double var(--color-brass);
-}
-.tl-scope .tl-player-metrics dt {
-  color: var(--color-brass);
-}
-.tl-scope .tl-player-matches {
-  border-block: 1px solid var(--color-rule);
-  background: #fffdf880;
-}
-.tl-scope .tl-player-matches > a {
-  border-color: var(--color-rule);
-}
-.tl-scope .tl-player-matches > a:hover,
-.tl-scope .tl-player-next li a:hover {
-  background: var(--color-panel);
-}
-.tl-scope .tl-player-next > div:first-child > p {
-  color: var(--color-brass);
-}
-.tl-scope .tl-player-next article > a:first-of-type,
-.tl-scope .tl-player-next li a {
-  min-height: 44px;
-}
-.tl-scope .tl-player-next li a {
-  border-radius: 0;
-  border: 0;
-  border-bottom: 1px solid var(--color-rule);
-}
-@media (max-width: 639px) {
-  .tl-scope .tl-profile-heading h1 {
-    font-size: 28px;
-  }
-  .tl-scope .tl-player-matches > a {
-    grid-template-columns: minmax(0, 1fr) 70px;
-    gap: 8px 12px;
-  }
-  .tl-scope .tl-player-matches > a > time {
-    grid-column: 1 / -1;
-  }
-  .tl-scope .tl-player-matches > a > div:first-of-type {
-    grid-column: 1;
-    grid-row: 2 / 4;
-  }
-  .tl-scope .tl-player-matches > a > div:nth-of-type(2) {
-    grid-column: 2;
-    grid-row: 2;
-    font-size: 18px;
-    text-align: right;
-  }
-  .tl-scope .tl-player-matches > a > div:last-of-type {
-    grid-column: 2;
-    grid-row: 3;
-    text-align: right;
-  }
-}
-
 /* Pricing keeps its billing and checkout content on Touchline surfaces. */
 .tl-scope.tl-pricing-page .tl-pricing-hero {
   isolation: isolate;
@@ -1287,19 +1135,7 @@ html[data-spoiler-guard="on"] .tl-calendar-loser {
   }
 }
 
-/* RWC's dedicated hub and bracket reuse Touchline's compact ink band. */
-.tl-scope .tl-rwc-band h1 {
-  max-width: 100%;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-  color: #fffdf8;
-}
-.tl-scope .tl-rwc-band-link {
-  color: #fffdf8;
-}
-.tl-scope .tl-rwc-band-link:hover {
-  text-decoration-thickness: 2px;
-}
+/* RWC's dedicated hub and bracket. */
 .tl-scope .tl-rwc-notice,
 .tl-scope .tl-rwc-pending,
 .tl-scope .tl-rwc-guide {
@@ -1310,57 +1146,6 @@ html[data-spoiler-guard="on"] .tl-calendar-loser {
 .tl-scope .tl-rwc-pending {
   margin-top: 32px;
   line-height: 1.8;
-}
-.tl-scope .tl-rwc-pending > p:first-child {
-  color: var(--color-brass);
-}
-.tl-scope .tl-rwc-schedule [role="tablist"] {
-  gap: 4px;
-  border-bottom: 1px solid var(--color-rule);
-  padding-bottom: 0;
-}
-.tl-scope .tl-rwc-schedule [role="tab"] {
-  min-height: 44px;
-  border-radius: 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--color-ink-muted);
-}
-.tl-scope .tl-rwc-schedule [role="tab"][aria-selected="true"] {
-  border-bottom-color: var(--color-ink);
-  color: var(--color-ink);
-  font-weight: 700;
-}
-.tl-scope .tl-rwc-schedule section > div:first-child h2 {
-  font-size: 24px;
-  line-height: 1.4;
-  letter-spacing: 0;
-  color: var(--color-ink);
-}
-.tl-scope .tl-rwc-schedule section > div:last-child {
-  border-top: 3px double var(--color-ink);
-}
-.tl-scope .tl-rwc-schedule [data-match-layout="row"] {
-  background: #fffdf880;
-}
-.tl-scope .tl-rwc-pools section > div {
-  border: 1px solid var(--color-rule);
-  border-top: 3px double var(--color-brass);
-  border-radius: 3px;
-  background: #fffdf8;
-  box-shadow: none;
-}
-.tl-scope .tl-rwc-pools section > div > p {
-  font-family: var(--font-heading), serif;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0;
-  color: var(--color-ink);
-}
-.tl-scope .tl-rwc-pools li + li {
-  border-top: 1px solid var(--color-rule);
-  padding-top: 10px;
 }
 .tl-scope .tl-rwc-venues h2,
 .tl-scope .tl-rwc-standings h2 {
@@ -1672,6 +1457,8 @@ html[data-spoiler-guard="on"] .tl-calendar-loser {
     display: inline-block;
   }
 }
+.tl-band-score > [data-spoiler-score],
+.tl-band-score > [data-spoiler-score] > [data-spoiler-value],
 .tl-h2h-guarded > [data-spoiler-score],
 .tl-h2h-guarded > [data-spoiler-score] > [data-spoiler-value] {
   display: block;

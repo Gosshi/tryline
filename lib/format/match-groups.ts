@@ -1,3 +1,9 @@
+import { formatKickoffJstDate } from "@/lib/format/kickoff";
+import {
+  formatPlayoffStageLabel,
+  formatRoundLabel,
+} from "@/lib/format/round-label";
+
 import type { MatchListItem } from "@/lib/db/queries/matches";
 
 export type RoundGroupKey = {
@@ -110,4 +116,32 @@ export function groupMatchesByRound(
       return left.round - right.round;
     })
     .map(({ key, matches: groupedMatches }) => [key, groupedMatches]);
+}
+
+export function formatGroupLabel(groupKey: GroupKey, family?: string): string {
+  if (groupKey.type === "week") return `第${groupKey.weekIndex}節`;
+  if (groupKey.round !== null) return formatRoundLabel(groupKey.round, family);
+
+  return groupKey.roundName
+    ? formatPlayoffStageLabel(groupKey.roundName)
+    : "節未定";
+}
+
+/** 絞り込みの URL（?round=）に使う値。例: 「Pool A」→「pool-a」 */
+export function getRoundFilterValue(label: string | null): string {
+  return (label ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+
+/** 日本時間の日付ごとに、早い順で分ける。 */
+export function groupMatchesByDay(matches: MatchListItem[]): MatchListItem[][] {
+  const days = new Map<string, MatchListItem[]>();
+
+  for (const match of [...matches].sort(
+    (left, right) => Date.parse(left.kickoffAt) - Date.parse(right.kickoffAt),
+  )) {
+    const day = formatKickoffJstDate(match.kickoffAt);
+    days.set(day, [...(days.get(day) ?? []), match]);
+  }
+
+  return [...days.values()];
 }

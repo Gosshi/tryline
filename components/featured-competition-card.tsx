@@ -25,6 +25,15 @@ export function FeaturedCompetitionCard({
   season,
   stats,
 }: FeaturedCompetitionCardProps) {
+  // 開幕前は 0 が並ぶだけなので、数があるときだけ出す。
+  const counts = [
+    ...(stats.publishedReviewCount > 0
+      ? [["レビュー", `${stats.publishedReviewCount}本`] as const]
+      : []),
+    ...(stats.weekMatchCount > 0
+      ? [["今週", `${stats.weekMatchCount}試合`] as const]
+      : []),
+  ];
   const imageSrc = getCompetitionHeroImage(family);
 
   return (
@@ -42,10 +51,7 @@ export function FeaturedCompetitionCard({
       </div>
       <div className="tl-featured-copy flex min-w-0 flex-col justify-between gap-5 p-5 sm:p-6 md:p-7">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#e0c498]">
-            Featured Competition
-          </p>
-          <h3 className="mt-2 text-balance font-serif text-2xl font-extrabold leading-tight sm:text-3xl">
+          <h3 className="text-balance font-serif text-2xl font-extrabold leading-tight sm:text-3xl">
             {headline}
           </h3>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#e2e4e8]">
@@ -54,7 +60,7 @@ export function FeaturedCompetitionCard({
         </div>
         <dl className="grid gap-2 sm:grid-cols-[minmax(0,1.35fr)_minmax(82px,0.55fr)_minmax(82px,0.55fr)]">
           <div className="rounded-sm bg-white/[0.07] px-3 py-2.5">
-            <dt className="text-[10px] font-bold text-white/80">次戦</dt>
+            <dt className="text-[10px] font-bold text-white/80">大会の次の試合</dt>
             <dd className="mt-1 text-sm font-black leading-tight text-white">
               {stats.nextMatchLabel}
             </dd>
@@ -62,18 +68,15 @@ export function FeaturedCompetitionCard({
               {stats.nextMatchSubLabel}
             </dd>
           </div>
-          <div className="rounded-sm bg-white/[0.07] px-3 py-2.5">
-            <dt className="text-[10px] font-bold text-white/80">レビュー</dt>
-            <dd className="mt-1 text-sm font-black text-white">
-              {stats.publishedReviewCount}本
-            </dd>
-          </div>
-          <div className="rounded-sm bg-white/[0.07] px-3 py-2.5">
-            <dt className="text-[10px] font-bold text-white/80">今週</dt>
-            <dd className="mt-1 text-sm font-black text-white">
-              {stats.weekMatchCount}試合
-            </dd>
-          </div>
+          {counts.map(([label, value]) => (
+            <div
+              className="rounded-sm bg-white/[0.07] px-3 py-2.5"
+              key={label}
+            >
+              <dt className="text-[10px] font-bold text-white/80">{label}</dt>
+              <dd className="mt-1 text-sm font-black text-white">{value}</dd>
+            </div>
+          ))}
         </dl>
         <div className="flex flex-wrap items-center gap-3">
           <TrackedLink

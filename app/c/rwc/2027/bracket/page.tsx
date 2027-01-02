@@ -10,8 +10,8 @@ import type { Metadata } from "next";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Rugby World Cup 2027 ブラケット",
-  description: "RWC 2027 ノックアウトステージの対戦表。",
+  title: "ラグビーワールドカップ2027 決勝トーナメント表",
+  description: "ラグビーワールドカップ2027の決勝トーナメントの対戦表。",
 };
 
 type PendingStateProps =
@@ -32,12 +32,32 @@ function formatPoolStageEnd(kickoffAt: string): string {
   }).format(new Date(kickoffAt));
 }
 
+function BracketHeader() {
+  return (
+    <header className="border-t-[3px] border-[var(--color-ink)] pt-4 [border-top-style:double]">
+      <h1 className="font-heading text-[28px] font-extrabold leading-tight text-[var(--color-ink)] [word-break:keep-all] sm:text-4xl">
+        ラグビー
+        <wbr />
+        ワールドカップ2027
+        <br />
+        決勝トーナメント表
+      </h1>
+      <Link
+        className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-[var(--color-accent)] underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+        href="/c/rwc/2027"
+      >
+        大会ページへ戻る
+      </Link>
+    </header>
+  );
+}
+
 function PendingState(props: PendingStateProps) {
   const detail =
     props.type === "teams-pending" ? (
       <>
         <p className="mt-4 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-          ノックアウトステージの出場チームは、プール戦の結果が確定するまで決まりません。
+          決勝トーナメントの出場チームは、プール戦の結果が確定するまで決まりません。
         </p>
         <p className="mt-2 text-sm leading-relaxed text-[var(--color-ink-muted)]">
           全{props.poolMatchCount}試合のプール戦は
@@ -53,7 +73,7 @@ function PendingState(props: PendingStateProps) {
       </>
     ) : props.type === "knockout-unavailable" ? (
       <p className="mt-4 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-        ノックアウトステージの日程・結果はまだ取得できていません。確認でき次第、対戦表に反映します。
+        決勝トーナメントの日程・結果はまだ取得できていません。確認でき次第、対戦表に反映します。
       </p>
     ) : (
       <p className="mt-4 text-sm leading-relaxed text-[var(--color-ink-muted)]">
@@ -63,12 +83,6 @@ function PendingState(props: PendingStateProps) {
 
   return (
     <div className="tl-rwc-pending border border-[var(--color-rule)] px-6 py-12 text-center">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-accent)]">
-        Bracket
-      </p>
-      <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[var(--color-ink)]">
-        Rugby World Cup 2027
-      </h1>
       {detail}
     </div>
   );
@@ -108,7 +122,8 @@ export default async function Rwc2027BracketPage() {
   if (!competition) {
     return (
       <main className="tl-scope tl-rwc-page bg-paper min-h-screen">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 md:px-8">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-4 sm:px-6 sm:py-6 md:px-8">
+          <BracketHeader />
           <PendingState type="competition-unavailable" />
         </div>
       </main>
@@ -123,27 +138,8 @@ export default async function Rwc2027BracketPage() {
 
   return (
     <main className="tl-scope tl-rwc-page bg-paper min-h-screen">
-      <header className="tl-season-band tl-rwc-band relative overflow-hidden bg-[var(--color-ink-strong)] text-white">
-        <div
-          aria-hidden="true"
-          className="tl-band-art pointer-events-none absolute inset-0"
-        />
-        <div className="relative mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 md:px-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em]">
-            Knockout
-          </p>
-          <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-            Rugby World Cup 2027
-          </h1>
-          <Link
-            className="tl-rwc-band-link mt-4 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-            href="/c/rwc/2027"
-          >
-            大会ページへ戻る
-          </Link>
-        </div>
-      </header>
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 md:px-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-4 sm:px-6 sm:py-6 md:px-8">
+        <BracketHeader />
         {matches.length > 0 ? (
           <KnockoutBracket matches={matches} />
         ) : poolStageComplete || poolStageEndsAt === null ? (

@@ -116,24 +116,6 @@ const broadcastRows: MatchBroadcast[] = [
   },
 ];
 
-function containsSuspenseBoundary(node: ReactNode): boolean {
-  if (Array.isArray(node)) {
-    return node.some(containsSuspenseBoundary);
-  }
-
-  if (!isValidElement(node)) {
-    return false;
-  }
-
-  if (node.type === Suspense) {
-    return true;
-  }
-
-  return containsSuspenseBoundary(
-    (node.props as { children?: ReactNode }).children ?? null,
-  );
-}
-
 function buildStanding(poolIndex: number, teamIndex: number): StandingRow {
   const teamNumber = poolIndex * 4 + teamIndex + 1;
 
@@ -241,19 +223,18 @@ describe("RWC 2027 hub page", () => {
         "2027年10月1日〜11月13日、オーストラリアで開催。24チーム・52試合の大会です。Trylineでは現在36試合の日程を掲載しています。開幕後、試合結果・日本語レビューを順次公開します。",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Pool A 順位表")).not.toBeInTheDocument();
+    expect(screen.queryByText("プールA 順位表")).not.toBeInTheDocument();
 
-    const schedule = screen.getByLabelText("RWC 2027 全日程");
+    const schedule = screen.getByRole("heading", { name: "日程" });
     const poolGrid = screen.getByLabelText("RWC 2027 プール分け");
 
-    expect(schedule).toHaveTextContent("全36試合の日程");
-    expect(poolGrid).toHaveTextContent("Pool A");
+    expect(poolGrid).toHaveTextContent("プールA");
     expect(poolGrid).toHaveTextContent("Pool 1 Team 1");
     expect(poolGrid).toHaveTextContent("未確定");
     expect(poolGrid).not.toHaveTextContent("-");
     expect(
       schedule.compareDocumentPosition(poolGrid) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+        Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
     expect(contentStatusMock.getContentStatusMap).toHaveBeenCalledWith(
       expect.arrayContaining(["rwc-match-1", "rwc-match-36"]),
@@ -326,7 +307,12 @@ describe("RWC 2027 hub page", () => {
     expect(
       screen.getByRole("heading", { name: "開催都市・会場" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/^Venue [0-7]$/)).toHaveLength(8);
+    expect(within(
+        screen
+          .getByRole("heading", { name: "開催都市・会場" })
+          .closest("section")!,
+      ).getAllByText(/^Venue [0-7]$/),
+    ).toHaveLength(8);
     expect(
       screen.getByRole("heading", { name: "大会ガイド" }),
     ).toBeInTheDocument();
@@ -405,23 +391,13 @@ describe("RWC 2027 hub page", () => {
     );
   });
 
-  it("wraps the search-param client schedule in a suspense boundary", async () => {
-    matchesMock.listMatchesForCompetition.mockResolvedValue([
-      buildMatch(1, "scheduled"),
-    ]);
-
-    const page = await RWC2027Page();
-
-    expect(containsSuspenseBoundary(page)).toBe(true);
-  });
-
   it("keeps the pending state when there are no matches", async () => {
     matchesMock.listMatchesForCompetition.mockResolvedValue([]);
 
     render(await RWC2027Page());
 
-    expect(screen.getByText("Coming Soon")).toBeInTheDocument();
-    expect(screen.getByText("Rugby World Cup 2027")).toBeInTheDocument();
+    expect(screen.getByText("準備中")).toBeInTheDocument();
+    expect(screen.getByText("ラグビーワールドカップ2027")).toBeInTheDocument();
     expect(
       screen.getByText(
         "2027年10月1日〜11月13日、オーストラリアで開催。24チーム・52試合の大会です。Trylineでは現在0試合の日程を掲載しています。開幕後、試合結果・日本語レビューを順次公開します。",
@@ -448,12 +424,11 @@ describe("RWC 2027 hub page", () => {
     expect(
       screen.queryByLabelText("RWC 2027 プール分け"),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("Pool A 順位表")).toBeInTheDocument();
+    expect(screen.getByText("プールA 順位表")).toBeInTheDocument();
 
-    const standingsHeading = screen.getByText("Pool A 順位表");
-    const schedule = screen.getByLabelText("RWC 2027 全日程");
+    const standingsHeading = screen.getByText("プールA 順位表");
+    const schedule = screen.getByRole("heading", { name: "日程" });
 
-    expect(schedule).toHaveTextContent("全36試合の日程");
     expect(
       standingsHeading.compareDocumentPosition(schedule) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -479,7 +454,6 @@ describe("RWC 2027 hub page", () => {
     );
   });
 
-
   it("keeps real standings above the schedule after a match has finished", async () => {
     matchesMock.listMatchesForCompetition.mockResolvedValue([
       buildMatch(1, "finished"),
@@ -493,9 +467,13 @@ describe("RWC 2027 hub page", () => {
     expect(
       screen.queryByLabelText("RWC 2027 プール分け"),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("Pool A 順位表")).toBeInTheDocument();
-    expect(screen.getByLabelText("RWC 2027 全日程")).toHaveTextContent(
-      "全36試合の日程",
-    );
+    expect(screen.getByText("プールA 順位表")).toBeInTheDocument();
+    expect(
+      screen
+        .getByText("プールA 順位表")
+        .compareDocumentPosition(
+          screen.getByRole("heading", { name: "日程" }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

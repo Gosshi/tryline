@@ -6,6 +6,7 @@ type SeasonSwitcherProps = {
   competition: string;
 };
 
+/** ほかのシーズンへのリンクをたたんで置く。リンクは開く前から HTML にある。 */
 export function SeasonSwitcher({
   seasons,
   currentSeason,
@@ -17,31 +18,35 @@ export function SeasonSwitcher({
 
   return (
     <nav aria-label="シーズン選択">
-      <ul className="flex gap-1 overflow-x-auto pb-1">
-        {seasons.map(({ season }) => {
-          const isCurrent = season === currentSeason;
-
-          return (
-            <li className="flex-shrink-0" key={season}>
-              {isCurrent ? (
-                <span
-                  aria-current="page"
-                  className="inline-flex items-center rounded-full bg-[var(--color-ink-strong)] px-3.5 py-1.5 text-sm font-semibold text-white"
-                >
-                  {season}
-                </span>
-              ) : (
+      <details className="group relative">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full border border-[var(--color-ink)] px-4 text-sm font-bold marker:content-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] [&::-webkit-details-marker]:hidden">
+          <span aria-current="page">{currentSeason}</span>
+          シーズン
+          <span
+            aria-hidden
+            className="text-xs transition-transform group-open:rotate-180"
+          >
+            ▼
+          </span>
+        </summary>
+        <ul className="absolute left-0 top-full z-20 mt-1 max-h-72 min-w-40 overflow-y-auto border border-[var(--color-ink)] bg-card">
+          {seasons
+            .filter(({ season }) => season !== currentSeason)
+            .map(({ season }) => (
+              <li
+                className="border-b border-[var(--color-rule)] last:border-b-0"
+                key={season}
+              >
                 <Link
-                  className="inline-flex items-center rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:border-slate-400 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                  className="flex min-h-11 items-center px-4 text-sm font-bold transition-colors hover:bg-[#f3ecdc] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-accent)]"
                   href={`/c/${competition}/${season}`}
                 >
                   {season}
                 </Link>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            ))}
+        </ul>
+      </details>
     </nav>
   );
 }
