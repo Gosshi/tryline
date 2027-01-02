@@ -1,3 +1,4 @@
+import { mapCalendarMatch } from "@/lib/api/v1/match-view";
 import {
   apiError,
   apiSuccess,
@@ -15,8 +16,6 @@ import {
   getStorySourcedFactsForMatches,
   type StorySourcedFact,
 } from "@/lib/db/queries/sourced-facts";
-import { getCompetitionDisplayName } from "@/lib/format/competition";
-import { getTeamColorOrNull } from "@/lib/format/team-identity";
 import {
   formatJstWeekRangeLabel,
   getCurrentJstWeekRangeUtc,
@@ -115,39 +114,14 @@ function mapMatch(
   match: CalendarMatch,
   suppressFlags: boolean,
 ): V1CalendarMatch {
-  return {
-    away_team: {
-      color: getTeamColorOrNull(match.awayTeam.slug),
-      flag_code: suppressFlags ? null : (match.awayTeam.flagCode ?? null),
-      id: match.awayTeam.id ?? null,
-      name: match.awayTeam.name,
-      score: match.awayScore,
-      short_code: match.awayTeam.shortCode,
-      slug: match.awayTeam.slug,
-    },
-    broadcast_jp_url: match.broadcastJpUrl ?? null,
-    competition: {
-      name: getCompetitionDisplayName(match.competition),
-      season: match.competition.season,
-      slug: match.competition.slug,
-    },
-    has_broadcasts: match.hasBroadcasts,
-    has_preview: match.hasPreview,
-    has_recap: match.hasRecap,
-    home_team: {
-      color: getTeamColorOrNull(match.homeTeam.slug),
-      flag_code: suppressFlags ? null : (match.homeTeam.flagCode ?? null),
-      id: match.homeTeam.id ?? null,
-      name: match.homeTeam.name,
-      score: match.homeScore,
-      short_code: match.homeTeam.shortCode,
-      slug: match.homeTeam.slug,
-    },
-    id: match.id,
-    kickoff_utc: match.kickoffAt,
-    kickoff_time_tbd: match.kickoffTimeTbd ?? false,
-    status: match.status,
-  };
+  return mapCalendarMatch(match, {
+    broadcastUrl: match.broadcastJpUrl ?? null,
+    competition: match.competition,
+    hasBroadcasts: match.hasBroadcasts,
+    hasPreview: match.hasPreview,
+    hasRecap: match.hasRecap,
+    suppressFlags,
+  });
 }
 
 function matchupTitle(match: CalendarMatch): string {

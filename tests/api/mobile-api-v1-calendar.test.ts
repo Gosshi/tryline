@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FRANCE_KIT, JAPAN_KIT } from "./mobile-api-v1-kits";
+
 const matchesMock = vi.hoisted(() => ({
   getMatchesInRange: vi.fn(),
   getSingleNationCompetitionIds: vi.fn(),
@@ -14,6 +16,11 @@ const serverMock = vi.hoisted(() => ({
   getV1BroadcastsForMatches: vi.fn(),
 }));
 
+const eventsMock = vi.hoisted(() => ({
+  getScoringEventsForMatches: vi.fn(),
+}));
+
+vi.mock("@/lib/db/queries/match-events", () => eventsMock);
 vi.mock("@/lib/db/queries/matches", () => matchesMock);
 vi.mock("@/lib/db/queries/match-content", () => contentMock);
 vi.mock("@/lib/api/v1/server", () => serverMock);
@@ -59,6 +66,7 @@ describe("GET /api/v1/calendar", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-14T03:00:00.000Z"));
+    eventsMock.getScoringEventsForMatches.mockResolvedValue({});
     matchesMock.getMatchesInRange.mockResolvedValue([match]);
     matchesMock.getSingleNationCompetitionIds.mockResolvedValue(new Set());
     contentMock.getContentStatusForMatches.mockResolvedValue({
@@ -124,10 +132,13 @@ describe("GET /api/v1/calendar", () => {
         matches: [
           {
             away_team: {
+              badge_text: "FRA",
               color: "#002395",
               flag_code: "🇫🇷",
               id: "away-id",
+              kit: FRANCE_KIT,
               name: "フランス",
+              poster_name: "フランス",
               score: 17,
               short_code: "FRA",
               slug: "france",
@@ -142,10 +153,13 @@ describe("GET /api/v1/calendar", () => {
             has_preview: true,
             has_recap: true,
             home_team: {
+              badge_text: "JPN",
               color: "#BC002D",
               flag_code: "🇯🇵",
               id: "home-id",
+              kit: JAPAN_KIT,
               name: "日本",
+              poster_name: "日本",
               score: 24,
               short_code: "JPN",
               slug: "japan",
@@ -153,13 +167,63 @@ describe("GET /api/v1/calendar", () => {
             id: "match-1",
             kickoff_utc: "2026-07-18T10:00:00.000Z",
             kickoff_time_tbd: false,
+            result_headline: "日本 7点差で勝利",
+            round: 1,
+            round_name: "Round 1",
             status: "finished",
+            venue_ja: "国立競技場",
           },
         ],
       },
       error: null,
       success: true,
     });
+  });
+
+  it("writes the headline from the scoring events", async () => {
+    const event = (
+      type: string,
+      teamId: string,
+      minute: number,
+    ) => ({ minute, playerName: "", teamId, type });
+    eventsMock.getScoringEventsForMatches.mockResolvedValue({
+      "match-1": [
+        event("try", "away-id", 5),
+        event("conversion", "away-id", 6),
+        event("try", "away-id", 20),
+        event("conversion", "away-id", 21),
+        event("penalty_goal", "away-id", 30),
+        event("try", "home-id", 50),
+        event("conversion", "home-id", 51),
+        event("try", "home-id", 60),
+        event("conversion", "home-id", 61),
+        event("try", "home-id", 75),
+        event("conversion", "home-id", 76),
+        event("penalty_goal", "home-id", 79),
+      ],
+    });
+    const { GET } = await import("@/app/api/v1/calendar/route");
+    const response = await GET(new Request("http://localhost/api/v1/calendar"));
+
+    expect((await response.json()).data.matches[0].result_headline).toBe(
+      "日本 75分に逆転",
+    );
+    expect(eventsMock.getScoringEventsForMatches).toHaveBeenCalledWith([
+      "match-1",
+    ]);
+  });
+
+  it("has no headline before the match is finished", async () => {
+    matchesMock.getMatchesInRange.mockResolvedValue([
+      { ...match, awayScore: 3, homeScore: 7, status: "in_progress" },
+    ]);
+    const { GET } = await import("@/app/api/v1/calendar/route");
+    const response = await GET(new Request("http://localhost/api/v1/calendar"));
+
+    expect(
+      (await response.json()).data.matches[0].result_headline,
+    ).toBeNull();
+    expect(eventsMock.getScoringEventsForMatches).toHaveBeenCalledWith([]);
   });
 
   it("returns null instead of the Web gray fallback for a colorless team", async () => {

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FRANCE_KIT, JAPAN_KIT } from "./mobile-api-v1-kits";
+
 const bearerMock = vi.hoisted(() => ({
   getSupabaseBearerClient: vi.fn(),
   getUserFromBearer: vi.fn(),
@@ -127,10 +129,13 @@ describe("GET /api/v1/me/next-matches", () => {
         matches: [
           {
             away_team: {
+              badge_text: "FRA",
               color: "#002395",
               flag_code: "🇫🇷",
               id: "france-id",
+              kit: FRANCE_KIT,
               name: "フランス",
+              poster_name: "フランス",
               score: null,
               short_code: "FRA",
               slug: "france",
@@ -138,10 +143,13 @@ describe("GET /api/v1/me/next-matches", () => {
             competition_name: "シックスネーションズ",
             has_recap: false,
             home_team: {
+              badge_text: "JPN",
               color: "#BC002D",
               flag_code: "🇯🇵",
               id: "japan-id",
+              kit: JAPAN_KIT,
               name: "日本",
+              poster_name: "日本",
               score: null,
               short_code: "JPN",
               slug: "japan",
@@ -149,6 +157,9 @@ describe("GET /api/v1/me/next-matches", () => {
             id: "match-1",
             kickoff_utc: "2026-08-01T10:00:00.000Z",
             kickoff_time_tbd: false,
+            round: 1,
+            round_name: "Round 1",
+            venue_ja: "国立競技場",
           },
         ],
       },

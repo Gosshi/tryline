@@ -4,6 +4,7 @@ import { ScoreGraph } from "@/components/score-graph";
 import { deriveMatchEventHighlights } from "@/lib/format/match-key-moment";
 import { buildScoreTimeline } from "@/lib/format/match-timeline";
 import { formatPlayerNameDisplay } from "@/lib/format/player-name-display";
+import { buildScoreFacts, EVENT_TYPE_LABEL } from "@/lib/format/score-facts";
 import { resolveMatchKits } from "@/lib/format/team-kit";
 import {
   computeEventPointTotals,
@@ -13,30 +14,15 @@ import {
 import type { MatchEventRow } from "@/lib/db/queries/match-events";
 import type { MatchStatus } from "@/lib/format/status";
 
-const EVENT_TYPE_LABEL: Record<string, string> = {
-  conversion: "コンバージョン",
-  drop_goal: "ドロップゴール",
-  penalty_goal: "ペナルティゴール",
-  red_card: "レッドカード",
-  try: "トライ",
-  yellow_card: "イエローカード",
-};
-
 const LABELS = {
   en: {
     allEvents: "All scores and cards",
-    first: "biggest first-half lead",
-    lead: (margin: number) => `${margin} pts`,
     mismatch: "Only the final score is available. Scoring details are being checked.",
-    most: "biggest lead of the match",
     title: "Score flow",
   },
   ja: {
     allEvents: "すべての得点・カード",
-    first: "前半の最大リード",
-    lead: (margin: number) => `${margin}点差`,
     mismatch: "試合結果のみ掲載。得点経過は確認中です",
-    most: "試合の最大リード",
     title: "得点の流れ",
   },
 } as const;
@@ -157,38 +143,7 @@ export function MatchEventsSection({
   });
   const homeEvents = sorted.filter((event) => event.teamId === homeTeamId);
   const awayEvents = sorted.filter((event) => event.teamId !== homeTeamId);
-  const { firstHalfMaxLead, maxLead, primary } = highlights;
-  const facts = [
-    language === "ja" && primary && primary.event.minute !== null
-      ? {
-          key: "primary",
-          text: `${
-            primary.event.isPenaltyTry || primary.event.playerName === "—"
-              ? ""
-              : `${primary.event.playerName}の`
-          }${
-            primary.event.isPenaltyTry
-              ? "ペナルティトライ"
-              : (EVENT_TYPE_LABEL[primary.event.type] ?? primary.event.type)
-          }で${primary.score.home}-${primary.score.away}`,
-          value: `${primary.event.minute}分`,
-        }
-      : null,
-    firstHalfMaxLead
-      ? {
-          key: "first-half",
-          text: labels.first,
-          value: labels.lead(firstHalfMaxLead.margin),
-        }
-      : null,
-    maxLead && maxLead.margin !== firstHalfMaxLead?.margin
-      ? {
-          key: "match",
-          text: labels.most,
-          value: labels.lead(maxLead.margin),
-        }
-      : null,
-  ].filter((fact) => fact !== null);
+  const facts = buildScoreFacts(highlights, language);
 
   return (
     <section

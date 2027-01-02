@@ -59,6 +59,7 @@ import {
   hasIncompleteSchedule,
   hasMissingScheduleData,
 } from "@/lib/format/schedule-coverage";
+import { getSeasonProgress } from "@/lib/format/season-progress";
 import {
   type CompetitionHubState,
   findNextScheduledMatch,
@@ -173,55 +174,6 @@ function formatDateRange(
     .filter((date): date is string => date !== null)
     .map(formatDateJa)
     .join(" 〜 ");
-}
-
-type SeasonProgress = {
-  completedRounds: number;
-  nextMatch: MatchListItem | null;
-  nextRound: number;
-  totalRounds: number;
-};
-
-function getSeasonProgress(
-  matches: MatchListItem[],
-  totalRounds: number | null,
-): SeasonProgress | null {
-  const matchesByRound = new Map<number, MatchListItem[]>();
-
-  for (const match of matches) {
-    if (match.round === null) {
-      continue;
-    }
-
-    const roundMatches = matchesByRound.get(match.round) ?? [];
-    roundMatches.push(match);
-    matchesByRound.set(match.round, roundMatches);
-  }
-
-  if (matchesByRound.size === 0) {
-    return null;
-  }
-
-  const rounds = [...matchesByRound.entries()].sort(
-    ([left], [right]) => left - right,
-  );
-  const completedRounds = rounds.filter(([, roundMatches]) =>
-    roundMatches.every((match) => match.status === "finished"),
-  ).length;
-  const nextRound = rounds.find(([, roundMatches]) =>
-    roundMatches.some((match) => match.status !== "finished"),
-  );
-
-  return {
-    completedRounds,
-    nextMatch: nextRound
-      ? ([...nextRound[1]].sort((left, right) =>
-          left.kickoffAt.localeCompare(right.kickoffAt),
-        )[0] ?? null)
-      : null,
-    nextRound: nextRound?.[0] ?? rounds.at(-1)?.[0] ?? 0,
-    totalRounds: totalRounds ?? rounds.length,
-  };
 }
 
 const MAX_TEAMS_IN_METADATA_TITLE = 4;

@@ -1,3 +1,4 @@
+import { mapNextReadMatch } from "@/lib/api/v1/match-view";
 import {
   apiError,
   apiSuccess,
@@ -8,43 +9,9 @@ import { getUserFromBearer, getSupabaseBearerClient } from "@/lib/auth/bearer";
 import {
   getNextMatchesForTeams,
   getSingleNationCompetitionIds,
-  type UpcomingMatch,
 } from "@/lib/db/queries/matches";
-import { getCompetitionDisplayName } from "@/lib/format/competition";
-import { getTeamColorOrNull } from "@/lib/format/team-identity";
 
-import type { V1NextMatchesData, V1NextReadMatch } from "@/lib/api/v1/types";
-
-function mapNextReadMatch(
-  match: UpcomingMatch,
-  suppressFlags: boolean,
-): V1NextReadMatch {
-  return {
-    away_team: {
-      color: getTeamColorOrNull(match.awayTeam.slug),
-      flag_code: suppressFlags ? null : (match.awayTeam.flagCode ?? null),
-      id: match.awayTeam.id ?? null,
-      name: match.awayTeam.name,
-      score: match.awayScore,
-      short_code: match.awayTeam.shortCode,
-      slug: match.awayTeam.slug,
-    },
-    competition_name: getCompetitionDisplayName(match.competition),
-    has_recap: false,
-    home_team: {
-      color: getTeamColorOrNull(match.homeTeam.slug),
-      flag_code: suppressFlags ? null : (match.homeTeam.flagCode ?? null),
-      id: match.homeTeam.id ?? null,
-      name: match.homeTeam.name,
-      score: match.homeScore,
-      short_code: match.homeTeam.shortCode,
-      slug: match.homeTeam.slug,
-    },
-    id: match.id,
-    kickoff_utc: match.kickoffAt,
-    kickoff_time_tbd: match.kickoffTimeTbd ?? false,
-  };
-}
+import type { V1NextMatchesData } from "@/lib/api/v1/types";
 
 export async function GET(request: Request) {
   const user = await getUserFromBearer(request);
@@ -111,11 +78,13 @@ export async function GET(request: Request) {
     await getSingleNationCompetitionIds(competitionIds);
   const data: V1NextMatchesData = {
     matches: uniqueMatches.map((match) =>
-      mapNextReadMatch(
-        match,
-        match.competition.id !== undefined &&
+      mapNextReadMatch(match, {
+        competition: match.competition,
+        hasRecap: false,
+        suppressFlags:
+          match.competition.id !== undefined &&
           singleNationCompetitionIds.has(match.competition.id),
-      ),
+      }),
     ),
   };
 

@@ -13,11 +13,25 @@ export type V1CompetitionSummary = {
   slug: string;
 };
 
+/** 対戦相手と見分けられるように決めた、1 試合の中でのチームの色。 */
+export type V1TeamKit = {
+  accent: string;
+  ball_stroke: string;
+  ball_text_color: string;
+  ground: string;
+  line_color: string;
+  name_color: string;
+};
+
 export type V1TeamSummary = {
+  badge_text: string;
   color: string | null;
   flag_code: string | null;
   id: string | null;
+  kit: V1TeamKit;
   name: string;
+  /** 図やバッジの横に置く短い名前 */
+  poster_name: string;
   score: number | null;
   short_code: string;
   slug: string;
@@ -34,7 +48,12 @@ export type V1CalendarMatch = {
   id: string;
   kickoff_utc: string;
   kickoff_time_tbd: boolean;
+  /** 結果が分かる 1 行。スコアを隠しているときは出さない。 */
+  result_headline: string | null;
+  round: number | null;
+  round_name: string | null;
   status: string;
+  venue_ja: string | null;
 };
 
 export type V1CalendarData = {
@@ -102,11 +121,31 @@ export type V1NextReadMatch = {
   id: string;
   kickoff_utc: string;
   kickoff_time_tbd: boolean;
+  round: number | null;
+  round_name: string | null;
+  venue_ja: string | null;
 };
 
 export type V1NextMatchesData = {
   matches: V1NextReadMatch[];
 };
+
+export type V1ScoringFigureSide = {
+  kicks: Array<{ kind: "drop_goal" | "penalty_goal"; minute: number | null }>;
+  tries: Array<{
+    converted: boolean;
+    is_penalty_try: boolean;
+    minute: number | null;
+  }>;
+};
+
+/** 得点図。得点の記録が最終スコアと合わない試合では null。 */
+export type V1ScoringFigure = {
+  away: V1ScoringFigureSide;
+  home: V1ScoringFigureSide;
+};
+
+export type V1ScoreFact = { text: string; value: string };
 
 export type V1MatchDetail = {
   away_team: V1TeamSummary & { english_name: string | null };
@@ -122,12 +161,18 @@ export type V1MatchDetail = {
   lineups: V1MatchLineupPlayer[];
   next_team_matches: V1NextReadMatch[];
   pool_name: string | null;
+  /** 試合ごとのプレビュー・レビューを載せる大会か */
+  publishes_articles: boolean;
   related_news: V1StoryItem[];
   related_recaps: V1NextReadMatch[];
+  result_headline: string | null;
   round: number | null;
   round_name: string | null;
+  score_facts: V1ScoreFact[];
+  scoring_figure: V1ScoringFigure | null;
   status: string;
   venue: string | null;
+  venue_ja: string | null;
 };
 
 export type V1MatchDetailData = {
@@ -149,11 +194,19 @@ export type V1MatchContentData = {
   recap: V1ContentItem | null;
 };
 
+export type V1CompetitionTeam = { ground: string; slug: string };
+
 export type V1Competition = V1CompetitionSummary & {
   end_date: string | null;
   family: string;
   match_count: number;
+  /** 終わっていない大会だけに入る。 */
+  next_match: V1NextReadMatch | null;
+  progress: { completed_rounds: number; total_rounds: number } | null;
+  /** 更新を終えた大会 */
+  retired: boolean;
   start_date: string | null;
+  teams: V1CompetitionTeam[];
 };
 
 export type V1CompetitionsData = {
