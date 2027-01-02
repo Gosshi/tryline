@@ -14,6 +14,7 @@ import {
   hasConfirmedSourcedFactLineup,
   UNGROUNDED_ENTITY_ISSUE,
 } from "@/lib/content/fabrication-guard";
+import { FACT_MISMATCH_PREFIX } from "@/lib/content/fact-mismatch";
 import { findUnsupportedTeamTotals } from "@/lib/content/team-total-guard";
 import {
   countHeadToHeadMatches,
@@ -25,6 +26,7 @@ import { formatKickoffJst } from "@/lib/format/kickoff";
 import {
   CONTENT_LENGTH_ISSUE,
   getContentLengthRequirement,
+  isShortRecapInput,
   measureContentLength,
 } from "@/lib/llm/content-length";
 import {
@@ -578,6 +580,13 @@ export async function generateMatchContent(
   let entityViolationFeedback: string[] = [];
   let entityGatePassed = true;
   let qaFeedback: string[] = [];
+  let publishableDraft: {
+    content: string;
+    modelVersion: string;
+    promptVersion: string;
+    prompt: string;
+    qa: QaResult;
+  } | null = null;
   let comparisonQa: QaResult | null = null;
   let comparisonQaCostUsd = 0;
 
@@ -751,7 +760,25 @@ export async function generateMatchContent(
     });
 
     if (qaResponse.result.verdict === "publish") {
-      break;
+      // One more draft when the checker quoted a contradiction. The checker can
+      // be wrong, so this draft is kept in case the next one is worse.
+      if (
+        attempt > 0 ||
+        attempt + 1 >= narrativeAttemptLimit ||
+        !qaResponse.result.issues.some((issue) =>
+          issue.startsWith(FACT_MISMATCH_PREFIX),
+        )
+      ) {
+        break;
+      }
+      publishableDraft = {
+        content: finalNarrative,
+        modelVersion,
+        promptVersion,
+        prompt: narrativePrompt,
+        qa: qaResponse.result,
+      };
+      continue;
     }
 
     if (
@@ -1017,6 +1044,16 @@ export async function generateMatchContent(
     }
   }
 
+  if (publishableDraft && finalQa?.verdict !== "publish") {
+    finalNarrative = publishableDraft.content;
+    modelVersion = publishableDraft.modelVersion;
+    promptVersion = publishableDraft.promptVersion;
+    narrativePrompt = publishableDraft.prompt;
+    finalQa = publishableDraft.qa;
+    entityViolationFeedback = [];
+    entityGatePassed = true;
+  }
+
   if (!finalQa) {
     throw new Error("pipeline failed to produce qa result");
   }
@@ -1142,6 +1179,7 @@ export async function generateMatchContent(
   const contentLengthRequirement = getContentLengthRequirement(
     contentType,
     language,
+    isShortRecapInput(contentType, usable),
   );
   const contentLength = measureContentLength(
     finalNarrative,

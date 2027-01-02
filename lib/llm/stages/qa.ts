@@ -13,10 +13,12 @@ import {
   ROSTER_ENUMERATION_ISSUE,
   WINNER_MISMATCH_ISSUE,
 } from "@/lib/content/fabrication-guard";
+import { collectFactMismatchIssues } from "@/lib/content/fact-mismatch";
 import { TEAM_TOTAL_MISMATCH_ISSUE } from "@/lib/content/team-total-guard";
 import {
   CONTENT_LENGTH_ISSUE,
   getContentLengthRequirement,
+  isShortRecapInput,
   measureContentLength,
 } from "@/lib/llm/content-length";
 import { MODELS } from "@/lib/llm/models";
@@ -57,6 +59,7 @@ export type QaStageResponse = {
 type ParsedQaResponse = {
   scores?: QaResult["scores"];
   issues?: unknown;
+  factMismatches?: unknown;
   statedPlayerStats?: unknown;
   statedWinner?: unknown;
 };
@@ -272,6 +275,16 @@ export function computeActualWinner(
   }
 
   return homeScore > awayScore ? "home" : "away";
+}
+
+function isShortQaInput(contentType: ContentType, context: QaMatchContext) {
+  return (
+    context.sourcedFacts !== undefined &&
+    isShortRecapInput(contentType, {
+      sourced_facts: context.sourcedFacts,
+      team_stats: context.teamStats ?? null,
+    })
+  );
 }
 
 function parseStatedWinner(value: unknown): StatedWinner | null {
@@ -588,6 +601,7 @@ function applyDeterministicQaGuards(
   const lengthRequirement = getContentLengthRequirement(
     options.contentType,
     options.language,
+    isShortQaInput(options.contentType, options.matchContext),
   );
   if (
     measureContentLength(options.narrative, lengthRequirement) <
@@ -669,6 +683,7 @@ function parseQaResponse(
     narrative: string;
     entityViolations?: string[];
     matchEvents?: AssembledContentInput["match_events"];
+    prompt: string;
     unsupportedTotals?: string[];
   },
 ): QaResult {
@@ -691,7 +706,14 @@ function parseQaResponse(
   const guarded = applyDeterministicQaGuards(
     {
       scores: parsed.scores,
-      issues: llmIssues,
+      issues: [
+        ...collectFactMismatchIssues(
+          parsed.factMismatches,
+          options.narrative,
+          options.prompt,
+        ),
+        ...llmIssues,
+      ],
       verdict: "retry",
     },
     {
@@ -744,6 +766,7 @@ export async function evaluateNarrativeQuality(options: {
     options.matchContext,
     hasEvents,
     playerStatNames,
+    isShortQaInput(options.contentType, options.matchContext),
   );
   let attempts = 0;
 
@@ -766,6 +789,7 @@ export async function evaluateNarrativeQuality(options: {
         matchContext: options.matchContext,
         matchEvents: options.matchEvents,
         narrative: options.narrative,
+        prompt,
         entityViolations: options.entityViolations,
         unsupportedTotals: options.unsupportedTotals,
       });

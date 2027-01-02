@@ -10,7 +10,7 @@ import type {
   SourcedFactInput,
 } from "@/lib/llm/types";
 
-export const PROMPT_VERSION = "qa@2.12.0";
+export const PROMPT_VERSION = "qa@2.13.0";
 
 export type TeamFormStats = {
   avg_points_against_last_5?: number | null;
@@ -216,8 +216,13 @@ export function buildQaContentPrompt(
   matchContext: QaMatchContext,
   hasEvents = false,
   playerStatNames: string[] = [],
+  shortInput = false,
 ): string {
-  const lengthRequirement = getContentLengthRequirement(contentType, language);
+  const lengthRequirement = getContentLengthRequirement(
+    contentType,
+    language,
+    shortInput,
+  );
   const unitLabel = lengthRequirement.unit === "words" ? " words" : "字";
   const minLength = lengthRequirement.min;
   const languageLabel = language === "en" ? "English" : "日本語";
@@ -504,7 +509,12 @@ export function buildQaContentPrompt(
     h2hBlock,
     lineupsBlock,
     eventsBlock,
-    'JSONのみで返答。スキーマ: {"scores":{"information_density":1-5,"japanese_quality":1-5,"factual_grounding":1-5,"tactical_depth":1-5},"issues":string[],"statedWinner":"home"|"away"|"unclear","statedPlayerStats":[{"playerName":string,"tries"?:number,"conversions"?:number,"penaltyGoals"?:number,"totalPoints"?:number}]}',
+    [
+      "## 事実の食い違い",
+      "本文の記述のうち、下の入力と両立しないものだけを factMismatches に入れること。特に、人数と「だけ・唯一」、「初」と「○季ぶり」、前半・後半と試合全体の本数、得点やプレーをした選手の名前、いつの試合かを確かめる。",
+      "claim には本文の該当部分を、evidence には食い違う入力の該当部分を、それぞれ一字も変えずに40字以内で写す。入力に書かれていないだけの記述は入れない。無ければ空配列にする。",
+    ].join("\n"),
+    'JSONのみで返答。スキーマ: {"scores":{"information_density":1-5,"japanese_quality":1-5,"factual_grounding":1-5,"tactical_depth":1-5},"issues":string[],"factMismatches":[{"claim":string,"evidence":string}],"statedWinner":"home"|"away"|"unclear","statedPlayerStats":[{"playerName":string,"tries"?:number,"conversions"?:number,"penaltyGoals"?:number,"totalPoints"?:number}]}',
     `本文: ${narrative}`,
   ].join("\n\n");
 }
