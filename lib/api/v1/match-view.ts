@@ -4,6 +4,7 @@ import { getTeamDisplayName } from "@/lib/format/team";
 import { getTeamColorOrNull } from "@/lib/format/team-identity";
 import {
   getTeamBadgeText,
+  getTeamKitOrNull,
   getTeamPosterName,
   resolveMatchKits,
 } from "@/lib/format/team-kit";
@@ -30,6 +31,16 @@ function mapKit(kit: ResolvedTeamKit): V1TeamKit {
   };
 }
 
+/** アプリは図の幅が狭いので、クラブは Web より短い長さから呼び名（栃木H など）にする。 */
+function posterName(team: MatchListItem["homeTeam"]): string {
+  const name = getTeamDisplayName(team);
+  const label = team.flagCode ? null : getTeamKitOrNull(team.slug)?.label;
+
+  return label && [...name].length > 7
+    ? label
+    : getTeamPosterName({ ...team, name });
+}
+
 function mapTeam(
   team: MatchListItem["homeTeam"],
   score: number | null,
@@ -43,7 +54,7 @@ function mapTeam(
     id: team.id ?? null,
     kit: mapKit(kit),
     name: team.name,
-    poster_name: getTeamPosterName({ ...team, name: getTeamDisplayName(team) }),
+    poster_name: posterName(team),
     score,
     short_code: team.shortCode,
     slug: team.slug,
