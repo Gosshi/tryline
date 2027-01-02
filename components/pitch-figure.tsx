@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 import { KitBadge } from "@/components/kit-badge";
 import { buildPitchShapes } from "@/lib/format/pitch-shapes";
 import { getTeamFlagSvg } from "@/lib/format/team-identity";
@@ -130,6 +132,13 @@ function TeamMark({
   );
 }
 
+/** 同じ内容で再描画されても中身を作り直さない。作り直すと動きが最初から始まる。 */
+function PitchShapes({ html }: { html: string }) {
+  const content = useMemo(() => ({ __html: html }), [html]);
+
+  return <g dangerouslySetInnerHTML={content} />;
+}
+
 /** 両チームの色・国旗か盾・ゴールポスト。名前は図の外にも必ず文字で置く。 */
 export function PitchFigure({
   away,
@@ -157,14 +166,12 @@ export function PitchFigure({
         key={layout}
         viewBox={`0 0 ${pitch.width} ${pitch.height}`}
       >
-        <g
-          dangerouslySetInnerHTML={{
-            __html: buildPitchShapes({
+        <PitchShapes
+          html={buildPitchShapes({
               ...pitch,
               ...kits,
               ballRadius: showBall ? pitch.ballRadius : undefined,
-            }),
-          }}
+            })}
         />
         <TeamMark
           kit={kits.home}
