@@ -1,10 +1,10 @@
+import { createModelTextResponse } from "@/lib/llm/claude-client";
 import {
   getContentLengthRequirement,
   isShortRecapInput,
   measureContentLength,
 } from "@/lib/llm/content-length";
 import { MODELS } from "@/lib/llm/models";
-import { createTextResponse } from "@/lib/llm/openai";
 import {
   buildGeneratePreviewPrompt,
   PROMPT_VERSION as PREVIEW_PROMPT_VERSION,
@@ -100,7 +100,8 @@ export async function generateNarrative(options: {
       ? buildEnglishNarrativePrompt(options)
       : buildJapaneseNarrativePrompt(options, promptVariant);
 
-  const response = await createTextResponse({
+  const response = await createModelTextResponse({
+    fallbackModel: MODELS.NARRATIVE_FALLBACK,
     model: options.model ?? MODELS.NARRATIVE,
     input: prompt,
   });
@@ -154,7 +155,8 @@ export async function reviseNarrativeLength(options: {
           currentLength,
         );
 
-  const response = await createTextResponse({
+  const response = await createModelTextResponse({
+    fallbackModel: MODELS.NARRATIVE_FALLBACK,
     model: options.model ?? MODELS.NARRATIVE,
     input: prompt,
   });

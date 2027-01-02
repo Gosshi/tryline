@@ -16,9 +16,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/llm/openai", () => ({
   createTextResponse: mocks.createTextResponse,
 }));
-vi.mock("@/lib/llm/qa-client", () => ({
-  createQaTextResponse: (request: object) =>
-    mocks.createTextResponse({ ...request, jsonMode: true }),
+vi.mock("@/lib/llm/claude-client", () => ({
+  createModelTextResponse: ({
+    fallbackModel: _,
+    ...request
+  }: {
+    fallbackModel: string;
+  }) => mocks.createTextResponse(request),
 }));
 vi.mock("@/lib/llm/stages/assemble", () => ({
   assembleMatchContentInput: mocks.assemble,
@@ -268,9 +272,11 @@ describe("stage A trial model routing through the real pipeline and stages", () 
     expect(mocks.upsert).not.toHaveBeenCalled();
   });
 
-  it("keeps the three production article and search model defaults unchanged", () => {
+  it("pins the production article, check and search models", () => {
     expect(MODELS.FAST).toBe("gpt-5.6-luna");
-    expect(MODELS.NARRATIVE).toBe("gpt-5.6-terra");
+    expect(MODELS.NARRATIVE).toBe("claude-opus-5-6");
+    expect(MODELS.NARRATIVE_FALLBACK).toBe("gpt-5.6-terra");
+    expect(MODELS.QA).toBe("claude-sonnet-5-6");
     expect(MODELS.WEB_SEARCH).toBe("gpt-5.6-terra");
   });
 });

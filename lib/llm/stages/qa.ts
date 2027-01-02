@@ -15,6 +15,7 @@ import {
 } from "@/lib/content/fabrication-guard";
 import { collectFactMismatchIssues } from "@/lib/content/fact-mismatch";
 import { TEAM_TOTAL_MISMATCH_ISSUE } from "@/lib/content/team-total-guard";
+import { createModelTextResponse } from "@/lib/llm/claude-client";
 import {
   CONTENT_LENGTH_ISSUE,
   getContentLengthRequirement,
@@ -28,7 +29,6 @@ import {
   type QaMatchContext,
   type TeamFormStats,
 } from "@/lib/llm/prompts/qa-content";
-import { createQaTextResponse } from "@/lib/llm/qa-client";
 import {
   buildPlayerStatsFromEvents,
   findActualPlayerStats,
@@ -774,7 +774,9 @@ export async function evaluateNarrativeQuality(options: {
   while (attempts < 2) {
     attempts += 1;
 
-    const response = await createQaTextResponse({
+    const response = await createModelTextResponse({
+      fallbackModel: MODELS.FAST,
+      jsonMode: true,
       model: options.model ?? MODELS.QA,
       input: prompt,
     });

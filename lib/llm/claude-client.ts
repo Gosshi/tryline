@@ -1,12 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 import { getServerEnv, hasConfiguredValue } from "@/lib/env";
-import { MODELS } from "@/lib/llm/models";
 import { createTextResponse } from "@/lib/llm/openai";
 
 import type { OpenAITextResponse } from "@/lib/llm/openai";
 
-// Thinking tokens count towards this limit, so leave room above the JSON.
+// Thinking tokens count towards this limit, so leave room above the answer.
 const MAX_TOKENS = 16_000;
 // The content routes stop at 300 seconds and may check an article twice.
 const TIMEOUT_MS = 90_000;
@@ -27,7 +26,7 @@ function getAnthropicClient(): Anthropic | null {
 function stripCodeFence(text: string): string {
   return text
     .trim()
-    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/^```\w*\s*/, "")
     .replace(/\s*```$/, "");
 }
 
@@ -60,33 +59,36 @@ async function createClaudeResponse(
   };
 }
 
-/** Runs the article check. A missing key or a Claude failure must not stop publishing. */
-export async function createQaTextResponse(options: {
+/**
+ * Calls Claude for `claude-` models and OpenAI for the rest. A missing key or a
+ * Claude failure must not stop publishing, so it falls back to `fallbackModel`.
+ */
+export async function createModelTextResponse(options: {
+  fallbackModel: string;
   input: string;
+  jsonMode?: boolean;
   model: string;
 }): Promise<OpenAITextResponse> {
-  if (!options.model.startsWith("claude-")) {
-    return createTextResponse({ ...options, jsonMode: true });
-  }
+  const { fallbackModel, ...request } = options;
+  if (!request.model.startsWith("claude-")) return createTextResponse(request);
 
   const client = getAnthropicClient();
   if (client) {
     try {
-      return await createClaudeResponse(client, options);
+      return await createClaudeResponse(client, request);
     } catch (error) {
       // Log the class and status only: the error body can echo the request.
-      console.error("[qa] Claude check failed; using the fallback model", {
+      console.error("[llm] Claude failed; using the fallback model", {
+        fallbackModel,
         name: error instanceof Error ? error.name : "unknown",
         status: error instanceof Anthropic.APIError ? error.status : undefined,
       });
     }
   } else {
-    console.warn("[qa] ANTHROPIC_API_KEY is not set; using the fallback model");
+    console.warn(
+      "[llm] ANTHROPIC_API_KEY is not set; using the fallback model",
+    );
   }
 
-  return createTextResponse({
-    input: options.input,
-    jsonMode: true,
-    model: MODELS.FAST,
-  });
+  return createTextResponse({ ...request, model: fallbackModel });
 }

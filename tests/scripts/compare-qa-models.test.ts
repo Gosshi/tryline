@@ -19,9 +19,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/llm/openai", () => ({
   createTextResponse: mocks.createTextResponse,
 }));
-vi.mock("@/lib/llm/qa-client", () => ({
-  createQaTextResponse: (request: object) =>
-    mocks.createTextResponse({ ...request, jsonMode: true }),
+vi.mock("@/lib/llm/claude-client", () => ({
+  createModelTextResponse: ({
+    fallbackModel: _,
+    ...request
+  }: {
+    fallbackModel: string;
+  }) => mocks.createTextResponse(request),
 }));
 vi.mock("@/lib/llm/stages/assemble", () => ({
   assembleMatchContentInput: mocks.assemble,

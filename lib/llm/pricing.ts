@@ -1,4 +1,8 @@
 export const MODEL_PRICING_USD_PER_1M_TOKENS = {
+  "claude-opus-5-6": {
+    input: 4,
+    output: 20,
+  },
   "claude-sonnet-5-6": {
     input: 2,
     output: 10,
@@ -38,6 +42,7 @@ export const MODEL_PRICING_USD_PER_1M_TOKENS = {
 } as const;
 
 const PRICEABLE_MODELS = [
+  "claude-opus-5-6",
   "claude-sonnet-5-6",
   "gpt-5.6-sol",
   "gpt-6-astra",

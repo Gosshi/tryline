@@ -31,7 +31,7 @@ const forbidden = [
 describe("variant B prompt builders", () => {
   it("uses B2 versions and the revised evidence, people and editorial guidance", () => {
     expect(PREVIEW_B_VERSION).toBe("preview-b@0.2.0");
-    expect(RECAP_B_VERSION).toBe("recap@5.0.0");
+    expect(RECAP_B_VERSION).toBe("recap@5.1.0");
     expect(COMMON_B_PROMPT).toContain(
       "戦術ポイントは論点の候補で、誤りを含むことがあります。",
     );
@@ -44,28 +44,22 @@ describe("variant B prompt builders", () => {
     expect(COMMON_B_PROMPT).toContain(
       "選手名を増やすために、チーム全体の評価や発言を特定の選手の功績へ割り振りません。",
     );
-    expect(COMMON_B_PROMPT).toContain("【問いと段落】");
+    expect(COMMON_B_PROMPT).toContain("【中心と段落】");
     expect(COMMON_B_PROMPT).toContain("【時間と点差】");
     expect(COMMON_B_PROMPT).toContain(
       "比較範囲の断り（対象期間、相手の違い、予測ではないこと）は、その比較を初めて示す箇所で一度だけ書きます。",
     );
   });
 
-  it("includes the paid-section role in recap and omits the old length target", () => {
+  it("centres the recap on one event and sizes it by the material", () => {
     const prompt = buildGenerateRecapBPrompt(
       cases.recap_events_only.assembled,
       tacticalPoints,
       [],
     );
-    expect(prompt).toContain("【有料部分の役割】");
-    expect(prompt).toContain("本文全体の半分以上をこの節に充てます。");
-    expect(prompt).toContain(
-      "無料の節で書いた経過を開始時刻から語り直しません。",
-    );
-    expect(prompt).toContain("目安は300～400字");
-    expect(prompt).toContain(
-      "全体は1,400～1,800字を目安とし、その半分以上を # ターニングポイント に充てます。",
-    );
+    expect(prompt).toContain("【何を中心に書くか】");
+    expect(prompt).toContain("得点者の名前を必ず書きます");
+    expect(prompt).toContain("全体は800～1,100字を目安とします。");
     expect(prompt).not.toContain("1,200～1,600字");
   });
 

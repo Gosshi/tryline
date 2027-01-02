@@ -249,7 +249,7 @@ describe("generateMatchContent published preservation", () => {
           : 1_500
         : language === "en"
           ? 600
-          : 1_200;
+          : 700;
     expect(notifyMock.notifyContentRejected).toHaveBeenCalledWith(
       "match-1",
       contentType,

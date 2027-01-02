@@ -25,8 +25,8 @@ vi.mock("@/lib/llm/openai", () => ({
   createTextResponse: mocks.createTextResponse,
 }));
 
+import { createModelTextResponse } from "@/lib/llm/claude-client";
 import { MODELS } from "@/lib/llm/models";
-import { createQaTextResponse } from "@/lib/llm/qa-client";
 
 const message = (text: string, stop_reason = "end_turn") => ({
   content: [{ type: "thinking" }, { text, type: "text" }],
@@ -35,7 +35,7 @@ const message = (text: string, stop_reason = "end_turn") => ({
   usage: { input_tokens: 10, output_tokens: 5 },
 });
 
-describe("createQaTextResponse", () => {
+describe("createModelTextResponse", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -48,7 +48,12 @@ describe("createQaTextResponse", () => {
     mocks.create.mockResolvedValue(message('```json\n{"a":1}\n```'));
 
     await expect(
-      createQaTextResponse({ input: "check", model: MODELS.QA }),
+      createModelTextResponse({
+        fallbackModel: MODELS.FAST,
+        input: "check",
+        jsonMode: true,
+        model: MODELS.QA,
+      }),
     ).resolves.toEqual({
       model: MODELS.QA,
       text: '{"a":1}',
@@ -71,7 +76,12 @@ describe("createQaTextResponse", () => {
   ])("uses the fallback model when %s", async (_, arrange) => {
     arrange();
 
-    await createQaTextResponse({ input: "check", model: MODELS.QA });
+    await createModelTextResponse({
+      fallbackModel: MODELS.FAST,
+      input: "check",
+      jsonMode: true,
+      model: MODELS.QA,
+    });
 
     expect(mocks.createTextResponse).toHaveBeenCalledWith({
       input: "check",
