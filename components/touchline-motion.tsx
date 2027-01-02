@@ -107,7 +107,7 @@ export function TouchlineMotion({
 }: {
   children: ReactNode;
   className?: string;
-  page: "calendar" | "home" | "match" | "round" | "season";
+  page: "calendar" | "h2h" | "home" | "match" | "round" | "season";
 }) {
   const ref = useRef<HTMLElement>(null);
   const seen = useRef(new WeakSet<Element>());
@@ -168,8 +168,10 @@ export function TouchlineMotion({
           seen.current.add(node);
           observer.unobserve(node);
           if (reduced.matches) continue;
-          const isMatchRow = node.hasAttribute("data-match-layout");
-          if (isMatchRow) {
+          const isStaggered =
+            node.hasAttribute("data-match-layout") ||
+            node.dataset.tlMotion === "bar";
+          if (isStaggered) {
             // 同時に画面へ入った行を上から順に動かす。
             node.style.setProperty(
               "--tl-delay",
@@ -182,7 +184,7 @@ export function TouchlineMotion({
           // an animation is cancelled or the document becomes inactive.
           active.set(
             node,
-            setTimeout(() => finish(node), isMatchRow ? 1400 : 600),
+            setTimeout(() => finish(node), isStaggered ? 1400 : 600),
           );
         }
       },
