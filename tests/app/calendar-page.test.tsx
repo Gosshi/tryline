@@ -259,9 +259,8 @@ describe("/calendar page", () => {
 
     render(await CalendarPage({}));
 
-    expect(
-      screen.getByText(/今週は試合がありません。次は7月18日\(土\)です。/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("今週は試合がありません。")).toBeInTheDocument();
+    expect(screen.getByText("次は7月18日(土)です。")).toBeInTheDocument();
     expect(screen.getByText("19:00")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "日本 対 フランス の試合ページ" }),
@@ -529,6 +528,30 @@ describe("/calendar page", () => {
     render(await CalendarPage({}));
 
     expect(screen.queryByText("注目の試合")).not.toBeInTheDocument();
+  });
+
+  it("features the next match once the focus match has been played", async () => {
+    matchQueryMock.getMatchesInRange.mockResolvedValue([
+      createCalendarMatch({
+        awayScore: 19,
+        homeScore: 24,
+        kickoffAt: "2026-07-07T10:00:00.000Z",
+        status: "finished",
+      }),
+      createCalendarMatch({
+        awayTeam: { name: "Wales", shortCode: "WAL", slug: "wales" },
+        homeTeam: { name: "Italy", shortCode: "ITA", slug: "italy" },
+        id: "upcoming",
+        kickoffAt: "2026-07-11T10:00:00.000Z",
+      }),
+    ]);
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+
+    expect(
+      screen.getByRole("link", { name: "イタリア 対 ウェールズ の試合ページ" }),
+    ).toHaveAttribute("href", "/matches/upcoming");
   });
 
   it("filters the strip and the list when competitions overlap", async () => {

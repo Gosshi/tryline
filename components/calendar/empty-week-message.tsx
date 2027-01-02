@@ -30,11 +30,15 @@ export function EmptyWeekMessage({
 
   return (
     <div className="mt-5">
-      <p className="text-balance border border-[var(--color-rule)] bg-card p-4 font-bold">
-        {isCurrentWeek ? "今週は" : "この週は"}試合がありません。
-        {nextMatch
-          ? `次は${formatKickoffPoster(nextMatch.kickoffAt).date}です。`
-          : "大会ページから過去シーズンの試合を確認できます。"}
+      <p className="border border-[var(--color-rule)] bg-card p-4 font-bold">
+        <span className="inline-block">
+          {`${isCurrentWeek ? "今週は" : "この週は"}試合がありません。`}
+        </span>
+        <span className="inline-block">
+          {nextMatch
+            ? `次は${formatKickoffPoster(nextMatch.kickoffAt).date}です。`
+            : "大会ページから過去シーズンの試合を確認できます。"}
+        </span>
       </p>
       {nextMatch && (
         <CalendarPoster
