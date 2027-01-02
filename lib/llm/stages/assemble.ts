@@ -33,6 +33,31 @@ function average(values: number[]) {
   );
 }
 
+const SAME_FIXTURE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The same fixture can be stored twice when the source changes its page id.
+ * Keeps the first row for a pair of teams within a day, whichever side is home.
+ */
+export function dedupeSameFixture<
+  T extends { kickoff_at: string; home_team_id: string; away_team_id: string },
+>(matches: T[]): T[] {
+  const kept: T[] = [];
+  for (const match of matches) {
+    const duplicate = kept.some(
+      (other) =>
+        ((other.home_team_id === match.home_team_id &&
+          other.away_team_id === match.away_team_id) ||
+          (other.home_team_id === match.away_team_id &&
+            other.away_team_id === match.home_team_id)) &&
+        Math.abs(Date.parse(other.kickoff_at) - Date.parse(match.kickoff_at)) <
+          SAME_FIXTURE_WINDOW_MS,
+    );
+    if (!duplicate) kept.push(match);
+  }
+  return kept;
+}
+
 export function computeTeamFormStats(
   recent: Array<{
     home_team_name: string;
@@ -907,7 +932,7 @@ export async function assembleMatchContentInput(
       )
     : "";
 
-  const { data: recentMatches, error: recentError } = await db
+  const { data: recentRows, error: recentError } = await db
     .from("matches")
     .select(
       `
@@ -933,8 +958,9 @@ export async function assembleMatchContentInput(
   if (recentError) {
     throw recentError;
   }
+  const recentMatches = dedupeSameFixture(recentRows ?? []);
 
-  const homeRecent = (recentMatches ?? [])
+  const homeRecent = recentMatches
     .filter(
       (item) =>
         item.home_team_id === homeTeamId || item.away_team_id === homeTeamId,
@@ -966,7 +992,7 @@ export async function assembleMatchContentInput(
       status: item.status,
     }));
 
-  const awayRecent = (recentMatches ?? [])
+  const awayRecent = recentMatches
     .filter(
       (item) =>
         item.home_team_id === awayTeamId || item.away_team_id === awayTeamId,
@@ -998,7 +1024,7 @@ export async function assembleMatchContentInput(
       status: item.status,
     }));
 
-  const h2hLast5 = (recentMatches ?? [])
+  const h2hLast5 = recentMatches
     .filter(
       (item) =>
         (item.home_team_id === homeTeamId &&

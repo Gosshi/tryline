@@ -13,6 +13,7 @@ import {
   ROSTER_ENUMERATION_ISSUE,
   WINNER_MISMATCH_ISSUE,
 } from "@/lib/content/fabrication-guard";
+import { TEAM_TOTAL_MISMATCH_ISSUE } from "@/lib/content/team-total-guard";
 import {
   CONTENT_LENGTH_ISSUE,
   getContentLengthRequirement,
@@ -77,6 +78,7 @@ const DETERMINISTIC_QA_GUARD_ISSUES = new Set([
   INVALID_MATCH_DURATION_ISSUE,
   PLAYER_STAT_MISMATCH_ISSUE,
   ROSTER_ENUMERATION_ISSUE,
+  TEAM_TOTAL_MISMATCH_ISSUE,
   UNGROUNDED_ENTITY_ISSUE,
   UNGROUNDED_PLAYER_REFERENCE_ISSUE,
   UNSUPPORTED_STATISTIC_ISSUE,
@@ -123,7 +125,8 @@ export function isFactualGroundingHardBlock(result: QaResult): boolean {
     result.issues.includes(UNSUPPORTED_STATISTIC_ISSUE) ||
     result.issues.includes(CONTRADICTED_ZERO_STAT_CLAIM_ISSUE) ||
     result.issues.includes(PLAYER_STAT_MISMATCH_ISSUE) ||
-    result.issues.includes(WINNER_MISMATCH_ISSUE)
+    result.issues.includes(WINNER_MISMATCH_ISSUE) ||
+    result.issues.includes(TEAM_TOTAL_MISMATCH_ISSUE)
   );
 }
 
@@ -321,18 +324,17 @@ function parseStatedPlayerStats(value: unknown): StatedPlayerStatClaim[] {
   });
 }
 
-function playerStatClaimMatchesActual(
+// A claim can cover part of the match ("この区間で2本"), so a smaller number is
+// not an error. Only a number above the match total is impossible.
+function playerStatClaimIsPossible(
   claim: StatedPlayerStatClaim,
   actual: ActualPlayerStats,
 ) {
   return (
-    (claim.tries === undefined || claim.tries === actual.tries) &&
-    (claim.conversions === undefined ||
-      claim.conversions === actual.conversions) &&
-    (claim.penaltyGoals === undefined ||
-      claim.penaltyGoals === actual.penaltyGoals) &&
-    (claim.totalPoints === undefined ||
-      claim.totalPoints === actual.totalPoints)
+    (claim.tries ?? 0) <= actual.tries &&
+    (claim.conversions ?? 0) <= actual.conversions &&
+    (claim.penaltyGoals ?? 0) <= actual.penaltyGoals &&
+    (claim.totalPoints ?? 0) <= actual.totalPoints
   );
 }
 
@@ -407,6 +409,7 @@ function applyDeterministicQaGuards(
     entityViolations?: string[];
     matchEvents?: AssembledContentInput["match_events"];
     statedPlayerStats?: StatedPlayerStatClaim[];
+    unsupportedTotals?: string[];
     statedWinner?: StatedWinner | null;
   },
 ): QaResult {
@@ -465,8 +468,8 @@ function applyDeterministicQaGuards(
       );
 
       return kickerUnknown
-        ? claim.tries !== undefined && claim.tries !== actual.tries
-        : !playerStatClaimMatchesActual(claim, actual);
+        ? (claim.tries ?? 0) > actual.tries
+        : !playerStatClaimIsPossible(claim, actual);
     });
 
     if (hasMismatch) {
@@ -485,6 +488,20 @@ function applyDeterministicQaGuards(
     guarded = {
       ...guarded,
       issues: appendIssue(guarded.issues, UNGROUNDED_ENTITY_ISSUE),
+      scores: {
+        ...guarded.scores,
+        factual_grounding: 1,
+      },
+    };
+  }
+
+  if ((options.unsupportedTotals ?? []).length > 0) {
+    guarded = {
+      ...guarded,
+      issues: appendIssue(
+        appendIssue(guarded.issues, TEAM_TOTAL_MISMATCH_ISSUE),
+        `試合データに無い数値: ${options.unsupportedTotals!.join("、")}`,
+      ),
       scores: {
         ...guarded.scores,
         factual_grounding: 1,
@@ -652,6 +669,7 @@ function parseQaResponse(
     narrative: string;
     entityViolations?: string[];
     matchEvents?: AssembledContentInput["match_events"];
+    unsupportedTotals?: string[];
   },
 ): QaResult {
   const parsed = JSON.parse(jsonText) as ParsedQaResponse;
@@ -709,6 +727,7 @@ export async function evaluateNarrativeQuality(options: {
   narrative: string;
   retryCount: number;
   model?: string;
+  unsupportedTotals?: string[];
 }): Promise<QaStageResponse> {
   const hasEvents = options.hasEvents ?? false;
   const hasConfirmedSourcedFactLineup =
@@ -748,6 +767,7 @@ export async function evaluateNarrativeQuality(options: {
         matchEvents: options.matchEvents,
         narrative: options.narrative,
         entityViolations: options.entityViolations,
+        unsupportedTotals: options.unsupportedTotals,
       });
 
       return {

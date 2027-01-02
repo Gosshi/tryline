@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { computeTeamFormStats } from "@/lib/llm/stages/assemble";
+import {
+  computeTeamFormStats,
+  dedupeSameFixture,
+} from "@/lib/llm/stages/assemble";
 
 function form(scores: Array<[number, number]>) {
   return scores.map(([home_score, away_score]) => ({
@@ -60,5 +63,29 @@ describe("computeTeamFormStats", () => {
       games_counted: 0,
       current_streak: null,
     });
+  });
+});
+
+describe("dedupeSameFixture", () => {
+  const match = (id: string, home: string, away: string, kickoff: string) => ({
+    id,
+    home_team_id: home,
+    away_team_id: away,
+    kickoff_at: kickoff,
+  });
+
+  it("counts a fixture stored twice once, even with the sides swapped", () => {
+    const rows = [
+      match("a", "italy", "fiji", "2026-11-28T14:40:00Z"),
+      match("b", "fiji", "italy", "2026-11-28T14:40:00Z"),
+      match("c", "italy", "fiji", "2026-11-21T14:40:00Z"),
+      match("d", "italy", "wales", "2026-11-28T18:00:00Z"),
+    ];
+
+    expect(dedupeSameFixture(rows).map((row) => row.id)).toEqual([
+      "a",
+      "c",
+      "d",
+    ]);
   });
 });

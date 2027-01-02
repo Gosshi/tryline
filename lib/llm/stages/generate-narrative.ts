@@ -79,6 +79,7 @@ export async function generateNarrative(options: {
   additionalSignals: AdditionalSignal[];
   attempt: number;
   entityViolationSurfaces?: string[];
+  qaFeedback?: string[];
   language?: ContentLanguage;
   model?: string;
   promptVariant?: "A" | "B";
@@ -172,11 +173,16 @@ export function buildJapaneseNarrativePrompt(
   contentType: ContentType;
   additionalSignals: AdditionalSignal[];
   entityViolationSurfaces?: string[];
+  qaFeedback?: string[];
   },
   promptVariant: "A" | "B" = "A",
 ) {
+  const feedback = [
+    buildEntityViolationFeedbackBlock(options.entityViolationSurfaces, "ja"),
+    buildQaFeedbackBlock(options.qaFeedback),
+  ].filter(Boolean);
   if (promptVariant === "B") {
-    return options.contentType === "preview"
+    const prompt = options.contentType === "preview"
       ? buildGeneratePreviewBPrompt(
           options.assembled,
           options.tacticalPoints,
@@ -187,6 +193,7 @@ export function buildJapaneseNarrativePrompt(
           options.tacticalPoints,
           options.additionalSignals,
         );
+    return [prompt, ...feedback].join("\n\n");
   }
   const basePrompt =
     options.contentType === "preview"
@@ -215,11 +222,23 @@ export function buildJapaneseNarrativePrompt(
 
   return [
     firstSectionInstruction,
-    buildEntityViolationFeedbackBlock(options.entityViolationSurfaces, "ja"),
+    ...feedback,
     basePrompt,
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+function buildQaFeedbackBlock(issues: string[] | undefined) {
+  const unique = [...new Set(issues ?? [])].filter(Boolean);
+  if (unique.length === 0) {
+    return "";
+  }
+
+  return [
+    "前回の原稿には次の指摘がありました。指摘ごとに試合データと sourced_facts で確かめ、誤りなら直すか削ってください。指摘のほうが誤りなら、正しい記述を残してください。指摘の存在には本文で触れません。",
+    ...unique.map((issue) => `- ${issue}`),
+  ].join("\n");
 }
 
 function buildEntityViolationFeedbackBlock(

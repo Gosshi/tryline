@@ -36,7 +36,7 @@ const RUGBY_POSITION_PATTERN =
 const PLAYER_WITH_POSITION_PATTERN =
   /[一-龥々ァ-ヶーA-Za-z][一-龥々ァ-ヶーA-Za-z・\s]{1,30}[（(]\s*(?:プロップ|フッカー|ロック|フランカー|ナンバー8|スクラムハーフ|フライハーフ|センター|ウイング|フルバック|PR|HO|LO|FL|No\.?\s*8|SH|SO|CTB|WTB|FB)\s*[）)]/;
 const LINEUP_FACT_PATTERN =
-  /先発|リザーブ|スタメン|出場メンバー|starting XV|replacements/i;
+  /先発|起用|リザーブ|スタメン|出場メンバー|starting XV|replacements/i;
 const PERSON_LIKE_NAME_PATTERN =
   /[一-龥々ぁ-んァ-ヶー]{2,}|[A-Z][a-z]+(?:[ -][A-Z][a-z]+)+/;
 const NUMBERED_PLAYER_NAME_PATTERN =

@@ -717,6 +717,35 @@ describe("evaluateNarrativeQuality", () => {
     expect(wrongTry.result.issues).toContain(PLAYER_STAT_MISMATCH_ISSUE);
   });
 
+  it("accepts a player count that covers only part of the match", async () => {
+    openAIMock.createTextResponse.mockResolvedValueOnce({
+      text: JSON.stringify({ scores: passingScores, issues: [], statedPlayerStats: [{ playerName: "Test Kicker", conversions: 1 }] }),
+      model: "gpt-4o-mini-2024-07-18",
+      usage: { inputTokens: 10, outputTokens: 10 },
+    });
+    const kick = (minute: number) => ({ is_penalty_try: false, minute, player_name: "Test Kicker", team_name: "Home", type: "conversion" });
+    const result = await evaluateNarrativeQuality({
+      contentType: "recap", hasEvents: true,
+      matchContext: { awayScore: 0, awayTeam: "Away", homeScore: 14, homeTeam: "Home" },
+      matchEvents: [kick(11), kick(60)], narrative: recapWithTurningPoint, retryCount: 0,
+    });
+    expect(result.result.issues).not.toContain(PLAYER_STAT_MISMATCH_ISSUE);
+  });
+
+  it("sends a draft back when a team total is not in the match data", async () => {
+    openAIMock.createTextResponse.mockResolvedValueOnce({
+      text: JSON.stringify({ scores: passingScores, issues: [] }),
+      model: "gpt-4o-mini-2024-07-18",
+      usage: { inputTokens: 10, outputTokens: 10 },
+    });
+    const result = await evaluateNarrativeQuality({
+      contentType: "preview", matchContext, narrative: longJaPreview, retryCount: 0,
+      unsupportedTotals: ["236得点"],
+    });
+    expect(result.result.verdict).toBe("retry");
+    expect(result.result.issues).toContain("試合データに無い数値: 236得点");
+  });
+
   it("still checks kick claims when all team kickers are named", async () => {
     openAIMock.createTextResponse.mockResolvedValueOnce({
       text: JSON.stringify({ scores: passingScores, issues: [], statedPlayerStats: [{ playerName: "Test Kicker", conversions: 1 }] }),

@@ -30,7 +30,7 @@ const assembled = {
   injuries: { home: [], away: [] },
   key_stats: {
     home: {
-      avg_points_for_last_5: null,
+      avg_points_for_last_5: 31,
       avg_points_against_last_5: null,
       avg_score_diff_last_5: null,
       result_streak: null, games_counted: 0, wins: 0, losses: 0, draws: 0, current_streak: null,
@@ -38,7 +38,7 @@ const assembled = {
     },
     away: {
       avg_points_for_last_5: null,
-      avg_points_against_last_5: null,
+      avg_points_against_last_5: 17,
       avg_score_diff_last_5: null,
       result_streak: null, games_counted: 0, wins: 0, losses: 0, draws: 0, current_streak: null,
       win_rate_last_5: null,
@@ -52,7 +52,14 @@ const assembled = {
   score_timeline: null,
   derived_stats: null,
   team_stats: null,
-  sourced_facts: [],
+  sourced_facts: [
+    {
+      fact: "ホームは前節の終盤10分で10得点、キックリターンから2トライ。アウェイは後半70分以降に2失点。",
+      source_url: "https://example.com/report",
+      source_domain: "example.com",
+      confidence: "high" as const,
+    },
+  ],
 };
 
 const tacticalPoints = [
@@ -185,9 +192,21 @@ describe("extractTacticalPoints", () => {
     );
   });
 
-  it("trims large event and standings inputs before building the prompt", async () => {
+  it("keeps 40 events and only the two teams' standings rows", async () => {
+    const team = (name: string) => ({
+      id: name,
+      name,
+      english_name: null,
+      short_code: null,
+      country: "",
+    });
     const largeInput = {
       ...assembled,
+      match: {
+        ...assembled.match,
+        away_team: team("Team 9"),
+        home_team: team("Team 2"),
+      },
       competition_standings: Array.from({ length: 12 }, (_, index) => ({
         bonus_points_losing: 0,
         bonus_points_try: 0,
@@ -223,7 +242,34 @@ describe("extractTacticalPoints", () => {
     const call = openAIMock.createTextResponse.mock.calls[0]?.[0];
     expect(call?.input).toContain("Player 40");
     expect(call?.input).not.toContain("Player 41");
-    expect(call?.input).toContain("Team 10");
-    expect(call?.input).not.toContain("Team 11");
+    expect(call?.input).toContain('"team_name":"Team 2"');
+    expect(call?.input).toContain('"team_name":"Team 9"');
+    expect(call?.input).not.toContain('"team_name":"Team 1"');
+    expect(call?.input).toContain('"points_diff":60');
+  });
+
+  it("drops a point whose total belongs to another team", async () => {
+    openAIMock.createTextResponse.mockResolvedValueOnce({
+      text: JSON.stringify({
+        tactical_points: [
+          ...tacticalPoints,
+          {
+            away_situation: "大会6試合で20トライ",
+            home_situation: "大会6試合で32トライ、得点236",
+            match_impact: "high",
+            matchup_implication: "トライで得点を伸ばす",
+            tactical_dimension: "トライ創出の対比",
+          },
+        ],
+      }),
+      model: "gpt-4o-mini-2024-07-18",
+      usage: { inputTokens: 3000, outputTokens: 500 },
+    });
+
+    const result = await extractTacticalPoints(assembled);
+
+    expect(
+      result.result.tactical_points.map((point) => point.tactical_dimension),
+    ).toEqual(tacticalPoints.map((point) => point.tactical_dimension));
   });
 });
