@@ -2,7 +2,13 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +24,9 @@ const standingsQueryMock = vi.hoisted(() => ({
 const competitionQueryMock = vi.hoisted(() => ({
   listCompetitionScheduleCoverage: vi.fn(),
 }));
+const broadcastMock = vi.hoisted(() => ({
+  getMatchBroadcastsForMatches: vi.fn(),
+}));
 const authMock = vi.hoisted(() => ({
   getUser: vi.fn(),
 }));
@@ -27,6 +36,7 @@ const spoilerGuardMock = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth/server", () => authMock);
 vi.mock("@/lib/db/queries/competitions", () => competitionQueryMock);
+vi.mock("@/lib/db/queries/match-broadcasts", () => broadcastMock);
 vi.mock("@/lib/db/queries/matches", () => matchQueryMock);
 vi.mock("@/lib/db/queries/spoiler-guard", () => spoilerGuardMock);
 vi.mock("@/lib/db/queries/standings", () => standingsQueryMock);
@@ -93,6 +103,7 @@ describe("/calendar page", () => {
     vi.setSystemTime(new Date("2026-07-08T03:00:00.000Z"));
     matchQueryMock.getMatchesInRange.mockResolvedValue([]);
     matchQueryMock.getNextUpcomingMatch.mockResolvedValue(null);
+    broadcastMock.getMatchBroadcastsForMatches.mockResolvedValue(new Map());
     authMock.getUser.mockResolvedValue(null);
     spoilerGuardMock.getSpoilerGuardEnabledForUser.mockResolvedValue(false);
     standingsQueryMock.getStandingPositionLookupForCompetitions.mockResolvedValue(
@@ -190,21 +201,20 @@ describe("/calendar page", () => {
     render(await CalendarPage({}));
 
     expect(
-      screen.getByRole("heading", { name: "今週の試合カレンダー" }),
+      screen.getByRole("heading", { level: 1, name: "今週の試合" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("7月6日 - 12日 JST")).toBeInTheDocument();
+    expect(screen.getByText("7/6 – 7/12")).toBeInTheDocument();
     expect(matchQueryMock.getMatchesInRange).toHaveBeenCalledWith(
       "2026-07-05T15:00:00.000Z",
       "2026-07-12T15:00:00.000Z",
     );
-    expect(screen.getByRole("link", { name: "前週" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "← 前の週" })).toHaveAttribute(
       "href",
       "/calendar?week=2026-06-29",
     );
-    expect(screen.getByRole("link", { name: "今週" })).toHaveAttribute(
-      "href",
-      "/calendar",
-    );
+    expect(
+      screen.queryByRole("link", { name: "今週へ" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "iPhone・Mac" })).toHaveAttribute(
       "href",
       "webcal://www.trylinerugby.com/api/calendar/team-japan.ics",
@@ -227,9 +237,7 @@ describe("/calendar page", () => {
       screen.getByRole("button", { name: "無料で今週のまとめを受け取る" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("大会別に見る")).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/この週に表示できる試合はありません/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/今週は試合がありません/)).toBeInTheDocument();
   });
 
   it("keeps the current message on an empty week without an upcoming match", async () => {
@@ -240,9 +248,7 @@ describe("/calendar page", () => {
     expect(
       screen.getByText(/大会ページから過去シーズンの試合を確認できます/),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "次の試合" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/次の試合/)).not.toBeInTheDocument();
   });
 
   it("points an empty week to the next match and its week", async () => {
@@ -254,17 +260,14 @@ describe("/calendar page", () => {
     render(await CalendarPage({}));
 
     expect(
-      screen.getByRole("heading", { name: "次の試合" }),
+      screen.getByText(/今週は試合がありません。次は7月18日\(土\)です。/),
     ).toBeInTheDocument();
-    expect(screen.getByText("7/18 (土) 19:00 JST")).toBeInTheDocument();
+    expect(screen.getByText("19:00")).toBeInTheDocument();
     expect(
-      screen.getByText("ネーションズチャンピオンシップ 2026"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Japan 対 France" }),
+      screen.getByRole("link", { name: "日本 対 フランス の試合ページ" }),
     ).toHaveAttribute("href", "/matches/next-match");
     expect(
-      screen.getByRole("link", { name: "7月13日 - 19日 JST の試合を見る" }),
+      screen.getByRole("link", { name: "来週の試合を見る →" }),
     ).toHaveAttribute("href", "/calendar?week=2026-07-13");
   });
 
@@ -276,7 +279,7 @@ describe("/calendar page", () => {
 
     render(await CalendarPage({}));
 
-    expect(screen.getByText("7/18 (土) 時刻未定")).toBeInTheDocument();
+    expect(screen.getByText("時刻未定")).toBeInTheDocument();
     expect(screen.queryByText(/19:00/)).not.toBeInTheDocument();
   });
 
@@ -294,10 +297,10 @@ describe("/calendar page", () => {
       render(await CalendarPage({}));
 
       expect(
-        screen.getByRole("link", { name: "Japan 対 France" }),
+        screen.getByRole("link", { name: "日本 対 フランス の試合ページ" }),
       ).toBeInTheDocument();
       expect(
-        screen.queryAllByRole("link", { name: /の試合を見る$/ }),
+        screen.queryAllByRole("link", { name: /の試合を見る →$/ }),
       ).toHaveLength(linked ? 1 : 0);
     },
   );
@@ -309,37 +312,31 @@ describe("/calendar page", () => {
     render(await CalendarPage({}));
 
     expect(matchQueryMock.getNextUpcomingMatch).not.toHaveBeenCalled();
-    expect(
-      screen.queryByRole("heading", { name: "次の試合" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/次の試合/)).not.toBeInTheDocument();
   });
 
-  it("places the calendar description and CTAs after the weekly schedule", async () => {
+  it("places the calendar subscription after the weekly schedule", async () => {
     const { default: CalendarPage } = await import("@/app/calendar/page");
 
     render(await CalendarPage({}));
 
-    const schedule = screen.getByText(/この週に表示できる試合はありません/);
-    const description = screen.getByText(/月曜 00:00 JST から翌月曜/);
+    const schedule = screen.getByText(/今週は試合がありません/);
     const calendarSubscription = screen.getByRole("heading", {
-      name: "日本代表の試合を、自分のカレンダーに自動で入れる",
+      name: "試合を自分のカレンダーに入れる",
     });
 
-    expect(
-      schedule.compareDocumentPosition(description) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).not.toBe(0);
     expect(
       schedule.compareDocumentPosition(calendarSubscription) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0);
   });
 
-  it("keeps scores in SSR independently of notification settings while retaining desktop and mobile match links", async () => {
+  it("keeps scores in SSR independently of notification settings with one match link", async () => {
     authMock.getUser.mockResolvedValue({ id: "signed-in-user" });
     spoilerGuardMock.getSpoilerGuardEnabledForUser.mockResolvedValue(true);
     matchQueryMock.getMatchesInRange.mockResolvedValue([
       createCalendarMatch({
+        kickoffAt: "2026-07-07T10:00:00.000Z",
         id: "finished-match",
         homeScore: 24,
         awayScore: 19,
@@ -348,12 +345,12 @@ describe("/calendar page", () => {
     ]);
     const { default: CalendarPage } = await import("@/app/calendar/page");
     const html = renderToStaticMarkup(await CalendarPage({}));
-    expect(spoilerGuardMock.getSpoilerGuardEnabledForUser).not.toHaveBeenCalled();
-    expect(html).toContain("24–19");
-    expect(html.match(/href="\/matches\/finished-match"/g)).toHaveLength(2);
-    expect(html.match(/タップして結果を見る/g)?.length).toBeGreaterThanOrEqual(
-      2,
-    );
+    expect(
+      spoilerGuardMock.getSpoilerGuardEnabledForUser,
+    ).not.toHaveBeenCalled();
+    expect(html).toContain("日本 24 - 19 フランス");
+    expect(html.match(/href="\/matches\/finished-match"/g)).toHaveLength(1);
+    expect(html).toContain("data-spoiler-reveal");
     expect(html).toContain("National Stadium");
   });
 
@@ -366,7 +363,9 @@ describe("/calendar page", () => {
       }),
     );
 
-    expect(screen.getByText("7月13日 - 19日 JST")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "来週の試合" }),
+    ).toBeInTheDocument();
     expect(matchQueryMock.getMatchesInRange).toHaveBeenCalledWith(
       "2026-07-12T15:00:00.000Z",
       "2026-07-19T15:00:00.000Z",
@@ -473,10 +472,147 @@ describe("/calendar page", () => {
       }),
     );
 
-    expect(screen.getByText("7月6日 - 12日 JST")).toBeInTheDocument();
+    expect(screen.getByText("7/6 – 7/12")).toBeInTheDocument();
     expect(matchQueryMock.getMatchesInRange).toHaveBeenCalledWith(
       "2026-07-05T15:00:00.000Z",
       "2026-07-12T15:00:00.000Z",
+    );
+  });
+
+  const sixNations = {
+    family: "six-nations",
+    id: "six-nations-id",
+    name: "Six Nations",
+    nameJa: null,
+    season: "2026",
+    slug: "six-nations-2026",
+  };
+
+  function service(serviceName: string) {
+    return { displayOrder: 0, serviceName };
+  }
+
+  it("marks match days on the strip and features the focus match once", async () => {
+    matchQueryMock.getMatchesInRange.mockResolvedValue([
+      createCalendarMatch({ kickoffAt: "2026-07-11T10:00:00.000Z" }),
+      createCalendarMatch({
+        awayTeam: { name: "Wales", shortCode: "WAL", slug: "wales" },
+        homeTeam: { name: "Italy", shortCode: "ITA", slug: "italy" },
+        id: "late",
+        kickoffAt: "2026-07-11T16:40:00.000Z",
+      }),
+    ]);
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+
+    const strip = screen.getByRole("list", { name: "1週間の試合" });
+    expect(within(strip).getAllByRole("listitem")).toHaveLength(7);
+    expect(
+      within(strip).getByRole("link", { name: "7/11 土曜日 1試合" }),
+    ).toHaveAttribute("href", "#day-2026-07-11");
+    expect(document.getElementById("day-2026-07-11")).not.toBeNull();
+    expect(screen.getAllByText("注目の試合")).toHaveLength(1);
+    // 日曜 01:40 の試合
+    expect(screen.getByText("01:40").parentElement).toHaveTextContent(
+      "土曜の深夜",
+    );
+    expect(screen.getByText("ウェールズ")).toBeInTheDocument();
+  });
+
+  it("does not feature a focus match that already kicked off", async () => {
+    matchQueryMock.getMatchesInRange.mockResolvedValue([
+      createCalendarMatch({ kickoffAt: "2026-07-07T10:00:00.000Z" }),
+    ]);
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+
+    expect(screen.queryByText("注目の試合")).not.toBeInTheDocument();
+  });
+
+  it("filters the strip and the list when competitions overlap", async () => {
+    matchQueryMock.getMatchesInRange.mockResolvedValue([
+      createCalendarMatch({ kickoffAt: "2026-07-10T10:00:00.000Z" }),
+      createCalendarMatch({
+        competition: sixNations,
+        id: "six",
+        kickoffAt: "2026-07-11T10:00:00.000Z",
+      }),
+    ]);
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+    fireEvent.click(
+      screen.getByRole("button", { name: "シックスネイションズ" }),
+    );
+
+    expect(document.querySelector('a[href="/matches/six"]')).not.toBeNull();
+    expect(document.querySelector('a[href="/matches/match-1"]')).toBeNull();
+    expect(screen.queryByRole("link", { name: /7\/10/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "すべて" }));
+    expect(document.querySelector('a[href="/matches/match-1"]')).not.toBeNull();
+  });
+
+  it("sums up shared broadcasters and names them per match when they differ", async () => {
+    matchQueryMock.getMatchesInRange.mockResolvedValue([
+      createCalendarMatch({ id: "a" }),
+      createCalendarMatch({ id: "b" }),
+    ]);
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    broadcastMock.getMatchBroadcastsForMatches.mockResolvedValue(
+      new Map([
+        ["a", [service("DAZN")]],
+        ["b", [service("DAZN")]],
+      ]),
+    );
+    const week = { searchParams: Promise.resolve({ week: "2026-07-13" }) };
+    render(await CalendarPage(week));
+    expect(
+      screen.getByText("放送・配信はどの試合も DAZN です。"),
+    ).toBeInTheDocument();
+    cleanup();
+
+    broadcastMock.getMatchBroadcastsForMatches.mockResolvedValue(
+      new Map([["b", [service("WOWOW")]]]),
+    );
+    render(await CalendarPage(week));
+    expect(screen.queryByText(/放送・配信は/)).not.toBeInTheDocument();
+    expect(screen.getByText("WOWOW")).toBeInTheDocument();
+  });
+
+  it("keeps the schedule when broadcasters cannot be loaded", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    matchQueryMock.getMatchesInRange.mockResolvedValue([createCalendarMatch()]);
+    broadcastMock.getMatchBroadcastsForMatches.mockRejectedValue(
+      new Error("db"),
+    );
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(await CalendarPage({}));
+
+    expect(error).toHaveBeenCalled();
+    expect(screen.getByText("1試合")).toBeInTheDocument();
+    error.mockRestore();
+  });
+
+  it("stops the week links at the edge of the calendar range", async () => {
+    const { default: CalendarPage } = await import("@/app/calendar/page");
+
+    render(
+      await CalendarPage({
+        searchParams: Promise.resolve({ week: "2026-08-31" }),
+      }),
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "8月31日の週の試合" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "次の週 →" })).toBeNull();
+    expect(screen.getByRole("link", { name: "今週へ" })).toHaveAttribute(
+      "href",
+      "/calendar",
     );
   });
 });

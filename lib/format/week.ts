@@ -124,13 +124,24 @@ export function formatJstWeekRangeLabel(weekStartJst: string): string {
   }
 
   return (
-    startMonth +
-    "月" +
-    startDay +
-    "日 - " +
-    endMonth +
-    "月" +
-    endDay +
-    "日 JST"
+    startMonth + "月" + startDay + "日 - " + endMonth + "月" + endDay + "日 JST"
   );
+}
+
+/** 開いている週の題名。例: 「来週の試合」「2月1日の週の試合」 */
+export function formatJstWeekTitle(
+  weekStartJst: string,
+  now = new Date(),
+): string {
+  const currentWeek = getCurrentJstWeekStartDate(now);
+  const relative = (
+    [
+      [-7, "先週"],
+      [0, "今週"],
+      [7, "来週"],
+    ] as const
+  ).find(([days]) => addJstDays(currentWeek, days) === weekStartJst)?.[1];
+  const [, month, day] = weekStartJst.split("-").map(Number);
+
+  return `${relative ?? `${month}月${day}日の週`}の試合`;
 }

@@ -61,7 +61,9 @@ describe("CalendarSubscribe", () => {
   });
 
   it("tracks each method once", async () => {
-    render(<CalendarSubscribe location="h2h" subscription={JAPAN_SUBSCRIPTION} />);
+    render(
+      <CalendarSubscribe location="h2h" subscription={JAPAN_SUBSCRIPTION} />,
+    );
     expectFeed("team-japan");
 
     for (const [text, method] of [
@@ -87,7 +89,10 @@ describe("CalendarSubscribe", () => {
       throw new Error("gtag is unavailable");
     });
     render(
-      <CalendarSubscribe location="team_page" subscription={JAPAN_SUBSCRIPTION} />,
+      <CalendarSubscribe
+        location="team_page"
+        subscription={JAPAN_SUBSCRIPTION}
+      />,
     );
     const event = new MouseEvent("click", { bubbles: true, cancelable: true });
     screen.getByText("iPhone・Mac").dispatchEvent(event);
@@ -110,21 +115,18 @@ describe("CalendarSubscribe", () => {
     );
   });
 
-  it("switches the heading and links between Japan, a club and all matches", () => {
+  it("switches the links between Japan, a club and all matches", () => {
     render(<CalendarSubscribePicker teams={teams} />);
-    expect(screen.getAllByRole("option")).toHaveLength(13);
+    expect(screen.getAllByRole("option")).toHaveLength(14);
     expectFeed("team-japan");
 
-    fireEvent.change(screen.getByLabelText("リーグワンのチーム"), {
+    const select = screen.getByLabelText("カレンダーに入れる試合");
+    fireEvent.change(select, {
       target: { value: "team-saitama-wild-knights" },
     });
-    expect(screen.getByRole("heading")).toHaveTextContent(
-      `${getTeamKitOrNull("saitama-wild-knights")!.label}の試合を`,
-    );
     expectFeed("team-saitama-wild-knights");
 
-    fireEvent.click(screen.getByRole("button", { name: "全大会" }));
-    expect(screen.getByRole("heading")).toHaveTextContent("全大会の試合を");
+    fireEvent.change(select, { target: { value: "all" } });
     expectFeed("all");
   });
 
