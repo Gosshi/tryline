@@ -1,3 +1,4 @@
+import { mapCalendarMatch, mapResultHeadline } from "@/lib/api/v1/match-view";
 import {
   apiError,
   apiSuccess,
@@ -8,12 +9,11 @@ import {
   getV1BroadcastsForMatches,
 } from "@/lib/api/v1/server";
 import { getContentStatusForMatches } from "@/lib/db/queries/match-content";
+import { getScoringEventsForMatches } from "@/lib/db/queries/match-events";
 import {
   getMatchesInRange,
   getSingleNationCompetitionIds,
 } from "@/lib/db/queries/matches";
-import { getCompetitionDisplayName } from "@/lib/format/competition";
-import { getTeamColorOrNull } from "@/lib/format/team-identity";
 import { getCurrentJstWeekRangeUtc } from "@/lib/format/week";
 
 import type { V1CalendarData, V1CalendarMatch } from "@/lib/api/v1/types";
@@ -86,11 +86,17 @@ export async function GET(request: Request) {
     broadcastUrls,
     broadcasts,
     singleNationCompetitionIds,
+    scoringEvents,
   ] = await Promise.all([
     getContentStatusForMatches(matchIds),
     getBroadcastUrlsForMatches(matchIds),
     getV1BroadcastsForMatches(matchIds),
     getSingleNationCompetitionIds(competitionIds),
+    getScoringEventsForMatches(
+      matches
+        .filter((match) => match.status === "finished")
+        .map((match) => match.id),
+    ),
   ]);
   const responseMatches: V1CalendarMatch[] = matches.map((match) => {
     const contentStatus = contentStatuses[match.id];
@@ -98,39 +104,15 @@ export async function GET(request: Request) {
       match.competition.id !== undefined &&
       singleNationCompetitionIds.has(match.competition.id);
 
-    return {
-      away_team: {
-        color: getTeamColorOrNull(match.awayTeam.slug),
-        flag_code: suppressFlags ? null : (match.awayTeam.flagCode ?? null),
-        id: match.awayTeam.id ?? null,
-        name: match.awayTeam.name,
-        score: match.awayScore,
-        short_code: match.awayTeam.shortCode,
-        slug: match.awayTeam.slug,
-      },
-      broadcast_jp_url: broadcastUrls.get(match.id) ?? null,
-      competition: {
-        name: getCompetitionDisplayName(match.competition),
-        season: match.competition.season,
-        slug: match.competition.slug,
-      },
-      has_broadcasts: (broadcasts.get(match.id) ?? []).length > 0,
-      has_preview: contentStatus?.hasPreview ?? false,
-      has_recap: contentStatus?.hasRecap ?? false,
-      home_team: {
-        color: getTeamColorOrNull(match.homeTeam.slug),
-        flag_code: suppressFlags ? null : (match.homeTeam.flagCode ?? null),
-        id: match.homeTeam.id ?? null,
-        name: match.homeTeam.name,
-        score: match.homeScore,
-        short_code: match.homeTeam.shortCode,
-        slug: match.homeTeam.slug,
-      },
-      id: match.id,
-      kickoff_utc: match.kickoffAt,
-      kickoff_time_tbd: match.kickoffTimeTbd ?? false,
-      status: match.status,
-    };
+    return mapCalendarMatch(match, {
+      broadcastUrl: broadcastUrls.get(match.id) ?? null,
+      competition: match.competition,
+      hasBroadcasts: (broadcasts.get(match.id) ?? []).length > 0,
+      hasPreview: contentStatus?.hasPreview ?? false,
+      hasRecap: contentStatus?.hasRecap ?? false,
+      resultHeadline: mapResultHeadline(match, scoringEvents[match.id]),
+      suppressFlags,
+    });
   });
 
   const data: V1CalendarData = { matches: responseMatches };

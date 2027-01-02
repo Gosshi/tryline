@@ -253,6 +253,15 @@ describe("GET /api/v1/matches/[id]", () => {
           ],
           next_team_matches: [],
           related_recaps: [],
+          scoring_figure: {
+            away: { kicks: [], tries: [] },
+            home: {
+              kicks: [],
+              tries: [
+                { converted: false, is_penalty_try: false, minute: 12 },
+              ],
+            },
+          },
         },
       },
       error: null,
@@ -287,6 +296,8 @@ describe("GET /api/v1/matches/[id]", () => {
 
     expect(body.data.match.event_integrity).toBe("mismatch");
     expect(body.data.match.events).toEqual([]);
+    expect(body.data.match.scoring_figure).toBeNull();
+    expect(body.data.match.score_facts).toEqual([]);
   });
 
   it("returns the 19 events when their 32–35 total matches the first match", async () => {
@@ -331,6 +342,8 @@ describe("GET /api/v1/matches/[id]", () => {
 
     expect(body.data.match.event_integrity).toBe("unavailable");
     expect(body.data.match.events).toHaveLength(1);
+    expect(body.data.match.result_headline).toBeNull();
+    expect(body.data.match.scoring_figure).toBeNull();
   });
 
   it("returns an enveloped 404 when the match does not exist", async () => {

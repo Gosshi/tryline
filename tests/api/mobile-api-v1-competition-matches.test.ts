@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FRANCE_KIT, JAPAN_KIT } from "./mobile-api-v1-kits";
+
 const competitionsMock = vi.hoisted(() => ({
   getCompetitionBySlug: vi.fn(),
 }));
@@ -111,10 +113,13 @@ describe("GET /api/v1/competitions/[slug]/matches", () => {
         matches: [
           {
             away_team: {
+              badge_text: "FRA",
               color: "#002395",
               flag_code: "🇫🇷",
               id: "away-id",
+              kit: FRANCE_KIT,
               name: "フランス",
+              poster_name: "フランス",
               score: 17,
               short_code: "FRA",
               slug: "france",
@@ -129,10 +134,13 @@ describe("GET /api/v1/competitions/[slug]/matches", () => {
             has_preview: true,
             has_recap: true,
             home_team: {
+              badge_text: "JPN",
               color: "#BC002D",
               flag_code: "🇯🇵",
               id: "home-id",
+              kit: JAPAN_KIT,
               name: "日本",
+              poster_name: "日本",
               score: 24,
               short_code: "JPN",
               slug: "japan",
@@ -140,7 +148,11 @@ describe("GET /api/v1/competitions/[slug]/matches", () => {
             id: "match-1",
             kickoff_utc: "2027-02-05T20:00:00.000Z",
             kickoff_time_tbd: false,
+            result_headline: null,
+            round: 1,
+            round_name: "Round 1",
             status: "finished",
+            venue_ja: "Stade de France",
           },
         ],
       },

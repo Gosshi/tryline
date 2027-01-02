@@ -1,3 +1,4 @@
+import { mapCalendarMatch } from "@/lib/api/v1/match-view";
 import {
   apiError,
   apiSuccess,
@@ -13,8 +14,6 @@ import {
   getSingleNationCompetitionIds,
   listMatchesForCompetition,
 } from "@/lib/db/queries/matches";
-import { getCompetitionDisplayName } from "@/lib/format/competition";
-import { getTeamColorOrNull } from "@/lib/format/team-identity";
 
 import type {
   V1CalendarMatch,
@@ -49,39 +48,14 @@ export async function GET(
   const responseMatches: V1CalendarMatch[] = matches.map((match) => {
     const contentStatus = contentStatuses[match.id];
 
-    return {
-      away_team: {
-        color: getTeamColorOrNull(match.awayTeam.slug),
-        flag_code: suppressFlags ? null : (match.awayTeam.flagCode ?? null),
-        id: match.awayTeam.id ?? null,
-        name: match.awayTeam.name,
-        score: match.awayScore,
-        short_code: match.awayTeam.shortCode,
-        slug: match.awayTeam.slug,
-      },
-      broadcast_jp_url: broadcastUrls.get(match.id) ?? null,
-      competition: {
-        name: getCompetitionDisplayName(competition),
-        season: competition.season,
-        slug: competition.slug,
-      },
-      has_broadcasts: (broadcasts.get(match.id) ?? []).length > 0,
-      has_preview: contentStatus?.hasPreview ?? false,
-      has_recap: contentStatus?.hasRecap ?? false,
-      home_team: {
-        color: getTeamColorOrNull(match.homeTeam.slug),
-        flag_code: suppressFlags ? null : (match.homeTeam.flagCode ?? null),
-        id: match.homeTeam.id ?? null,
-        name: match.homeTeam.name,
-        score: match.homeScore,
-        short_code: match.homeTeam.shortCode,
-        slug: match.homeTeam.slug,
-      },
-      id: match.id,
-      kickoff_utc: match.kickoffAt,
-      kickoff_time_tbd: match.kickoffTimeTbd ?? false,
-      status: match.status,
-    };
+    return mapCalendarMatch(match, {
+      broadcastUrl: broadcastUrls.get(match.id) ?? null,
+      competition,
+      hasBroadcasts: (broadcasts.get(match.id) ?? []).length > 0,
+      hasPreview: contentStatus?.hasPreview ?? false,
+      hasRecap: contentStatus?.hasRecap ?? false,
+      suppressFlags,
+    });
   });
   const data: V1CompetitionMatchesData = { matches: responseMatches };
 

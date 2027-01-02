@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const competitionsMock = vi.hoisted(() => ({
   getCompetitionBySlug: vi.fn(),
@@ -11,6 +11,12 @@ const standingsMock = vi.hoisted(() => ({
   getStandingsForCompetition: vi.fn(),
 }));
 
+const matchesMock = vi.hoisted(() => ({
+  getSingleNationCompetitionIds: vi.fn(),
+  listMatchesForCompetition: vi.fn(),
+}));
+
+vi.mock("@/lib/db/queries/matches", () => matchesMock);
 vi.mock("@/lib/db/queries/competitions", () => competitionsMock);
 vi.mock("@/lib/db/queries/standings", () => standingsMock);
 
@@ -45,16 +51,62 @@ const standing = {
   won: 1,
 };
 
+const team = (slug: string, name: string, shortCode: string) => ({
+  flagCode: null,
+  name,
+  shortCode,
+  slug,
+});
+
+const seasonMatch = {
+  awayScore: null,
+  awayTeam: team("france", "フランス", "FRA"),
+  homeScore: null,
+  homeTeam: team("ireland", "アイルランド", "IRE"),
+  id: "match-2",
+  kickoffAt: "2027-02-13T14:00:00.000Z",
+  poolName: null,
+  round: 2,
+  roundName: null,
+  status: "scheduled",
+  venue: null,
+};
+
+const finishedMatch = {
+  ...seasonMatch,
+  awayScore: 10,
+  homeScore: 20,
+  id: "match-1",
+  kickoffAt: "2027-02-06T14:00:00.000Z",
+  round: 1,
+  status: "finished",
+};
+
 describe("GET /api/v1/competitions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-02-08T03:00:00.000Z"));
     competitionsMock.listFamilies.mockResolvedValue(["six-nations"]);
     competitionsMock.listSeasonsByFamily.mockResolvedValue([competition]);
+    matchesMock.getSingleNationCompetitionIds.mockResolvedValue(new Set());
+    matchesMock.listMatchesForCompetition.mockResolvedValue([
+      finishedMatch,
+      seasonMatch,
+    ]);
   });
 
-  it("returns flattened competition seasons in the shared envelope", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function requestCompetitions() {
     const { GET } = await import("@/app/api/v1/competitions/route");
-    const response = await GET();
+    return GET();
+  }
+
+  it("returns an open season with its teams, progress and next match", async () => {
+    const response = await requestCompetitions();
 
     expect(response.headers.get("cache-control")).toContain("s-maxage=300");
     expect(competitionsMock.listSeasonsByFamily).toHaveBeenCalledWith(
@@ -68,15 +120,46 @@ describe("GET /api/v1/competitions", () => {
             family: "six-nations",
             match_count: 15,
             name: "シックスネーションズ",
+            next_match: expect.objectContaining({
+              competition_name: "シックスネーションズ",
+              id: "match-2",
+              round: 2,
+            }),
+            progress: { completed_rounds: 1, total_rounds: 2 },
+            retired: false,
             season: "2027",
             slug: "six-nations-2027",
             start_date: "2027-02-05",
+            teams: [
+              { ground: expect.any(String), slug: "ireland" },
+              { ground: expect.any(String), slug: "france" },
+            ],
           },
         ],
       },
       error: null,
       success: true,
     });
+  });
+
+  it.each([
+    ["finished", { endDate: "2027-02-07" }, false],
+    ["retired", { family: "urc" }, true],
+    ["not held", { seasonStatus: "not_held" }, false],
+    ["empty", { matchCount: 0 }, false],
+  ])("does not load matches for a %s season", async (_, change, retired) => {
+    competitionsMock.listSeasonsByFamily.mockResolvedValue([
+      { ...competition, ...change },
+    ]);
+    const response = await requestCompetitions();
+
+    expect((await response.json()).data.competitions[0]).toMatchObject({
+      next_match: null,
+      progress: null,
+      retired,
+      teams: [],
+    });
+    expect(matchesMock.listMatchesForCompetition).not.toHaveBeenCalled();
   });
 });
 

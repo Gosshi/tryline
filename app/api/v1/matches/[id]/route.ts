@@ -1,4 +1,10 @@
 import {
+  mapNextReadMatch,
+  mapPlace,
+  mapResultHeadline,
+  mapTeams,
+} from "@/lib/api/v1/match-view";
+import {
   apiError,
   apiSuccess,
   PUBLIC_CACHE_CONTROL,
@@ -15,49 +21,35 @@ import {
   getNextMatchesForTeams,
   getRelatedPublishedRecapsForMatch,
   getSingleNationCompetitionIds,
-  type RecentlyReviewedMatch,
-  type UpcomingMatch,
 } from "@/lib/db/queries/matches";
 import { getStorySourcedFactsForMatches } from "@/lib/db/queries/sourced-facts";
 import { getCompetitionDisplayName } from "@/lib/format/competition";
-import { getTeamColorOrNull } from "@/lib/format/team-identity";
+import { deriveMatchEventHighlights } from "@/lib/format/match-key-moment";
+import { formatPlayerNameDisplay } from "@/lib/format/player-name-display";
+import { buildScoreFacts } from "@/lib/format/score-facts";
+import {
+  buildScoringFigure,
+  type ScoringFigureSide,
+} from "@/lib/format/scoring-figure";
 import { isUuid } from "@/lib/ids";
 import {
   computeEventPointTotals,
   eventTotalsMatchFinalScore,
 } from "@/lib/ingestion/event-integrity";
 
-import type { V1MatchDetailData, V1NextReadMatch } from "@/lib/api/v1/types";
+import type {
+  V1MatchDetailData,
+  V1ScoringFigureSide,
+} from "@/lib/api/v1/types";
 
-function mapNextReadMatch(
-  match: RecentlyReviewedMatch | UpcomingMatch,
-  hasRecap: boolean,
-  suppressFlags: boolean,
-): V1NextReadMatch {
+function mapFigureSide(side: ScoringFigureSide): V1ScoringFigureSide {
   return {
-    away_team: {
-      color: getTeamColorOrNull(match.awayTeam.slug),
-      flag_code: suppressFlags ? null : (match.awayTeam.flagCode ?? null),
-      id: match.awayTeam.id ?? null,
-      name: match.awayTeam.name,
-      score: match.awayScore,
-      short_code: match.awayTeam.shortCode,
-      slug: match.awayTeam.slug,
-    },
-    competition_name: getCompetitionDisplayName(match.competition),
-    has_recap: hasRecap,
-    home_team: {
-      color: getTeamColorOrNull(match.homeTeam.slug),
-      flag_code: suppressFlags ? null : (match.homeTeam.flagCode ?? null),
-      id: match.homeTeam.id ?? null,
-      name: match.homeTeam.name,
-      score: match.homeScore,
-      short_code: match.homeTeam.shortCode,
-      slug: match.homeTeam.slug,
-    },
-    id: match.id,
-    kickoff_utc: match.kickoffAt,
-    kickoff_time_tbd: match.kickoffTimeTbd ?? false,
+    kicks: side.kicks,
+    tries: side.tries.map((attempt) => ({
+      converted: attempt.converted,
+      is_penalty_try: attempt.isPenaltyTry,
+      minute: attempt.minute,
+    })),
   };
 }
 
@@ -132,9 +124,10 @@ export async function GET(
   );
   const singleNationCompetitionIds =
     await getSingleNationCompetitionIds(competitionIds);
-  const suppressMatchFlags =
-    match.competition.id !== undefined &&
-    singleNationCompetitionIds.has(match.competition.id);
+  const isSingleNation = (competitionId: string | undefined) =>
+    competitionId !== undefined &&
+    singleNationCompetitionIds.has(competitionId);
+  const teams = mapTeams(match, isSingleNation(match.competition.id));
   const eventIntegrity =
     match.status !== "finished" ||
     match.homeScore === null ||
@@ -159,19 +152,36 @@ export async function GET(
             )
           ? "verified"
           : "mismatch";
+  const figure = buildScoringFigure({
+    awayScore: match.awayScore,
+    awayTeamId: match.awayTeamId,
+    events: [...events],
+    homeScore: match.homeScore,
+    homeTeamId: match.homeTeamId,
+    status: match.status,
+  });
+  const scoreFacts =
+    eventIntegrity === "verified"
+      ? buildScoreFacts(
+          deriveMatchEventHighlights({
+            events: events.map((event) => ({
+              ...event,
+              playerName:
+                formatPlayerNameDisplay(event.playerName) ?? event.playerName,
+            })),
+            finalAwayScore: match.awayScore ?? 0,
+            finalHomeScore: match.homeScore ?? 0,
+            homeTeamId: match.homeTeamId,
+          }),
+        ).map(({ text, value }) => ({ text, value }))
+      : [];
   const data: V1MatchDetailData = {
     match: {
+      ...mapPlace(match),
       away_team: {
-        color: getTeamColorOrNull(match.awayTeam.slug),
+        ...teams.away_team,
         english_name: match.awayTeam.englishName,
-        flag_code: suppressMatchFlags
-          ? null
-          : (match.awayTeam.flagCode ?? null),
         id: match.awayTeamId,
-        name: match.awayTeam.name,
-        score: match.awayScore,
-        short_code: match.awayTeam.shortCode,
-        slug: match.awayTeam.slug,
       },
       broadcast_jp_url: broadcastUrls.get(id) ?? null,
       broadcasts: broadcasts.get(id) ?? [],
@@ -192,16 +202,9 @@ export async function GET(
         type: event.type,
       })),
       home_team: {
-        color: getTeamColorOrNull(match.homeTeam.slug),
+        ...teams.home_team,
         english_name: match.homeTeam.englishName,
-        flag_code: suppressMatchFlags
-          ? null
-          : (match.homeTeam.flagCode ?? null),
         id: match.homeTeamId,
-        name: match.homeTeam.name,
-        score: match.homeScore,
-        short_code: match.homeTeam.shortCode,
-        slug: match.homeTeam.slug,
       },
       id: match.id,
       kickoff_utc: match.kickoffAt,
@@ -215,12 +218,11 @@ export async function GET(
         team_id: player.teamId,
       })),
       next_team_matches: uniqueNextTeamMatches.map((nextMatch) =>
-        mapNextReadMatch(
-          nextMatch,
-          false,
-          nextMatch.competition.id !== undefined &&
-            singleNationCompetitionIds.has(nextMatch.competition.id),
-        ),
+        mapNextReadMatch(nextMatch, {
+          competition: nextMatch.competition,
+          hasRecap: false,
+          suppressFlags: isSingleNation(nextMatch.competition.id),
+        }),
       ),
       pool_name: match.poolName,
       related_news: [
@@ -228,15 +230,18 @@ export async function GET(
         ...buildNewsItems(match, sourcedFacts, "post"),
       ],
       related_recaps: relatedRecapMatches.map((relatedMatch) =>
-        mapNextReadMatch(
-          relatedMatch,
-          true,
-          relatedMatch.competition.id !== undefined &&
-            singleNationCompetitionIds.has(relatedMatch.competition.id),
-        ),
+        mapNextReadMatch(relatedMatch, {
+          competition: relatedMatch.competition,
+          hasRecap: true,
+          suppressFlags: isSingleNation(relatedMatch.competition.id),
+        }),
       ),
-      round: match.round,
-      round_name: match.roundName,
+      result_headline: mapResultHeadline(match, events),
+      score_facts: scoreFacts,
+      scoring_figure: figure && {
+        away: mapFigureSide(figure.away),
+        home: mapFigureSide(figure.home),
+      },
       status: match.status,
       venue: match.venue,
     },
