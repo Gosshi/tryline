@@ -1,6 +1,6 @@
-import type { ResolvedTeamKit } from "@/lib/format/team-kit";
+import { KIT_BADGE_PATH } from "@/lib/format/team-kit";
 
-const SHIELD = "M16 2 L29 7 L29 18.5 Q29 27 16 31 Q3 27 3 18.5 L3 7 Z";
+import type { ResolvedTeamKit } from "@/lib/format/team-kit";
 
 export function KitBadge({
   kit,
@@ -11,9 +11,9 @@ export function KitBadge({
 }) {
   return (
     <>
-      <path d={SHIELD} fill={kit.accent} />
+      <path d={KIT_BADGE_PATH} fill={kit.accent} />
       <path
-        d={SHIELD}
+        d={KIT_BADGE_PATH}
         fill={kit.ground}
         transform="translate(16 16.5) scale(.86) translate(-16 -16.5)"
       />

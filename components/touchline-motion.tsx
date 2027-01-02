@@ -217,10 +217,10 @@ export function TouchlineMotion({
           node.style.setProperty("--tl-delay", `${Math.min(delay, 160)}ms`);
         });
       }
-      // Data-bearing rows never fade, nor do their section ancestors.
+      // Data-bearing rows never fade, nor do their section ancestors or the hero.
       const reveals =
         page === "home"
-          ? "section:not(:has([data-match-layout], table, [data-tl-loop])), [data-review-size]"
+          ? "section:not(.tl-home-hero):not(:has([data-match-layout], table, [data-tl-loop])), [data-review-size]"
           : page === "season"
             ? "#guide h2, #guide h3"
             : "h2, h3";

@@ -127,7 +127,7 @@ export function HomepagePremiumCta() {
         destination: "pricing",
         label: "Premium無料体験",
       }}
-      className="rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold text-white/80 transition-colors hover:border-white/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+      className="rounded-full border border-[var(--color-rule)] px-5 py-2.5 text-sm font-semibold text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
       href="/pricing"
     >
       Premium無料体験
