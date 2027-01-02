@@ -47,9 +47,8 @@ import {
   formatKickoffJstDate,
   formatKickoffJstTime,
 } from "@/lib/format/kickoff";
+import { getResultHeadline } from "@/lib/format/result-headline";
 import { formatRoundLabel } from "@/lib/format/round-label";
-import { getTeamDisplayName } from "@/lib/format/team";
-import { getTeamPosterName } from "@/lib/format/team-kit";
 import { getCurrentJstWeekRangeUtc } from "@/lib/format/week";
 import {
   selectHomeFutureMatches,
@@ -110,21 +109,6 @@ function getSharedRound(
     href: `/c/${first.competition.family}/${first.competition.season}/round/${first.round}`,
     label: `${formatRoundLabel(first.round, first.competition.family)}の全試合を見る`,
   };
-}
-
-function getResultHeadline(match: MatchListItem): string | null {
-  if (match.homeScore === null || match.awayScore === null) return null;
-
-  const margin = match.homeScore - match.awayScore;
-  if (margin === 0) return "引き分け";
-
-  const winner = margin > 0 ? match.homeTeam : match.awayTeam;
-  const name = getTeamPosterName({
-    ...winner,
-    name: getTeamDisplayName(winner),
-  });
-
-  return `${name} ${Math.abs(margin)}点差で勝利`;
 }
 
 export const metadata: Metadata = {

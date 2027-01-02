@@ -5,9 +5,16 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import { CalendarMatchRow } from "@/components/calendar/calendar-match";
+import { DayHeading } from "@/components/day-heading";
 import { MatchBand } from "@/components/match-band";
+import {
+  centerRoundCell,
+  getRoundCellClass,
+  ROUND_STRIP_CLASS,
+  RoundCellLabel,
+} from "@/components/round-cell";
 import { formatPoolName } from "@/lib/format/competition";
-import { formatKickoffJstDate } from "@/lib/format/kickoff";
+import { formatShortJstDate } from "@/lib/format/kickoff";
 import {
   formatGroupLabel,
   getRoundFilterValue,
@@ -106,33 +113,6 @@ export function SeasonMatchGroups({
   );
 }
 
-function DayHeading({ count, kickoffAt }: { count: number; kickoffAt: string }) {
-  const [date, weekday] = formatKickoffJstDate(kickoffAt).split(" ");
-  const [, month, day] = date!.split("-").map(Number);
-
-  return (
-    <h3 className="flex items-baseline gap-2 border-t border-[var(--color-ink)] pb-1.5 pt-2 text-base font-bold">
-      <span>
-        <span className="font-number text-[28px] leading-none">
-          {month}/{day}
-        </span>
-        {weekday}
-      </span>
-      <span className="ml-auto text-[13px] text-[var(--color-ink-muted)]">
-        {count}試合
-      </span>
-    </h3>
-  );
-}
-
-function getShortDate(kickoffAt: string): string {
-  return formatKickoffJstDate(kickoffAt)
-    .slice(5, 10)
-    .split("-")
-    .map(Number)
-    .join("/");
-}
-
 function RoundSchedule({
   contentStatusMap,
   family,
@@ -154,15 +134,10 @@ function RoundSchedule({
   const hasStrip = groupedMatches.length > 1;
 
   useEffect(() => {
-    const strip = stripRef.current;
-    const button = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
-
-    if (strip && button) {
-      strip.scrollLeft =
-        button.offsetLeft -
-        strip.offsetLeft -
-        (strip.clientWidth - button.offsetWidth) / 2;
-    }
+    centerRoundCell(
+      stripRef.current,
+      stripRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]'),
+    );
   }, [selected]);
 
   return (
@@ -170,12 +145,11 @@ function RoundSchedule({
       {hasStrip && (
         <nav
           aria-label="節を選ぶ"
-          className="-mx-4 flex overflow-x-auto border-y border-[var(--color-ink)] bg-card [scrollbar-width:none] sm:mx-0 [&::-webkit-scrollbar]:hidden"
+          className={ROUND_STRIP_CLASS}
           ref={stripRef}
         >
           {groupedMatches.map(([groupKey, matches], index) => {
             const label = formatGroupLabel(groupKey, family);
-            const number = /^第(\d+)節$/.exec(label)?.[1];
             const isSelected = index === selected;
             const isDone = matches.every(({ status }) => status === "finished");
 
@@ -183,26 +157,17 @@ function RoundSchedule({
               <button
                 aria-label={label}
                 aria-pressed={isSelected}
-                className={`min-h-[62px] min-w-14 flex-1 shrink-0 border-r border-[var(--color-rule)] px-2 py-2 text-center leading-tight transition-colors last:border-r-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-ink)] ${
-                  isSelected
-                    ? "bg-[var(--color-accent)] text-white"
-                    : `hover:bg-[#f3ecdc] ${isDone ? "bg-[#e9e3d6]" : ""}`
-                }`}
+                className={getRoundCellClass(isSelected, isDone)}
                 data-round-index={index}
                 key={index}
                 onClick={() => setSelected(index)}
                 type="button"
               >
-                <span
-                  className={`block whitespace-nowrap font-bold ${number ? "font-number text-[22px]" : "py-1 text-sm"}`}
-                >
-                  {number ?? label}
-                </span>
-                <span
-                  className={`block text-xs ${isSelected ? "" : "text-[var(--color-ink-muted)]"}`}
-                >
-                  {matches[0] && getShortDate(matches[0].kickoffAt)}
-                </span>
+                <RoundCellLabel
+                  date={matches[0] ? formatShortJstDate(matches[0].kickoffAt) : null}
+                  isSelected={isSelected}
+                  label={label}
+                />
               </button>
             );
           })}
@@ -228,8 +193,8 @@ function RoundSchedule({
               </h2>
               {first && last && (
                 <span className="font-number text-xl font-bold">
-                  {getShortDate(first.kickoffAt)}
-                  {first !== last && ` – ${getShortDate(last.kickoffAt)}`}
+                  {formatShortJstDate(first.kickoffAt)}
+                  {first !== last && ` – ${formatShortJstDate(last.kickoffAt)}`}
                 </span>
               )}
               <span className="text-sm font-bold text-[var(--color-brass)]">

@@ -11,7 +11,7 @@ describe("IosAppCta", () => {
   it("describes the app as iPhone-only", () => {
     render(<IosAppCta surface="calendar" />);
 
-    expect(screen.getByText("iPhone アプリ")).toBeInTheDocument();
-    expect(screen.getByText("iPhone アプリ")).not.toHaveTextContent("iPad");
+    expect(screen.getByText("iPhoneに知らせる")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("iPad");
   });
 });

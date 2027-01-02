@@ -12,9 +12,11 @@ import {
 
 type CalendarSubscribeLocation =
   | "calendar"
+  | "competition_hub"
   | "h2h"
   | "hub_hero"
   | "match_detail"
+  | "round_hub"
   | "team_page";
 
 type CalendarSubscribeProps = {

@@ -2612,6 +2612,55 @@ export async function listMatchesForCompetition(
   return (data satisfies BaseMatchRow[]).map(mapMatchRow);
 }
 
+/** 大会ごとに、終わった試合のうち最後の 1 試合を返す。決勝かどうかは節の名前で見分ける。 */
+export async function getLastFinishedMatches(
+  competitionIds: string[],
+): Promise<Map<string, MatchListItem>> {
+  const client = getSupabasePublicServerClient();
+  const rows = await Promise.all(
+    competitionIds.map(async (competitionId) => {
+      const { data, error } = await client
+        .from("matches")
+        .select(
+          `
+            id,
+            kickoff_at,
+            kickoff_time_tbd,
+            status,
+            home_score,
+            away_score,
+            venue,
+            external_ids,
+            home_team:teams!matches_home_team_id_fkey (
+              slug,
+              name,
+              short_code
+            ),
+            away_team:teams!matches_away_team_id_fkey (
+              slug,
+              name,
+              short_code
+            )
+          `,
+        )
+        .eq("competition_id", competitionId)
+        .eq("status", "finished")
+        .order("kickoff_at", { ascending: false })
+        .limit(1);
+
+      if (error) {
+        throw error;
+      }
+
+      const [row] = data satisfies BaseMatchRow[];
+
+      return row ? ([competitionId, mapMatchRow(row)] as const) : null;
+    }),
+  );
+
+  return new Map(rows.filter((row) => row !== null));
+}
+
 export async function getPoolTeamsForMatch(
   competitionSlug: string,
   poolName: string,

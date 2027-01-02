@@ -34,19 +34,19 @@ export function JapanMatchesBlock({
 
   return (
     <section aria-labelledby="japan-matches-heading" className="space-y-3">
-      <h3
-        className="font-heading text-base font-extrabold text-[var(--color-ink)]"
+      <h2
+        className="font-heading text-xl font-extrabold text-[var(--color-ink)]"
         id="japan-matches-heading"
       >
         日本代表の試合
-      </h3>
-      <ul className="space-y-2">
+      </h2>
+      <ul className="border-b border-[var(--color-rule)]">
         {japanMatches.slice(0, maxItems).map((match) => {
           const headToHeadHref = headToHeadHrefByMatchId?.[match.id];
 
           return (
             <li key={match.id}>
-              <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 transition-colors hover:border-slate-200 hover:bg-white">
+              <div className="border-t border-[var(--color-rule)] py-3 transition-colors hover:bg-card">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-x-3">
                   <Link
                     className={
@@ -80,10 +80,10 @@ export function JapanMatchesBlock({
                   </Link>
                   {headToHeadHref && (
                     <Link
-                      className="w-fit text-sm font-bold text-[var(--color-accent)] hover:underline"
+                      className="w-fit text-sm font-bold underline underline-offset-4 hover:text-[var(--color-accent)]"
                       href={headToHeadHref}
                     >
-                      過去の対戦成績 →
+                      過去の対戦成績
                     </Link>
                   )}
                 </div>
@@ -99,10 +99,10 @@ export function JapanMatchesBlock({
       )}
       {japanMatches.length > maxItems && (
         <Link
-          className="inline-flex text-sm font-bold text-[var(--color-accent)]"
+          className="inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4 hover:text-[var(--color-accent)]"
           href={seasonHref}
         >
-          日本代表の全日程を見る →
+          日本代表の全日程を見る
         </Link>
       )}
     </section>

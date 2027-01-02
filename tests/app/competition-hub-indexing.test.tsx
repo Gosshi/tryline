@@ -26,6 +26,7 @@ const competitionMocks = vi.hoisted(() => ({
 }));
 
 const matchMocks = vi.hoisted(() => ({
+  getLastFinishedMatches: vi.fn(),
   getRecentlyReviewedMatchesForFamily: vi.fn(),
   listMatchesForCompetition: vi.fn(),
 }));
@@ -39,22 +40,12 @@ const broadcastMocks = vi.hoisted(() => ({
   getMatchBroadcastsForMatches: vi.fn(),
 }));
 
-vi.mock("next/image", () => ({
-  default: (props: { alt: string; src: string }) => (
-    <div aria-label={props.alt} data-src={props.src} role="img" />
-  ),
-}));
-
 vi.mock("@/components/competition-viewing-guide", () => ({
   CompetitionViewingGuide: () => (
     <section>
       <h2>大会ガイド</h2>
     </section>
   ),
-}));
-
-vi.mock("@/components/match-card", () => ({
-  MatchCard: () => null,
 }));
 
 vi.mock("@/lib/db/queries/competitions", async () => {
@@ -71,6 +62,7 @@ vi.mock("@/lib/db/queries/competitions", async () => {
 });
 
 vi.mock("@/lib/db/queries/matches", () => ({
+  getLastFinishedMatches: matchMocks.getLastFinishedMatches,
   getRecentlyReviewedMatchesForFamily:
     matchMocks.getRecentlyReviewedMatchesForFamily,
   listMatchesForCompetition: matchMocks.listMatchesForCompetition,
@@ -225,6 +217,7 @@ describe("competition hub indexing", () => {
       },
     ]);
     competitionMocks.getCompetitionGuide.mockResolvedValue(null);
+    matchMocks.getLastFinishedMatches.mockResolvedValue(new Map());
     matchMocks.getRecentlyReviewedMatchesForFamily.mockResolvedValue([]);
     matchMocks.listMatchesForCompetition.mockResolvedValue([]);
     standingsMocks.getStandingsForCompetition.mockResolvedValue([]);
@@ -259,100 +252,14 @@ describe("competition hub indexing", () => {
     expect(screen.queryByText("最新シーズン")).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
-        name: "ラグビーワールドカップ2027の日程・結果",
+        level: 1,
+        name: "ラグビーワールドカップ",
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /全日程・結果を見る/ }),
+      screen.getByRole("link", { name: /^2027の/ }),
     ).toHaveAttribute("href", "/c/rwc/2027");
     expect(container.querySelector("main > div.max-w-6xl")).toBeInTheDocument();
-  });
-
-  it("uses local key visuals when an image is available", async () => {
-    competitionMocks.listSeasonsByFamily.mockResolvedValue([
-      {
-        champion: null,
-        endDate: "2026-06-20",
-        family: "premiership",
-        id: "premiership-2025-26",
-        matchCount: 93,
-        name: "Premiership Rugby 2025-26",
-        nameJa: "プレミアシップ 2025-26",
-        publishedContentCount: 10,
-        season: "2025-26",
-        slug: "premiership-2025-26",
-        startDate: "2025-09-26",
-      },
-    ]);
-
-    render(
-      await CompetitionHubPage({
-        params: Promise.resolve({ competition: "premiership" }),
-      }),
-    );
-
-    expect(screen.getByRole("img", { name: "プレミアシップ" })).toHaveAttribute(
-      "data-src",
-      "/visuals/premiership.jpg",
-    );
-  });
-
-  it("uses batch two local key visuals when available", async () => {
-    competitionMocks.listSeasonsByFamily.mockResolvedValue([
-      {
-        champion: null,
-        endDate: "2026-06-20",
-        family: "urc",
-        id: "urc-2025-26",
-        matchCount: 151,
-        name: "United Rugby Championship 2025-26",
-        nameJa: "URC 2025-26",
-        publishedContentCount: 10,
-        season: "2025-26",
-        slug: "urc-2025-26",
-        startDate: "2025-09-26",
-      },
-    ]);
-
-    render(
-      await CompetitionHubPage({
-        params: Promise.resolve({ competition: "urc" }),
-      }),
-    );
-
-    expect(
-      screen.getByRole("img", {
-        name: "ユナイテッド・ラグビー・チャンピオンシップ",
-      }),
-    ).toHaveAttribute("data-src", "/visuals/urc.jpg");
-  });
-
-  it("uses the Nations Championship key visual when it is available", async () => {
-    competitionMocks.listSeasonsByFamily.mockResolvedValue([
-      {
-        champion: null,
-        endDate: "2027-12-01",
-        family: "nations-championship",
-        id: "nations-championship-2026",
-        matchCount: 36,
-        name: "Nations Championship 2026",
-        nameJa: "ネーションズチャンピオンシップ2026",
-        publishedContentCount: 0,
-        season: "2026",
-        slug: "nations-championship-2026",
-        startDate: "2026-07-01",
-      },
-    ]);
-
-    render(
-      await CompetitionHubPage({
-        params: Promise.resolve({ competition: "nations-championship" }),
-      }),
-    );
-
-    expect(
-      screen.getByRole("img", { name: "ネーションズチャンピオンシップ" }),
-    ).toHaveAttribute("data-src", "/visuals/nations-championship.jpg");
   });
 
   it("shows the RWC preseason dates, next matches, and Japan fixtures", async () => {
@@ -394,12 +301,12 @@ describe("competition hub indexing", () => {
       screen.getByText("2027年10月1日〜2027年11月13日"),
     ).toBeInTheDocument();
     const nextSection = screen
-      .getByRole("heading", { name: "次の試合（日本時間）" })
+      .getByRole("heading", { name: "2027年の開幕" })
       .closest("section");
     expect(nextSection).not.toBeNull();
     expect(
-      within(nextSection as HTMLElement).getAllByRole("link", { name: /対/ }),
-    ).toHaveLength(3);
+      within(nextSection as HTMLElement).getAllByRole("link"),
+    ).toHaveLength(4);
     expect(
       within(nextSection as HTMLElement).getAllByRole("link")[0],
     ).toHaveAttribute("href", "/matches/rwc-1");
@@ -563,14 +470,14 @@ describe("competition hub indexing", () => {
       screen.getByText("2026年9月12日〜2026年9月20日"),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("heading", { name: "次の試合（日本時間）" }),
+      screen.queryByRole("heading", { name: "2027年の開幕" }),
     ).not.toBeInTheDocument();
     expect(screen.getByText(/63–14/)).toBeInTheDocument();
     expect(screen.getByText("最終順位")).toBeInTheDocument();
     expect(screen.getByText("優勝: Fiji")).toBeInTheDocument();
   });
 
-  it("omits Japan when it is absent and displays the remaining schedule link", async () => {
+  it("omits Japan when it is absent", async () => {
     matchMocks.listMatchesForCompetition.mockResolvedValue(
       Array.from({ length: 5 }, (_, index) =>
         match(`match-${index + 1}`, `2027-10-0${index + 1}T09:00:00Z`),
@@ -588,12 +495,9 @@ describe("competition hub indexing", () => {
     expect(
       screen.queryByText(/日本代表は出場しません/),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "残り 2 試合の日程を見る →" }),
-    ).toHaveAttribute("href", "/c/rwc/2027#schedule");
   });
 
-  it("omits preseason standings and renders only the summary band for an empty season", async () => {
+  it("omits preseason standings and renders only the header for an empty season", async () => {
     standingsMocks.getStandingsForCompetition.mockResolvedValue(
       standings.map((row) => ({ ...row, played: 0 })),
     );
@@ -618,10 +522,10 @@ describe("competition hub indexing", () => {
       }),
     );
     expect(
-      screen.getByRole("link", { name: /全日程・結果を見る/ }),
+      screen.getByRole("link", { name: /^2027の/ }),
     ).toHaveAttribute("href", "/c/rwc/2027");
     expect(
-      screen.queryByRole("heading", { name: "次の試合（日本時間）" }),
+      screen.queryByRole("heading", { name: "2027年の開幕" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "日本代表の試合" }),
@@ -631,7 +535,7 @@ describe("competition hub indexing", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders the summary before recent reviews, the guide, and all seasons", async () => {
+  it("renders the header before recent reviews, past seasons and the guide", async () => {
     matchMocks.getRecentlyReviewedMatchesForFamily.mockResolvedValue([
       match("review", "2026-01-01T00:00:00Z", { status: "finished" }),
     ]);
@@ -642,10 +546,10 @@ describe("competition hub indexing", () => {
     );
     const main = container.querySelector("main > div.max-w-6xl");
     const labels = [
-      "ラグビーワールドカップ2027の日程・結果",
+      "2027の日程・結果",
       "最近のレビュー",
+      "これまでのシーズン",
       "大会ガイド",
-      "全シーズン",
     ];
     const positions = labels.map((label) =>
       (main?.textContent ?? "").indexOf(label),
@@ -654,6 +558,41 @@ describe("competition hub indexing", () => {
     expect(positions).toEqual(
       [...positions].sort((left, right) => left - right),
     );
+  });
+
+  it("shows the final of a past season only when its last match is the final", async () => {
+    const final = {
+      ...match("final", "2023-10-28T19:00:00Z", {
+        awayScore: 12,
+        homeScore: 11,
+        status: "finished",
+      }),
+      roundName: "Final",
+    };
+    matchMocks.getLastFinishedMatches.mockResolvedValue(
+      new Map([["rwc-2023", final]]),
+    );
+    const props = { params: Promise.resolve({ competition: "rwc" }) };
+    const { container } = render(await CompetitionHubPage(props));
+
+    expect(matchMocks.getLastFinishedMatches).toHaveBeenCalledWith([
+      "rwc-2023",
+    ]);
+    expect(
+      container.querySelector('a[href="/matches/final"]'),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ニュージーランド 優勝")).toBeInTheDocument();
+
+    cleanup();
+    matchMocks.getLastFinishedMatches.mockResolvedValue(
+      new Map([["rwc-2023", { ...final, round: 18, roundName: null }]]),
+    );
+    const other = render(await CompetitionHubPage(props));
+
+    expect(
+      other.container.querySelector('a[href="/matches/final"]'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("優勝: South Africa")).toBeInTheDocument();
   });
 
   it("exports ISR and static competition params", async () => {
