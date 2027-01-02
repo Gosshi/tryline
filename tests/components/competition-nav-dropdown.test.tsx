@@ -45,7 +45,7 @@ describe("CompetitionNavDropdown", () => {
       {
         family: "six-nations",
         href: "/c/six-nations",
-        label: "シックスネイションズ",
+        label: "シックス・ネーションズ",
       },
       {
         family: "super-rugby-pacific",
@@ -131,7 +131,7 @@ describe("CompetitionNavDropdown", () => {
     render(<CompetitionNavDropdown />);
 
     fireEvent.click(screen.getByRole("button", { name: "大会" }));
-    fireEvent.click(screen.getByRole("link", { name: "シックスネイションズ" }));
+    fireEvent.click(screen.getByRole("link", { name: "シックス・ネーションズ" }));
 
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });

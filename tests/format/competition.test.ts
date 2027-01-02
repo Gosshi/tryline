@@ -89,6 +89,12 @@ describe("formatFamilyName", () => {
     );
   });
 
+  it("uses the Japanese Six Nations family name when nameJa is absent", () => {
+    expect(
+      getCompetitionDisplayName({ family: "six-nations", name: "Six Nations" }),
+    ).toBe("シックス・ネーションズ");
+  });
+
   it("returns competition family colors with a fallback", () => {
     expect(getCompetitionFamilyColor("six-nations")).toBe("#001489");
     expect(getCompetitionFamilyColor("premiership")).toBe("#1C2C6B");

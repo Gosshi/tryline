@@ -461,7 +461,7 @@ describe("MatchHeader", () => {
     render(<MatchHeader match={match} />);
 
     expect(
-      screen.getByRole("link", { name: "シックスネイションズ 2027" }),
+      screen.getByRole("link", { name: "シックス・ネーションズ 2027" }),
     ).toHaveAttribute("href", "/c/six-nations/2027");
     expect(screen.getByText("第1節")).toBeInTheDocument();
     expect(screen.queryByText(/Round 1/)).not.toBeInTheDocument();

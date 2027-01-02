@@ -90,7 +90,7 @@ export const JAPANESE_COMPETITION_NAMES_BY_FAMILY: Record<string, string> = {
   premiership: "プレミアシップ",
   "rugby-championship": "ザ・ラグビーチャンピオンシップ",
   rwc: "ラグビーワールドカップ",
-  "six-nations": "シックスネイションズ",
+  "six-nations": "シックス・ネーションズ",
   "super-rugby-pacific": "スーパーラグビー・パシフィック",
   "top-14": "トップ14",
   urc: "ユナイテッド・ラグビー・チャンピオンシップ",

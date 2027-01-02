@@ -363,7 +363,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
   const competitionDescriptionTitle =
     comp.family === "six-nations"
-      ? `${competitionTitle}（6カ国対抗）`
+      ? `${competitionTitle}（シックスネイションズ、6カ国対抗）`
       : competitionTitle;
   const metadataIngestedRoundCount = new Set(
     matches

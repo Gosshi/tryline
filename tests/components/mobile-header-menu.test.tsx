@@ -97,7 +97,7 @@ describe("MobileHeaderMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "大会" }));
 
     expect(
-      screen.getByRole("link", { name: "シックスネイションズ" }),
+      screen.getByRole("link", { name: "シックス・ネーションズ" }),
     ).toHaveAttribute("href", "/c/six-nations");
     expect(
       screen.getByRole("link", { name: "ラグビーワールドカップ" }),

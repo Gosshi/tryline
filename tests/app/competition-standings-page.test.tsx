@@ -96,7 +96,7 @@ describe("competition standings page", () => {
     render(await CompetitionStandingsPage({ params }));
 
     expect(
-      screen.getByRole("heading", { name: "シックスネイションズ 2026 順位表" }),
+      screen.getByRole("heading", { name: "シックス・ネーションズ 2026 順位表" }),
     ).toBeInTheDocument();
     expect(screen.getByText("イングランド")).toBeInTheDocument();
     expect(screen.getByText(/最終更新:/)).toBeInTheDocument();
@@ -143,9 +143,9 @@ describe("competition standings page", () => {
         canonical: "https://www.trylinerugby.com/c/six-nations/2026/standings",
       },
       description:
-        "シックスネイションズ 2026の最新順位表。勝点・勝敗・得失点を確認できます。",
+        "シックス・ネーションズ 2026の最新順位表。勝点・勝敗・得失点を確認できます。",
       title: {
-        absolute: "シックスネイションズ 2026 順位表 | Tryline",
+        absolute: "シックス・ネーションズ 2026 順位表 | Tryline",
       },
     });
   });
