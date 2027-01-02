@@ -26,6 +26,7 @@ import {
   selectLatestSeasonWithMatches,
   sortHomepageCompetitionLinks,
 } from "@/lib/db/queries/competitions";
+import { getScoringEventsForMatches } from "@/lib/db/queries/match-events";
 import {
   getMatchesInRange,
   getNextMatchForCompetition,
@@ -253,6 +254,9 @@ export default async function HomePage() {
     new Set(nextMatches.map((match) => match.competition.slug)).size > 1;
   const sharedRound = getSharedRound(nextMatches);
   const reviews = selectHomeReviews(recentReviewGroups);
+  const reviewEvents = await getScoringEventsForMatches(
+    reviews.map((match) => match.id),
+  );
   const today = formatKickoffJstDate(nowIso).slice(0, 10);
   const currentLinks = new Map<string, string>();
   const finishedLinks = new Map<string, string>();
@@ -521,7 +525,7 @@ export default async function HomePage() {
               <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-4">
                 {reviews.map((match) => (
                   <MatchBand
-                    headline={getResultHeadline(match)}
+                    headline={getResultHeadline(match, reviewEvents[match.id])}
                     key={match.id}
                     location="home_results"
                     match={match}

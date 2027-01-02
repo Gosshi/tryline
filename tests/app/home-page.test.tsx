@@ -125,6 +125,9 @@ vi.mock("@/lib/format/calendar-focus", () => ({
   selectCalendarFocusMatchId: focusMocks.selectCalendarFocusMatchId,
 }));
 
+vi.mock("@/lib/db/queries/match-events", () => ({
+  getScoringEventsForMatches: vi.fn(async () => ({})),
+}));
 vi.mock("@/lib/db/queries/matches", () => ({
   getFavoriteTeamMatches: matchMocks.getFavoriteTeamMatches,
   getMatchesInRange: matchMocks.getMatchesInRange,

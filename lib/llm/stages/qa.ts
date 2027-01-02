@@ -22,13 +22,13 @@ import {
   measureContentLength,
 } from "@/lib/llm/content-length";
 import { MODELS } from "@/lib/llm/models";
-import { createTextResponse } from "@/lib/llm/openai";
 import {
   buildQaContentPrompt,
   PROMPT_VERSION,
   type QaMatchContext,
   type TeamFormStats,
 } from "@/lib/llm/prompts/qa-content";
+import { createQaTextResponse } from "@/lib/llm/qa-client";
 import {
   buildPlayerStatsFromEvents,
   findActualPlayerStats,
@@ -774,10 +774,9 @@ export async function evaluateNarrativeQuality(options: {
   while (attempts < 2) {
     attempts += 1;
 
-    const response = await createTextResponse({
-      model: options.model ?? MODELS.FAST,
+    const response = await createQaTextResponse({
+      model: options.model ?? MODELS.QA,
       input: prompt,
-      jsonMode: true,
     });
 
     try {

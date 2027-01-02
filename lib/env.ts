@@ -6,6 +6,7 @@ const publicEnvSchema = z.object({
 });
 
 const serverEnvSchema = publicEnvSchema.extend({
+  ANTHROPIC_API_KEY: z.string().optional(),
   CRON_SECRET: z.string(),
   DISCORD_WEBHOOK_OPS: z.string().url().optional(),
   DISCORD_PUBLIC_KEY: z.string().regex(/^[0-9a-f]{64}$/i).optional(),

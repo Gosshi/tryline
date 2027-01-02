@@ -23,6 +23,7 @@ import {
   selectLatestSeasonWithMatches,
 } from "@/lib/db/queries/competitions";
 import { getMatchBroadcastsForMatches } from "@/lib/db/queries/match-broadcasts";
+import { getScoringEventsForMatches } from "@/lib/db/queries/match-events";
 import {
   getLastFinishedMatches,
   getRecentlyReviewedMatchesForFamily,
@@ -268,6 +269,10 @@ export default async function CompetitionHubPage({ params }: Props) {
     notFound();
   }
 
+  const reviewEvents = await getScoringEventsForMatches(
+    recentReviews.map((match) => match.id),
+  );
+
   const latestSeason = selectLatestSeasonWithMatches(seasons);
 
   if (!latestSeason) {
@@ -487,7 +492,7 @@ export default async function CompetitionHubPage({ params }: Props) {
               <div className="mt-3 grid gap-3 sm:grid-cols-3 sm:gap-4">
                 {recentReviews.map((match) => (
                   <MatchBand
-                    headline={getResultHeadline(match)}
+                    headline={getResultHeadline(match, reviewEvents[match.id])}
                     key={match.id}
                     location="competition_reviews"
                     match={match}

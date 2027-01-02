@@ -3,20 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   calculateCostUsd,
   normalizeModelForPricing,
-  OPENAI_PRICING_USD_PER_1M_TOKENS,
+  MODEL_PRICING_USD_PER_1M_TOKENS,
 } from "@/lib/llm/pricing";
 
 describe("OpenAI pricing", () => {
   it("defines the GPT-5.6 model prices", () => {
-    expect(OPENAI_PRICING_USD_PER_1M_TOKENS["gpt-5.6-sol"]).toEqual({
+    expect(MODEL_PRICING_USD_PER_1M_TOKENS["gpt-5.6-sol"]).toEqual({
       input: 4,
       output: 20,
     });
-    expect(OPENAI_PRICING_USD_PER_1M_TOKENS["gpt-5.6-terra"]).toEqual({
+    expect(MODEL_PRICING_USD_PER_1M_TOKENS["gpt-5.6-terra"]).toEqual({
       input: 2,
       output: 12,
     });
-    expect(OPENAI_PRICING_USD_PER_1M_TOKENS["gpt-5.6-luna"]).toEqual({
+    expect(MODEL_PRICING_USD_PER_1M_TOKENS["gpt-5.6-luna"]).toEqual({
       input: 0.2,
       output: 1.2,
     });

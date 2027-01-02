@@ -1,4 +1,8 @@
-export const OPENAI_PRICING_USD_PER_1M_TOKENS = {
+export const MODEL_PRICING_USD_PER_1M_TOKENS = {
+  "claude-sonnet-5-6": {
+    input: 2,
+    output: 10,
+  },
   "gpt-5.6-sol": {
     input: 4,
     output: 20,
@@ -34,6 +38,7 @@ export const OPENAI_PRICING_USD_PER_1M_TOKENS = {
 } as const;
 
 const PRICEABLE_MODELS = [
+  "claude-sonnet-5-6",
   "gpt-5.6-sol",
   "gpt-6-astra",
   "gpt-6-sol",
@@ -46,7 +51,7 @@ const PRICEABLE_MODELS = [
 
 export function normalizeModelForPricing(
   modelVersion: string,
-): keyof typeof OPENAI_PRICING_USD_PER_1M_TOKENS {
+): keyof typeof MODEL_PRICING_USD_PER_1M_TOKENS {
   const model = PRICEABLE_MODELS.find((candidate) =>
     modelVersion.startsWith(candidate),
   );
@@ -64,7 +69,7 @@ export function calculateCostUsd(options: {
   outputTokens: number;
 }): number {
   const modelKey = normalizeModelForPricing(options.modelVersion);
-  const pricing = OPENAI_PRICING_USD_PER_1M_TOKENS[modelKey];
+  const pricing = MODEL_PRICING_USD_PER_1M_TOKENS[modelKey];
 
   const inputCost = (options.inputTokens / 1_000_000) * pricing.input;
   const outputCost = (options.outputTokens / 1_000_000) * pricing.output;

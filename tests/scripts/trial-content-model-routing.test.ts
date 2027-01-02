@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/llm/openai", () => ({
   createTextResponse: mocks.createTextResponse,
 }));
+vi.mock("@/lib/llm/qa-client", () => ({
+  createQaTextResponse: (request: object) =>
+    mocks.createTextResponse({ ...request, jsonMode: true }),
+}));
 vi.mock("@/lib/llm/stages/assemble", () => ({
   assembleMatchContentInput: mocks.assemble,
   computeScoreTimeline: () => null,
@@ -169,11 +173,11 @@ describe("stage A trial model routing through the real pipeline and stages", () 
         { stage: "extract", model: MODELS.FAST },
         { stage: "narrative", model: MODELS.NARRATIVE },
         { stage: "entities", model: MODELS.FAST },
-        { stage: "qa", model: MODELS.FAST },
+        { stage: "qa", model: MODELS.QA },
         { stage: "extract", model: fast },
         { stage: "narrative", model: narrative },
         { stage: "entities", model: fast },
-        { stage: "qa", model: fast },
+        { stage: "qa", model: fast === MODELS.FAST ? MODELS.QA : fast },
         ...(comparison ? [{ stage: "qa", model: MODELS.FAST }] : []),
       ]);
       expect(mocks.insert).not.toHaveBeenCalled();
