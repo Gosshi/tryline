@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { KickoffCountdown } from "@/components/kickoff-countdown";
 import { PitchFigure } from "@/components/pitch-figure";
 import { ScoringFigure } from "@/components/scoring-figure";
 import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
@@ -95,7 +96,7 @@ function PosterBand({
     return (
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 py-3 font-bold sm:px-7 sm:py-4">
         <time
-          className="flex flex-wrap items-baseline gap-x-2 sm:gap-x-3"
+          className="tl-pitch-when flex flex-wrap items-baseline gap-x-2 sm:gap-x-3"
           dateTime={
             match.kickoffTimeTbd
               ? formatKickoffJstDate(match.kickoffAt).slice(0, 10)
@@ -117,7 +118,13 @@ function PosterBand({
           )}
         </time>
         {countdownLabel && (
-          <span className="text-[13px] text-[#d5b88b]">{countdownLabel}</span>
+          <span className="text-[13px] text-[#d5b88b]">
+            <KickoffCountdown
+              initialLabel={countdownLabel}
+              kickoffAt={match.kickoffAt}
+              kickoffTimeTbd={match.kickoffTimeTbd}
+            />
+          </span>
         )}
       </div>
     );

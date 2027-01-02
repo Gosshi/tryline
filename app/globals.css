@@ -145,7 +145,7 @@
 .tl-running[data-tl-motion="reveal"] {
   animation: tl-reveal 0.42s ease-out both;
 }
-.tl-running[data-tl-motion="row"] {
+.tl-running[data-tl-motion="row"]:not([data-match-layout]) {
   animation: tl-row 0.3s ease-out var(--tl-delay, 0ms) both;
 }
 .tl-running[data-tl-motion="chart"] [data-tl-lines] {
@@ -1877,6 +1877,182 @@
   }
   [data-scoring-layout="narrow"] {
     display: none;
+  }
+}
+
+/* 試合の図・得点図・日程一覧の動き。終わった形が元の表示なので、動かなくても読める。 */
+.tl-score-step {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-scoring-replay {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tl-pitch-home,
+  .tl-pitch-away,
+  .tl-pitch-post {
+    transform-box: fill-box;
+  }
+  [data-pitch-figure] .tl-pitch-home {
+    animation: tl-from-left 0.48s cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
+  }
+  [data-pitch-figure] .tl-pitch-away {
+    animation: tl-from-right 0.48s cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
+  }
+  [data-pitch-figure] .tl-pitch-post {
+    transform-origin: bottom;
+    animation: tl-post-rise 0.42s cubic-bezier(0.2, 0.75, 0.25, 1) 0.33s
+      backwards;
+  }
+  .tl-pitch-mark {
+    animation: tl-appear 0.26s ease-out 0.42s backwards;
+  }
+  .tl-pitch-when {
+    animation: tl-when 0.38s ease-out 0.4s backwards;
+  }
+  [data-pitch-figure] .tl-kick-x {
+    animation: tl-kick-x 0.85s linear 0.76s backwards;
+  }
+  [data-pitch-figure] .tl-kick-y {
+    animation: tl-kick-y 0.85s 0.76s backwards;
+  }
+  [data-pitch-figure] .tl-kick-spin {
+    animation: tl-kick-spin 0.85s ease-out 0.76s backwards;
+  }
+  [data-scoring-motion="on"] .tl-ball-x {
+    animation: tl-ball-x var(--ball-time) cubic-bezier(0.3, 0.5, 0.4, 1)
+      var(--ball-start) backwards;
+  }
+  [data-scoring-motion="on"] .tl-ball-kick {
+    animation: tl-ball-y var(--ball-time) cubic-bezier(0.1, 0.8, 0.35, 1)
+      var(--ball-start) backwards;
+  }
+  [data-scoring-motion="on"] .tl-ball-try {
+    animation: tl-ball-y var(--ball-time) cubic-bezier(0.5, 0.1, 0.8, 0.6)
+      var(--ball-start) backwards;
+  }
+  [data-scoring-motion="on"] .tl-score-step {
+    animation: tl-score-step var(--step-time) linear var(--step-from);
+  }
+  [data-scoring-motion="on"] .tl-score-final {
+    animation: tl-score-final 0.4s ease-out var(--ball-start) backwards;
+  }
+  [data-scoring-motion="on"] .tl-scoring-late {
+    animation: tl-appear 0.4s ease-out var(--ball-start) backwards;
+  }
+  .tl-running[data-match-layout] {
+    overflow: clip;
+  }
+  .tl-running[data-match-layout]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      var(--team-home) 50%,
+      var(--team-away) 50%
+    );
+    animation: tl-row-wipe 0.62s cubic-bezier(0.6, 0, 0.3, 1)
+      var(--tl-delay, 0ms) both;
+  }
+}
+@keyframes tl-from-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes tl-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes tl-post-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes tl-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tl-when {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+@keyframes tl-kick-x {
+  from {
+    transform: translateX(var(--kick-x));
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+}
+@keyframes tl-kick-y {
+  from {
+    transform: translateY(var(--kick-y));
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  68% {
+    transform: translateY(calc(var(--kick-y) * -0.16));
+    animation-timing-function: ease-in-out;
+  }
+}
+@keyframes tl-kick-spin {
+  from {
+    transform: rotate(-540deg);
+  }
+}
+@keyframes tl-ball-x {
+  from {
+    transform: translateX(var(--ball-x));
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+}
+@keyframes tl-ball-y {
+  from {
+    transform: translateY(var(--ball-y));
+  }
+}
+@keyframes tl-score-step {
+  from {
+    opacity: 1;
+    fill: var(--step-color);
+  }
+  to {
+    opacity: 1;
+    fill: #ffffff;
+  }
+}
+@keyframes tl-score-final {
+  from {
+    opacity: 0;
+    fill: #ffcf5c;
+  }
+  1% {
+    opacity: 1;
+  }
+}
+@keyframes tl-row-wipe {
+  from {
+    transform: translateX(-101%);
+  }
+  45%,
+  55% {
+    transform: none;
+  }
+  to {
+    transform: translateX(101%);
   }
 }
 

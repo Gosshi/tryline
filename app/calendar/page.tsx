@@ -6,6 +6,7 @@ import { CalendarSubscribePicker } from "@/components/calendar-subscribe";
 import { IosAppCta } from "@/components/ios-app-cta";
 import { NewsletterSignup } from "@/components/newsletter-signup";
 import { ScheduleCoverageNotice } from "@/components/schedule-coverage-notice";
+import { TouchlineMotion } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
 import {
   getTeamSubscription,
@@ -167,7 +168,7 @@ export default async function CalendarPage({
     );
 
   return (
-    <main className="tl-scope tl-calendar bg-paper min-h-screen">
+    <TouchlineMotion page="calendar" className="tl-calendar bg-paper min-h-screen">
       <section className="tl-calendar-header">
         <div className="tl-calendar-band tl-season-band relative overflow-hidden">
           <span
@@ -279,6 +280,6 @@ export default async function CalendarPage({
           <IosAppCta surface="calendar" />
         </div>
       </section>
-    </main>
+    </TouchlineMotion>
   );
 }

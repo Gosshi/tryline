@@ -1,4 +1,9 @@
-export type Ball = { minute: number | null; mark?: "DG" | "+2" | "PT" };
+export type Ball = {
+  mark?: "DG" | "+2" | "PT";
+  minute: number | null;
+  /** 動き出すまでのミリ秒 */
+  start?: number;
+};
 
 /** 上限を超えた分を「ほか N」の数にまとめる。 */
 export function ballSlots(balls: Ball[], limit: number, reserveDropGoals = false) {
