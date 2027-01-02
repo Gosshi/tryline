@@ -1,8 +1,8 @@
 # Codex 指示書: シックス・ネーションズの表記をそろえる
 
-仕様書: `specs/fix-six-nations-japanese-name.md`（文言と受け入れ条件は仕様書を正とする）。**Owner が実装を承認してから始める。**
+仕様書: `specs/fix-six-nations-japanese-name.md`（文言と受け入れ条件は仕様書を正とする）。Owner 承認済み（2027-01-02）。
 
-`AGENTS.md` の規約に従う。最新の `origin/main` からブランチを切る。仕様書とコードが食い違っていたら、進めずに報告する。
+`AGENTS.md` の規約に従う。最新の `origin/main` からブランチを切る。この指示書と仕様書がまだ main に無いときは、`origin/claude/bold-archimedes-a09rxb` から `git show` で読み、仕様書 2 ファイルも同じ PR に入れる。仕様書とコードが食い違っていたら、進めずに報告する。
 
 ## やること
 
