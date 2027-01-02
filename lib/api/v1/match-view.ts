@@ -1,7 +1,7 @@
 import { getCompetitionDisplayName } from "@/lib/format/competition";
 import { getResultHeadline } from "@/lib/format/result-headline";
 import { getTeamDisplayName } from "@/lib/format/team";
-import { getTeamColorOrNull } from "@/lib/format/team-identity";
+import { getTeamColorOrNull, getTeamFlagSvg } from "@/lib/format/team-identity";
 import {
   getTeamBadgeText,
   getTeamKitOrNull,
@@ -31,10 +31,13 @@ function mapKit(kit: ResolvedTeamKit): V1TeamKit {
   };
 }
 
+// クラブにも国の flagCode が入っているので、国旗の絵があるかどうかで代表チームを見分ける。
 /** アプリは図の幅が狭いので、クラブは Web より短い長さから呼び名（栃木H など）にする。 */
 function posterName(team: MatchListItem["homeTeam"]): string {
   const name = getTeamDisplayName(team);
-  const label = team.flagCode ? null : getTeamKitOrNull(team.slug)?.label;
+  const label = getTeamFlagSvg(team.slug)
+    ? null
+    : getTeamKitOrNull(team.slug)?.label;
 
   return label && [...name].length > 7
     ? label
