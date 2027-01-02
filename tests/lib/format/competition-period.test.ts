@@ -17,6 +17,13 @@ describe("getKnownCompetitionPeriod", () => {
     });
   });
 
+  it("includes the Super Rugby Pacific 2027 finals", () => {
+    expect(getKnownCompetitionPeriod("super-rugby-pacific-2027")).toEqual({
+      endDate: "2027-06-26",
+      startDate: "2027-02-12",
+    });
+  });
+
   it("returns null for unknown seasons", () => {
     expect(getKnownCompetitionPeriod("rwc-2031")).toBeNull();
   });

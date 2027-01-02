@@ -840,6 +840,39 @@ describe("live competition source adapters", () => {
     });
   });
 
+  it.each([
+    // Wikipedia's wrong offsets, as published on 2027-01-02.
+    ["21 February 202715:05 AEDT (UTC+11)", "Suncorp Stadium, Brisbane", "2027-02-21T05:05:00.000Z"],
+    ["20 March 202718:35 AEDT (UTC+11)", "Suncorp Stadium, Brisbane", "2027-03-20T08:35:00.000Z"],
+    ["28 March 202715:10 AEDT (UTC+11)", "Suncorp Stadium, Brisbane", "2027-03-28T05:10:00.000Z"],
+    ["17 April 202717:35 AWST (UTC+7)", "HBF Park, Perth", "2027-04-17T09:35:00.000Z"],
+    ["24 April 202719:35 AEST (UTC+11)", "Suncorp Stadium, Brisbane", "2027-04-24T09:35:00.000Z"],
+    ["9 May 202714:05 AWST (UTC+7)", "HBF Park, Perth", "2027-05-09T06:05:00.000Z"],
+    ["15 May 202717:35 AWST (UTC+7)", "HBF Park, Perth", "2027-05-15T09:35:00.000Z"],
+    ["4 June 202719:55 AWST (UTC+7)", "HBF Park, Perth", "2027-06-04T11:55:00.000Z"],
+    // Daylight saving, on and off.
+    ["12 February 202719:45 AEDT (UTC+11)", "GIO Stadium, Canberra", "2027-02-12T08:45:00.000Z"],
+    ["11 April 202714:00 AEST (UTC+10)", "Allianz Stadium, Sydney", "2027-04-11T04:00:00.000Z"],
+    ["3 April 202717:05 NZDT (UTC+13)", "One NZ Stadium, Christchurch", "2027-04-03T04:05:00.000Z"],
+    ["4 April 202714:00 NZST (UTC+12)", "One NZ Stadium, Christchurch", "2027-04-04T02:00:00.000Z"],
+    ["13 February 202715:35 FJT (UTC+12)", "Four R Stadium, Ba[a]", "2027-02-13T03:35:00.000Z"],
+    // An unknown venue keeps the page's offset.
+    ["21 February 202715:05 AEDT (UTC+11)", "Somewhere Oval, Ballymena", "2027-02-21T04:05:00.000Z"],
+  ])("reads Super Rugby kickoff %s at %s by venue", (kickoff, venue, expected) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const [match] = parseSuperRugbyPacificLiveHtml({
+      regularHtml: SUPER_RUGBY_PACIFIC_HTML.replace(
+        "13 February 202619:05 NZDT (UTC+13)",
+        kickoff,
+      ).replace("Apollo Projects Stadium", venue),
+      seasonHtml: "",
+    });
+
+    expect(match?.kickoffAt).toBe(expected);
+    expect(warn).toHaveBeenCalledTimes(venue.includes("Ballymena") ? 1 : 0);
+    warn.mockRestore();
+  });
+
   it("numbers the 2027 finals after round 17 and skips undecided slots", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const stage = (id: string) =>

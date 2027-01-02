@@ -6,6 +6,7 @@ import {
   normalizeWhitespace,
   parseScoreText,
 } from "@/lib/ingestion/sources/live-source-utils";
+import { localKickoffToUtc } from "@/lib/ingestion/sources/local-kickoff";
 import { fetchWithPolicy } from "@/lib/scrapers/fetcher";
 
 import type { ParsedLiveMatch } from "@/lib/ingestion/sources/live-source-utils";
@@ -36,6 +37,26 @@ const TEAM_SLUG_BY_WIKIPEDIA_NAME: Record<string, string> = {
   Waratahs: "waratahs",
 };
 
+// Wikipedia gets the offsets wrong (e.g. Brisbane listed as AEDT, or "AWST
+// (UTC+7)"), so the venue's city decides the timezone.
+const TIME_ZONE_BY_CITY: Record<string, string> = {
+  Auckland: "Pacific/Auckland",
+  Ba: "Pacific/Fiji",
+  Brisbane: "Australia/Brisbane",
+  Canberra: "Australia/Sydney",
+  Christchurch: "Pacific/Auckland",
+  Dunedin: "Pacific/Auckland",
+  Hamilton: "Pacific/Auckland",
+  Invercargill: "Pacific/Auckland",
+  Lautoka: "Pacific/Fiji",
+  Napier: "Pacific/Auckland",
+  "New Plymouth": "Pacific/Auckland",
+  Perth: "Australia/Perth",
+  Suva: "Pacific/Fiji",
+  Sydney: "Australia/Sydney",
+  Wellington: "Pacific/Auckland",
+};
+
 function buildSeasonUrl(season: string) {
   return `https://en.wikipedia.org/wiki/${season}_Super_Rugby_Pacific_season`;
 }
@@ -44,7 +65,20 @@ function buildRegularMatchesUrl(season: string) {
   return `https://en.wikipedia.org/wiki/List_of_${season}_Super_Rugby_Pacific_matches`;
 }
 
-function parseKickoffFromBlockText(blockText: string) {
+function resolveVenueTimeZone(venue: string | null) {
+  const city = venue?.split(",").at(-1)?.trim() ?? "";
+  const timeZone = TIME_ZONE_BY_CITY[city] ?? null;
+
+  if (!timeZone) {
+    console.warn(
+      `Using the page offset for an unknown Super Rugby Pacific venue: ${venue}`,
+    );
+  }
+
+  return timeZone;
+}
+
+function parseKickoffFromBlockText(blockText: string, venue: string | null) {
   const normalized = normalizeWhitespace(blockText);
   const matched = normalized.match(
     /(\d{1,2} [A-Za-z]+ \d{4})\s*(\d{1,2}:\d{2}|TB[AC])\s+(?:[A-Z]+\s+)?\(UTC([+-]\d{1,2})\)/,
@@ -56,14 +90,19 @@ function parseKickoffFromBlockText(blockText: string) {
     );
   }
 
+  const dateText = matched[1]!;
   const kickoffTimeTbd = !matched[2]!.includes(":");
+  const timeText = kickoffTimeTbd ? PROVISIONAL_KICKOFF_TIME : matched[2]!;
+  const timeZone = resolveVenueTimeZone(venue);
 
   return {
-    kickoffAt: buildUtcIsoString({
-      dateText: matched[1]!,
-      offsetHours: Number(matched[3]),
-      timeText: kickoffTimeTbd ? PROVISIONAL_KICKOFF_TIME : matched[2]!,
-    }),
+    kickoffAt: timeZone
+      ? localKickoffToUtc(dateText, timeText, timeZone)
+      : buildUtcIsoString({
+          dateText,
+          offsetHours: Number(matched[3]),
+          timeText,
+        }),
     kickoffTimeTbd,
   };
 }
@@ -110,6 +149,15 @@ function parseVeventSectionsHtml(
       return;
     }
 
+    const venue =
+      normalizeWhitespace(
+        block
+          .find(".location")
+          .first()
+          .text()
+          .replace(FOOTNOTE_MARK_PATTERN, ""),
+      ) || null;
+
     results.push({
       awayScore: score.awayScore,
       awayTeamName,
@@ -120,20 +168,13 @@ function parseVeventSectionsHtml(
       homeScore: score.homeScore,
       homeTeamName,
       homeTeamSlug,
-      ...parseKickoffFromBlockText(dateTable.text()),
+      ...parseKickoffFromBlockText(dateTable.text(), venue),
       lineupTableHtml: null,
       rawHtml: $.html(block),
       round: currentRound,
       roundName: null,
       status: score.status,
-      venue:
-        normalizeWhitespace(
-          block
-            .find(".location")
-            .first()
-            .text()
-            .replace(FOOTNOTE_MARK_PATTERN, ""),
-        ) || null,
+      venue,
       wikipediaUrl,
     });
   });

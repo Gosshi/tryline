@@ -370,6 +370,28 @@ describe("season metadata descriptions", () => {
       error,
     );
   });
+  it.each([
+    ["2027-06-05T09:35:00Z", "が参加し、期間は2027/2/12〜2027/6/26。対戦が決まっている2試合の日程・見どころを掲載。"],
+    ["2027-06-26T07:05:00Z", "が参加する全2試合。2027/2/12〜2027/6/26の日程・見どころを掲載。"],
+  ])("ends Super Rugby on the final when the last fixture is %s", async (last, expected) => {
+    mocks.getCompetition.mockResolvedValue({
+      ...leagueOneSeason,
+      family: "super-rugby-pacific",
+      nameJa: "スーパーラグビー・パシフィック",
+      season: "2027",
+      slug: "super-rugby-pacific-2027",
+      totalRounds: null,
+    });
+    mocks.listMatches.mockResolvedValue([
+      snippetMatch({ id: "first", kickoffAt: "2027-02-12T06:35:00Z" }),
+      snippetMatch({ id: "last", kickoffAt: last }),
+    ]);
+    mocks.broadcasts.mockResolvedValue(new Map());
+    const metadata = await generateSeasonMetadata(
+      seasonParams("super-rugby-pacific", "2027"),
+    );
+    expect(metadata.description).toContain(expected);
+  });
   const teams = ["アメリカ", "カナダ", "フィジー", "日本"];
   it.each([false, true])(
     "includes Japanese review exactly once and retains standings=%s",
