@@ -113,7 +113,14 @@ vi.mock("@/components/match-header", async (original) => {
         <div
           data-spoiler-guard-enabled={String(props.spoilerGuardEnabled ?? false)}
           data-testid="match-header"
-        />
+        >
+          {props.match.status === "scheduled" &&
+            props.calendarSubscription && (
+              <a href={`/${props.calendarSubscription.feed}.ics`}>
+                iPhone・Mac
+              </a>
+            )}
+        </div>
       ),
   };
 });
@@ -321,7 +328,7 @@ describe("match sample recap page", () => {
     } else {
       expect(figures).toHaveLength(0);
       expect(headline).toBeNull();
-      expect(container.querySelector(".tl-score-box")).toHaveTextContent("8");
+      expect(container.querySelector("[data-pitch-figure]")?.parentElement).toHaveTextContent("8");
       expect(screen.getByText(/得点経過は確認中です/)).toBeInTheDocument();
     }
     expect(container.querySelectorAll("h1")).toHaveLength(1);
@@ -801,6 +808,11 @@ describe("match sample recap page", () => {
     expect(
       screen.getByRole("heading", { name: "Pool D 参加チーム" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "この試合の記事" }),
+    ).toBeInTheDocument();
+    for (const name of ["プレビュー", "レビュー"])
+      expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
     for (const teamName of [
       "スコットランド",
       "アイルランド",

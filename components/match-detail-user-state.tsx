@@ -11,6 +11,7 @@ import {
   formatKickoffJstTime,
 } from "@/lib/format/kickoff";
 
+import type { CalendarSubscription } from "@/lib/calendar/subscribe";
 import type {
   MatchDetail,
   RecentlyReviewedMatch,
@@ -26,10 +27,14 @@ type MatchTeams = Array<{
 }>;
 
 export function MatchDetailHeader({
+  calendarSubscription,
+  countdownLabel,
   headToHeadHref,
   match,
   scoring,
 }: {
+  calendarSubscription: CalendarSubscription | null;
+  countdownLabel: string | null;
   headToHeadHref: string | null;
   match: MatchDetail;
   scoring?: ScoringFigureData | null;
@@ -39,6 +44,8 @@ export function MatchDetailHeader({
   return (
     <MotionCountGate disabled={!userState}>
       <MatchHeader
+        calendarSubscription={calendarSubscription}
+        countdownLabel={countdownLabel}
         headToHeadHref={headToHeadHref}
         match={match}
         scoring={scoring}
