@@ -8,6 +8,11 @@ import {
 import type { ParsedResearchPaste } from "@/lib/discord/research-paste";
 import type { ContentType } from "@/lib/llm/types";
 
+export type ManualFactEntryPath =
+  | "claude_research"
+  | "discord_research_paste"
+  | "ops_bulk_paste";
+
 export type ManualFactSaveResult = {
   savedCount: number;
   duplicateCount: number;
@@ -26,7 +31,7 @@ export type ManualFactSaveResult = {
 export async function saveManualResearchFacts(input: {
   matchId: string;
   paste: ParsedResearchPaste;
-  entryPath: "discord_research_paste" | "ops_bulk_paste";
+  entryPath: ManualFactEntryPath;
 }): Promise<ManualFactSaveResult> {
   const emptyResult: ManualFactSaveResult = {
     savedCount: 0,
@@ -51,7 +56,7 @@ export async function saveManualResearchFacts(input: {
     Array.from(
       {
         length: Math.min(
-          input.entryPath === "ops_bulk_paste" ? 4 : 1,
+          input.entryPath === "discord_research_paste" ? 1 : 4,
           urls.length,
         ),
       },
@@ -77,7 +82,7 @@ export async function saveManualResearchFacts(input: {
     match_id: string;
     metadata: {
       entry_method: "manual";
-      entry_path: "discord_research_paste" | "ops_bulk_paste";
+      entry_path: ManualFactEntryPath;
       paste_index: number;
       source_url_check?: "owner_verified";
       source_url_http_status?: number;
@@ -90,7 +95,9 @@ export async function saveManualResearchFacts(input: {
   for (const source of sourceBlocks) {
     const validation = validatedSources.get(source.sourceUrl);
     if (!validation) continue;
+    // Nobody has opened the page when the research was automated.
     const ownerVerifiedStatus =
+      input.entryPath !== "claude_research" &&
       !validation.ok &&
       validation.status !== null &&
       OWNER_VERIFIABLE_SOURCE_URL_STATUSES.has(validation.status)
