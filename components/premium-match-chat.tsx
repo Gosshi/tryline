@@ -5,11 +5,16 @@ import { useEffect, useState } from "react";
 import { MatchChat } from "@/components/match-chat";
 
 type Props = {
+  isFinished?: boolean;
   isSample?: boolean;
   matchId: string;
 };
 
-export function PremiumMatchChat({ isSample = false, matchId }: Props) {
+export function PremiumMatchChat({
+  isFinished = true,
+  isSample = false,
+  matchId,
+}: Props) {
   const [isPremium, setIsPremium] = useState<boolean | null>(null);
   const [hasFreeQuestion, setHasFreeQuestion] = useState<boolean | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
@@ -53,6 +58,7 @@ export function PremiumMatchChat({ isSample = false, matchId }: Props) {
   return (
     <MatchChat
       hasFreeQuestion={hasFreeQuestion}
+      isFinished={isFinished}
       isLoggedIn={isLoggedIn}
       isPremium={isPremium}
       isSample={isSample}

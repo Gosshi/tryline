@@ -149,34 +149,7 @@ export default async function MatchEnglishPage({
     <UserStateProvider>
       <MatchSpoilerBoundary key={id} finished={match.status === "finished"}>
       <main className="min-h-screen bg-paper">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 md:px-8">
-        <nav aria-label="Breadcrumb">
-          <ol className="flex flex-wrap items-center gap-1 text-sm text-[var(--color-ink-muted)]">
-            <li>
-              <Link
-                className="transition-colors hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                href={`/c/${match.competition.family}/${match.competition.season}`}
-              >
-                {formatCompetitionTitle(
-                  match.competition.name,
-                  match.competition.season,
-                  "en",
-                )}
-              </Link>
-            </li>
-            {match.round !== null && (
-              <>
-                <li aria-hidden className="select-none">
-                  /
-                </li>
-                <li className="text-[var(--color-ink)]">
-                  {formatRoundLabel(match.round, match.competition.family)}
-                </li>
-              </>
-            )}
-          </ol>
-        </nav>
-
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-9 px-4 py-8 sm:px-6 md:px-8">
         <MatchHeader
           awayDisplayName={awayDisplayName}
           homeDisplayName={homeDisplayName}
@@ -185,8 +158,6 @@ export default async function MatchEnglishPage({
           scoring={scoring}
         />
 
-        <PremiumMatchChat isSample={isSample} matchId={id} />
-
         <div className="flex items-center justify-end">
           <LangToggle currentLang="en" matchId={match.id} />
         </div>
@@ -194,21 +165,17 @@ export default async function MatchEnglishPage({
         <MatchEventsSection
           awayTeamId={match.awayTeamId}
           awayTeamName={awayDisplayName}
+          awayTeamShortCode={match.awayTeam.shortCode}
           awayTeamSlug={match.awayTeam.slug}
           events={events}
           finalAwayScore={match.awayScore}
           finalHomeScore={match.homeScore}
           homeTeamId={match.homeTeamId}
           homeTeamName={homeDisplayName}
+          homeTeamShortCode={match.homeTeam.shortCode}
           homeTeamSlug={match.homeTeam.slug}
+          language="en"
           status={match.status}
-        />
-
-        <MatchLineupsSection
-          awayTeamName={awayDisplayName}
-          homeTeamId={match.homeTeamId}
-          homeTeamName={homeDisplayName}
-          players={lineups}
         />
 
         <section className="space-y-4">
@@ -245,6 +212,20 @@ export default async function MatchEnglishPage({
             )
           )}
         </section>
+
+        <MatchLineupsSection
+          away={{ ...match.awayTeam, id: match.awayTeamId, name: awayDisplayName }}
+          events={events}
+          home={{ ...match.homeTeam, id: match.homeTeamId, name: homeDisplayName }}
+          language="en"
+          players={lineups}
+        />
+
+        <PremiumMatchChat
+          isFinished={match.status === "finished"}
+          isSample={isSample}
+          matchId={id}
+        />
         </div>
       </main>
       </MatchSpoilerBoundary>

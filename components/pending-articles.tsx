@@ -42,10 +42,10 @@ export function PendingArticles({
   return (
     <section
       aria-labelledby="pending-articles-heading"
-      className="border border-[var(--color-rule)] bg-card p-4 sm:p-5"
+      className="border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]"
     >
       <h2
-        className="font-heading text-lg font-extrabold"
+        className="font-heading text-2xl font-extrabold"
         id="pending-articles-heading"
       >
         {hasPreview ? "試合後の記事" : "この試合の記事"}

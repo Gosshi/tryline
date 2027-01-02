@@ -329,7 +329,7 @@ describe("match sample recap page", () => {
       expect(figures).toHaveLength(0);
       expect(headline).toBeNull();
       expect(container.querySelector("[data-pitch-figure]")?.parentElement).toHaveTextContent("8");
-      expect(screen.getByText(/得点経過は確認中です/)).toBeInTheDocument();
+      expect(screen.getByText(/得点経過は確認中です|Only the final score is available/)).toBeInTheDocument();
     }
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
@@ -570,11 +570,8 @@ describe("match sample recap page", () => {
       "サンプル全文だけに含まれる終盤分析。",
     );
     expect(
-      screen.getByRole("heading", { name: "次に見る" }),
+      screen.getByRole("heading", { name: "両チームの次の試合" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("link", { name: "このチームを追う" }),
-    ).toHaveLength(2);
     const previewDetails = screen
       .getByText("試合前のプレビューを表示")
       .closest("details");
@@ -602,11 +599,8 @@ describe("match sample recap page", () => {
       );
       expect(
         screen.getAllByRole("button", { name: "サンプルホームを追う" }),
-      ).toHaveLength(2);
-      expect(screen.getAllByRole("button", { name: "応援中" })).toHaveLength(2);
-      expect(
-        screen.queryByRole("link", { name: "このチームを追う" }),
-      ).not.toBeInTheDocument();
+      ).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "応援中" })).toHaveLength(1);
     });
     expect(authServerMocks.getUser).not.toHaveBeenCalled();
     expect(authServerMocks.getUserProfile).not.toHaveBeenCalled();
@@ -643,7 +637,7 @@ describe("match sample recap page", () => {
     },
   );
 
-  it("renders next matches and related recaps before lineups and chat", async () => {
+  it("renders lineups, then the next matches and related recaps, then the chat", async () => {
     matchMocks.getNextMatchesForTeams.mockResolvedValue([
       {
         match: {
@@ -704,7 +698,7 @@ describe("match sample recap page", () => {
       round: 18,
     });
     expect(
-      screen.getByRole("link", { name: "サンプルホーム 対 次戦アウェイ" }),
+      screen.getByRole("link", { name: /サンプルホーム[\s\S]*次戦アウェイ/ }),
     ).toHaveAttribute("href", "/matches/next-home-match");
     expect(
       screen.getByRole("link", { name: /関連ホーム 対 関連アウェイ/ }),
@@ -712,7 +706,7 @@ describe("match sample recap page", () => {
     expect(
       screen.getByRole("link", { name: "今週の全試合を見る" }),
     ).toHaveAttribute("href", "/calendar");
-    const nextWatchHeading = screen.getByRole("heading", { name: "次に見る" });
+    const nextWatchHeading = screen.getByRole("heading", { name: "両チームの次の試合" });
     const mainContent = nextWatchHeading.closest("main");
 
     expect(mainContent).toBeInTheDocument();
@@ -726,7 +720,7 @@ describe("match sample recap page", () => {
       nextWatchHeading.compareDocumentPosition(
         mainContent?.querySelector('[data-testid="match-lineups"]')!,
       ),
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
     expect(
       nextWatchHeading.compareDocumentPosition(
         mainContent?.querySelector('[data-testid="premium-match-chat"]')!,

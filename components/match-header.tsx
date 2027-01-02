@@ -44,6 +44,8 @@ type MatchHeaderProps = {
   language?: Language;
   match: MatchDetail;
   scoring?: ScoringFigureData | null;
+  /** 下の出場選手の欄からチームページへ行けるときは出さない。 */
+  showTeamLinks?: boolean;
 };
 
 const BAND_LABELS = {
@@ -66,7 +68,7 @@ const BAND_LABELS = {
 };
 
 const SECONDARY_ACTION_CLASS =
-  "inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--color-ink)] px-4 py-2 text-sm font-bold transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]";
+  "inline-flex min-h-11 items-center rounded-full border border-[var(--color-ink)] px-3 py-2 text-[13px] sm:px-4 sm:text-sm font-bold transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]";
 
 function buildYouTubeSearchUrl(
   homeTeamName: string,
@@ -77,6 +79,12 @@ function buildYouTubeSearchUrl(
   const query = `${homeTeamName} vs ${awayTeamName} ${year} highlights`;
 
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+}
+
+function formatPlayedAt(match: MatchDetail): string {
+  const { date, time } = formatKickoffPoster(match.kickoffAt);
+
+  return `${date} ${match.kickoffTimeTbd ? "時刻未定" : time}`;
 }
 
 function PosterBand({
@@ -171,6 +179,7 @@ export function MatchHeader({
   language = "ja",
   match,
   scoring,
+  showTeamLinks = true,
 }: MatchHeaderProps) {
   const localTimezone = resolveVenueTimezone(match.venue);
   const homeName = homeDisplayName ?? match.homeTeam.name;
@@ -182,11 +191,6 @@ export function MatchHeader({
   const showCalendar =
     match.status === "scheduled" && Boolean(calendarSubscription);
 
-  const competitionLabel =
-    formatCompetitionTitle(match.competition, match.competition.season) +
-    (match.round !== null
-      ? ` · ${formatRoundLabel(match.round, match.competition.family)}`
-      : "");
   const poster = (
     <div className="overflow-hidden bg-[var(--color-ink-strong)] text-white">
       <PitchFigure
@@ -213,7 +217,19 @@ export function MatchHeader({
       </h1>
 
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 border-y border-t-[3px] border-b-[var(--color-rule)] border-t-[var(--color-ink)] py-2 text-xs font-semibold [border-top-style:double]">
-        <span>{competitionLabel}</span>
+        <Link
+          className="underline underline-offset-4 hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+          href={`/c/${match.competition.family}/${match.competition.season}`}
+        >
+          {formatCompetitionTitle(
+            match.competition,
+            match.competition.season,
+            language,
+          )}
+        </Link>
+        {match.round !== null && (
+          <span>{formatRoundLabel(match.round, match.competition.family)}</span>
+        )}
         {match.status !== "scheduled" && (
           <time
             dateTime={
@@ -222,7 +238,9 @@ export function MatchHeader({
                 : match.kickoffAt
             }
           >
-            {formatKickoffJst(match.kickoffAt, match.kickoffTimeTbd)}
+            {language === "en"
+              ? formatKickoffJst(match.kickoffAt, match.kickoffTimeTbd)
+              : formatPlayedAt(match)}
           </time>
         )}
         {!match.kickoffTimeTbd &&
@@ -262,6 +280,7 @@ export function MatchHeader({
         poster
       )}
 
+      {showTeamLinks && (
       <div className="mt-2 grid grid-cols-2 gap-3">
         {[home, away].map((team) => (
           <Link
@@ -273,18 +292,16 @@ export function MatchHeader({
           </Link>
         ))}
       </div>
-
-      {match.status === "finished" && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <SpoilerGuardToggle location="match_header" />
-          <p className="text-xs text-[var(--color-ink-muted)]">
-            録画を見る前なら、スコアを隠せます
-          </p>
-        </div>
       )}
 
       {(showCalendar || match.status === "finished" || headToHeadHref) && (
-        <div className="mt-3 flex flex-wrap items-start gap-2">
+        <div className="mt-3 flex flex-wrap items-start gap-1.5 sm:gap-2">
+          {match.status === "finished" && (
+            <SpoilerGuardToggle
+              className="border-[var(--color-ink)] text-[13px] sm:px-4 sm:text-sm"
+              location="match_header"
+            />
+          )}
           {showCalendar && calendarSubscription && (
             <CalendarSubscribe
               button
@@ -299,32 +316,24 @@ export function MatchHeader({
               rel="noreferrer noopener"
               target="_blank"
             >
-              <svg
-                aria-hidden
-                className="h-4 w-4 text-[var(--color-accent)]"
-                fill="currentColor"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-              </svg>
-              YouTube でハイライトを検索
+              {language === "en" ? "Find highlights" : "ハイライトを探す"}
             </a>
           )}
           {headToHeadHref && (
             <Link className={SECONDARY_ACTION_CLASS} href={headToHeadHref}>
-              両者の対戦成績
-              <span aria-hidden>→</span>
+              対戦成績
             </Link>
           )}
         </div>
       )}
 
-      <Broadcasts
-        broadcasts={match.broadcasts}
-        language={language}
-        verifiedDate={verifiedDate}
-      />
+      {match.status !== "finished" && (
+        <Broadcasts
+          broadcasts={match.broadcasts}
+          language={language}
+          verifiedDate={verifiedDate}
+        />
+      )}
     </section>
   );
 }
@@ -365,7 +374,7 @@ function Broadcasts({
 
   return (
     <div
-      className="mt-4 border border-[var(--color-rule)] bg-card p-4"
+      className="mt-4 border border-[var(--color-ink)] bg-card p-4"
       id="broadcasts"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">

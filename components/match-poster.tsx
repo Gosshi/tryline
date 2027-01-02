@@ -5,14 +5,14 @@ import { PitchFigure } from "@/components/pitch-figure";
 import { formatCompetitionTitle } from "@/lib/format/competition";
 import { formatKickoffPoster } from "@/lib/format/kickoff";
 
-import type { HomeBoardMatch } from "@/lib/home-selection";
+import type { UpcomingMatch } from "@/lib/db/queries/matches";
 
 export function MatchPoster({
   countdownLabel,
   match,
 }: {
   countdownLabel: string;
-  match: HomeBoardMatch;
+  match: UpcomingMatch;
 }) {
   const kickoff = formatKickoffPoster(match.kickoffAt);
 
@@ -59,7 +59,7 @@ export function MatchPoster({
               </span>
             )}
           </span>
-          <span className="shrink-0 text-sm">試合ページへ →</span>
+          <span className="shrink-0 text-sm">試合ページへ</span>
         </p>
       </div>
     </Link>

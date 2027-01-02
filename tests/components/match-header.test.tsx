@@ -193,7 +193,7 @@ describe("MatchHeader", () => {
   ] as const)("labels a %s match without a score", (status, label) => {
     render(<MatchHeader match={{ ...match, status }} />);
     expect(screen.getByText(label)).toBeInTheDocument();
-    expect(screen.getByText("2027-02-07 (日) 00:00 JST")).toBeInTheDocument();
+    expect(screen.getByText("2月7日(日) 00:00")).toBeInTheDocument();
   });
 
   it("shrinks long names so that they stay between the edge and the post", () => {
@@ -291,7 +291,7 @@ describe("MatchHeader", () => {
 
     expect(
       screen.queryByRole("link", {
-        name: "YouTube でハイライトを検索",
+        name: "ハイライトを探す",
       }),
     ).not.toBeInTheDocument();
 
@@ -308,7 +308,7 @@ describe("MatchHeader", () => {
 
     expect(
       screen.getByRole("link", {
-        name: "YouTube でハイライトを検索",
+        name: "ハイライトを探す",
       }),
     ).toHaveAttribute(
       "href",
@@ -322,7 +322,7 @@ describe("MatchHeader", () => {
     );
 
     expect(
-      screen.getByRole("link", { name: "両者の対戦成績" }),
+      screen.getByRole("link", { name: "対戦成績" }),
     ).toHaveAttribute("href", "/h2h/france-vs-ireland");
   });
 
@@ -433,7 +433,7 @@ describe("MatchHeader", () => {
     );
     expect(
       screen.getByRole("link", {
-        name: "YouTube でハイライトを検索",
+        name: "Find highlights",
       }),
     ).toHaveAttribute(
       "href",
@@ -452,7 +452,7 @@ describe("MatchHeader", () => {
     );
 
     expect(
-      screen.getByText(/シックスネイションズ 2027 · プレーオフ予選/),
+      screen.getByText("プレーオフ予選"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Round 0/)).not.toBeInTheDocument();
   });
@@ -461,8 +461,9 @@ describe("MatchHeader", () => {
     render(<MatchHeader match={match} />);
 
     expect(
-      screen.getAllByText(/シックスネイションズ 2027 · 第1節/).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole("link", { name: "シックスネイションズ 2027" }),
+    ).toHaveAttribute("href", "/c/six-nations/2027");
+    expect(screen.getByText("第1節")).toBeInTheDocument();
     expect(screen.queryByText(/Round 1/)).not.toBeInTheDocument();
   });
 
@@ -548,7 +549,7 @@ describe("scoring figure in the match header", () => {
 
   it.each([false, true])("uses a visible focus ring (figure=%s)", (hasFigure) => {
     render(<MatchHeader match={finished} scoring={hasFigure ? scoring : null} headToHeadHref="/h2h/france-vs-ireland" />);
-    for (const name of [/J SPORTS/, /YouTube/, /両者の対戦成績/]) {
+    for (const name of [/ハイライト/, /対戦成績/]) {
       expect(screen.getByRole("link", { name })).toHaveClass("focus-visible:ring-[var(--color-accent)]");
     }
   });
@@ -601,7 +602,7 @@ describe("scoring figure in the match header", () => {
     expect(guide).toBeVisible();
     expect(fallback).not.toBeVisible();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(container.querySelectorAll("#broadcasts")).toHaveLength(1);
+    expect(container.querySelectorAll("#broadcasts")).toHaveLength(0);
     for (const name of ["Ireland", "France"]) {
       expect(screen.getAllByRole("link", { name })).toHaveLength(1);
     }

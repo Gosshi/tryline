@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getHomeReviewExcerpt,
-  selectHomeBoardMatches,
+  selectHomeFutureMatches,
   selectHomeReviews,
   selectHomeTickerMatches,
 } from "@/lib/home-selection";
@@ -120,81 +119,30 @@ describe("selectHomeTickerMatches", () => {
   });
 });
 
-describe("selectHomeBoardMatches", () => {
-  it("takes the earliest four of six future weekly matches without changing the input", () => {
+describe("selectHomeFutureMatches", () => {
+  const select = (weekMatches: CalendarMatch[], upcomingMatches: CalendarMatch[] = []) =>
+    ids(selectHomeFutureMatches({ now, upcomingMatches, weekMatches }));
+
+  it("takes the earliest five future matches without changing the input", () => {
     const weekMatches = [6, 2, 5, 1, 4, 3].map(future);
     const original = [...weekMatches];
-    expect(
-      ids(selectHomeBoardMatches({ weekMatches, upcomingMatches: [], now })),
-    ).toEqual(["future-1", "future-2", "future-3", "future-4"]);
+    expect(select(weekMatches)).toEqual([1, 2, 3, 4, 5].map((n) => `future-${n}`));
     expect(weekMatches).toEqual(original);
   });
 
-  it("fills one weekly fixture with the next three distinct upcoming fixtures", () => {
-    const weekMatches = [future(1)];
-    const upcomingMatches = [
-      future(5),
-      future(1),
-      future(3),
-      future(2),
-      future(4),
-    ];
+  it("fills a short week with distinct upcoming matches", () => {
     expect(
-      ids(selectHomeBoardMatches({ weekMatches, upcomingMatches, now })),
-    ).toEqual(["future-1", "future-2", "future-3", "future-4"]);
+      select([future(1), future(1)], [future(3), future(1), future(2), future(2)]),
+    ).toEqual(["future-1", "future-2", "future-3"]);
   });
 
-  it("takes the latest four finished weekly matches when there are no future fixtures", () => {
-    const weekMatches = [
-      result(1),
-      result(4),
-      result(2),
-      result(3),
-      match("old-result", "2026-09-30T01:00:00.000Z", "finished"),
-    ];
+  it("leaves out finished, started and cancelled matches", () => {
     expect(
-      ids(selectHomeBoardMatches({ weekMatches, upcomingMatches: [], now })),
-    ).toEqual(["result-4", "result-3", "result-2", "result-1"]);
-  });
-
-  it("returns no matches when both sources are empty so the page can fetch its fallback", () => {
-    expect(
-      selectHomeBoardMatches({ weekMatches: [], upcomingMatches: [], now }),
-    ).toEqual([]);
-  });
-
-  it("keeps weekly future fixtures, then upcoming fixtures, then results in priority order", () => {
-    expect(
-      ids(
-        selectHomeBoardMatches({
-          weekMatches: [result(1), future(2), result(3), future(1)],
-          upcomingMatches: [future(3)],
-          now,
-        }),
-      ),
-    ).toEqual(["future-1", "future-2", "future-3", "result-3"]);
-  });
-
-  it("deduplicates all sources and does not pad short data with an invented match", () => {
-    const weekMatches = [future(1), future(1), result(3), result(3)];
-    expect(
-      ids(
-        selectHomeBoardMatches({
-          weekMatches,
-          upcomingMatches: [future(1), future(2), future(2)],
-          now,
-        }),
-      ),
-    ).toEqual(["future-1", "future-2", "result-3"]);
-  });
-
-  it("does not treat already-started or cancelled weekly matches as finished results", () => {
-    const weekMatches = [
-      match("live", now.toISOString(), "in_progress"),
-      match("cancelled", "2026-10-03T10:00:00.000Z", "cancelled"),
-    ];
-    expect(
-      selectHomeBoardMatches({ weekMatches, upcomingMatches: [], now }),
+      select([
+        result(3),
+        match("live", now.toISOString(), "in_progress"),
+        match("cancelled", future(1).kickoffAt, "cancelled"),
+      ]),
     ).toEqual([]);
   });
 });
@@ -224,7 +172,7 @@ function group(
 
 describe("selectHomeReviews", () => {
   it.each([0, 1, 2, 5])(
-    "sorts %i reviews by generation time and selects at most three",
+    "sorts %i reviews by generation time and selects at most four",
     (count) => {
       const reviews = Array.from({ length: count }, (_, index) =>
         review(index + 1),
@@ -233,7 +181,7 @@ describe("selectHomeReviews", () => {
       expect(ids(selectHomeReviews(groups))).toEqual(
         [...reviews]
           .reverse()
-          .slice(0, 3)
+          .slice(0, 4)
           .map(({ id }) => id),
       );
       expect(groups[0]?.hero).toBe(reviews[0]);
@@ -249,6 +197,7 @@ describe("selectHomeReviews", () => {
       "result-5",
       "result-4",
       "result-3",
+      "result-2",
     ]);
   });
 
@@ -261,74 +210,5 @@ describe("selectHomeReviews", () => {
         ]),
       ),
     ).toEqual(["result-4", "result-3", "result-2"]);
-  });
-});
-
-describe("getHomeReviewExcerpt", () => {
-  it.each([
-    "この試合の核心",
-    "試合全体像",
-    "ターニングポイント",
-    "注目選手",
-    "大会文脈と順位への影響",
-    "両チームの近況と戦術傾向",
-    "次戦への示唆",
-  ])("removes a leading recap section heading: %s", (heading) => {
-    expect(
-      getHomeReviewExcerpt(
-        `${heading} エクセターが接点で優位に立った。続きです。`,
-      ),
-    ).toBe("エクセターが接点で優位に立った。");
-  });
-
-  it("removes the heading before applying the 60-character sentence limit", () => {
-    expect(
-      getHomeReviewExcerpt(
-        "この試合の核心 " + "あ".repeat(59) + "。続きです。",
-      ),
-    ).toBe("あ".repeat(59) + "。");
-    expect(
-      getHomeReviewExcerpt("この試合の核心 " + "あ".repeat(61) + "。"),
-    ).toBe("あ".repeat(59) + "…");
-  });
-
-  it("handles surrounding whitespace, line breaks and a heading without a body", () => {
-    expect(
-      getHomeReviewExcerpt("  この試合の核心\n\n本文です。続きです。  "),
-    ).toBe("本文です。");
-    expect(getHomeReviewExcerpt(" この試合の核心 ")).toBe("");
-  });
-
-  it("keeps heading words that belong to prose rather than a leading heading", () => {
-    expect(
-      getHomeReviewExcerpt("この試合の核心は接点にあった。続きです。"),
-    ).toBe("この試合の核心は接点にあった。");
-    expect(getHomeReviewExcerpt("接点がこの試合の核心だった。続きです。")).toBe(
-      "接点がこの試合の核心だった。",
-    );
-  });
-
-  it("shows only the first sentence", () => {
-    expect(getHomeReviewExcerpt("最初の一文です。次の一文です。")).toBe(
-      "最初の一文です。",
-    );
-    expect(getHomeReviewExcerpt("First sentence! Next sentence.")).toBe(
-      "First sentence!",
-    );
-  });
-
-  it("limits a long first sentence to 60 characters including the ellipsis", () => {
-    expect(getHomeReviewExcerpt("あ".repeat(61) + "。続きです。")).toBe(
-      "あ".repeat(59) + "…",
-    );
-    expect(Array.from(getHomeReviewExcerpt("🏉".repeat(61))).length).toBe(60);
-  });
-
-  it("keeps a short sentence or empty excerpt intact", () => {
-    expect(getHomeReviewExcerpt("あ".repeat(59) + "。")).toBe(
-      "あ".repeat(59) + "。",
-    );
-    expect(getHomeReviewExcerpt("  短い抜粋  ")).toBe("短い抜粋");
-    expect(getHomeReviewExcerpt("")).toBe("");
   });
 });

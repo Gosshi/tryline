@@ -1,7 +1,5 @@
 import { Fragment } from "react";
 
-import { NoteIcon } from "@/components/icons/note-icon";
-import { XIcon } from "@/components/icons/x-icon";
 import { PaywallViewBoundary } from "@/components/paywall-view-tracker";
 import { TrackedLink } from "@/components/tracked-link";
 import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
@@ -49,9 +47,13 @@ function formatGeneratedAt(generatedAt: string, language: "ja" | "en"): string {
     parts.map((part) => [part.type, part.value]),
   );
 
+  if (language === "ja") {
+    return `${indexedParts.year}年${Number(indexedParts.month)}月${Number(indexedParts.day)}日更新`;
+  }
+
   const timestamp = `${indexedParts.year}-${indexedParts.month}-${indexedParts.day} ${indexedParts.hour}:${indexedParts.minute} JST`;
 
-  return language === "en" ? `Updated ${timestamp}` : `${timestamp} 更新`;
+  return `Updated ${timestamp}`;
 }
 
 function toHeadingId(text: string): string {
@@ -137,7 +139,7 @@ function renderInline(text: string) {
 
     return (
       <a
-        className="text-blue-700 underline"
+        className="underline underline-offset-4 hover:text-[var(--color-accent)]"
         href={chunk.href}
         key={`link-${index}`}
         rel="noreferrer noopener"
@@ -153,7 +155,7 @@ function renderBlock(block: MarkdownBlock, index: number) {
   if (block.type === "blockquote") {
     return (
       <blockquote
-        className="rounded-[var(--radius-sm)] bg-[var(--color-accent-subtle)] px-5 py-4 text-base font-black leading-7 text-[#8f2329]"
+        className="font-heading text-xl font-extrabold leading-relaxed text-[var(--color-accent)]"
         key={index}
       >
         {renderInline(block.text)}
@@ -165,7 +167,7 @@ function renderBlock(block: MarkdownBlock, index: number) {
     if (block.level <= 1) {
       return (
         <h3
-          className="flex scroll-mt-6 items-center gap-2.5 text-lg font-extrabold text-[var(--color-ink)] before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-[var(--color-accent)]"
+          className="scroll-mt-6 pt-2 font-heading first:pt-0 text-2xl font-extrabold leading-snug text-[var(--color-ink)]"
           id={toHeadingId(block.text)}
           key={index}
         >
@@ -176,7 +178,7 @@ function renderBlock(block: MarkdownBlock, index: number) {
 
     return (
       <h4
-        className="text-sm font-extrabold text-[var(--color-ink-muted)]"
+        className="text-[17px] font-extrabold text-[var(--color-ink)]"
         key={index}
       >
         {renderInline(block.text)}
@@ -242,43 +244,7 @@ function renderBlock(block: MarkdownBlock, index: number) {
   }
 
   return (
-    <p
-      className="text-[15px] font-medium leading-[2.05] text-[#353c49]"
-      key={index}
-    >
-      {renderInline(block.text)}
-    </p>
-  );
-}
-
-function XFollowCta() {
-  return (
-    <div className="mt-8 flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-slate-600">
-        週末の注目試合と無料サンプルは X / note で更新中
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <a
-          className="flex w-fit items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-          href="https://x.com/tryline_rugbyjp"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          <XIcon className="h-3.5 w-3.5" />
-          フォローする
-        </a>
-        <a
-          aria-label="note @tryline_rugbyjp"
-          className="flex w-fit items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-          href="https://note.com/tryline_rugbyjp"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          <NoteIcon className="h-3.5 w-10" />
-          note
-        </a>
-      </div>
-    </div>
+    <p key={index}>{renderInline(block.text)}</p>
   );
 }
 
@@ -342,47 +308,20 @@ export function MatchContent({
   const hasLockedBlocks =
     isLocked &&
     (contentType === "recap" ? hasLockedContent : lockedBlocks.length > 0);
-  const headings = blocks.filter(
-    (block): block is Extract<MarkdownBlock, { type: "heading" }> =>
-      block.type === "heading" && block.level <= 1,
-  );
-
   return (
     <>
-      {isPremium && headings.length >= 2 && (
-        <nav
-          aria-label="目次"
-          className="mb-6 rounded-lg border border-slate-100 bg-slate-50 px-4 py-3"
-        >
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-slate-400">
-            {language === "en" ? "Contents" : "目次"}
-          </p>
-          <ol className="space-y-1">
-            {headings.map((heading, index) => (
-              <li key={`${toHeadingId(heading.text)}-${index}`}>
-                <a
-                  className="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline"
-                  href={`#${toHeadingId(heading.text)}`}
-                >
-                  {heading.text}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      )}
-      <div className="relative mx-auto max-w-[40em] space-y-5 text-[15px] text-[var(--color-ink)]">
+      <div className="relative max-w-[42em] space-y-5 text-[17px] leading-[1.95] text-[var(--color-ink)]">
         {blocks.map(renderBlock)}
         {nextHeading && (
-          <p className="relative z-10 text-xs font-semibold uppercase tracking-[0.15em] text-slate-400">
+          <p className="relative z-10 text-sm font-bold text-[var(--color-ink-muted)]">
             {language === "en" ? "Next section" : "次のセクション"}
-            <span className="ml-2 normal-case text-[var(--color-ink-muted)]">
-              {nextHeading.text} →
+            <span className="ml-2 text-[var(--color-ink)]">
+              {nextHeading.text}
             </span>
           </p>
         )}
         {hasLockedBlocks && (
-          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-white to-transparent" />
+          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[var(--color-paper)] to-transparent" />
         )}
       </div>
       {hasLockedBlocks && lockedLoading && (
@@ -426,7 +365,7 @@ export function MatchContent({
                     : "Premium で全文を読む",
               language,
             }}
-            className="rounded-full bg-gradient-to-br from-[#c93a40] to-[#a83464] px-5 py-2.5 text-sm font-bold text-white shadow-[var(--shadow-soft)] hover:opacity-90"
+            className="inline-flex min-h-11 items-center rounded-full bg-[var(--color-accent)] px-5 text-sm font-bold text-white hover:bg-[var(--color-ink)]"
             href="/pricing"
           >
             {language === "en"
@@ -438,8 +377,7 @@ export function MatchContent({
           </div>
         </PaywallViewBoundary>
       )}
-      <XFollowCta />
-      <p className="mt-6 text-xs text-slate-500">
+      <p className="mt-6 text-[13px] text-[var(--color-ink-muted)]">
         <time dateTime={content.generatedAt}>
           {formatGeneratedAt(content.generatedAt, language)}
         </time>

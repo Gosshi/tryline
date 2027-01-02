@@ -91,18 +91,18 @@ export function NewsletterSignup({ source }: NewsletterSignupProps) {
 
   return (
     <section
-      className="rounded-sm border border-l-4 border-[var(--color-rule)] border-l-[var(--color-accent)] bg-card px-4 py-4"
+      className="border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]"
       id="newsletter-signup"
       ref={sectionRef}
     >
-      <p className="text-sm font-bold text-[var(--color-ink)]">
-        今週の海外ラグビーを、見逃さず追う
-      </p>
-      <p className="mt-1 text-sm leading-6 text-[var(--color-ink-muted)]">
-        週に1回、注目試合の日程と公開した日本語レビューをまとめて送ります。
+      <h2 className="font-heading text-2xl font-extrabold text-[var(--color-ink)]">
+        週に1回、まとめて届く
+      </h2>
+      <p className="mt-1 text-[15px] leading-7">
+        注目試合の日程と、公開した日本語レビューをメールで送ります。
       </p>
       <form
-        className="mt-3 flex flex-col gap-2 sm:flex-row"
+        className="mt-3 flex max-w-2xl flex-col gap-2 sm:flex-row"
         onSubmit={onSubmit}
       >
         <label className="sr-only" htmlFor={`newsletter-email-${source}`}>
@@ -110,7 +110,7 @@ export function NewsletterSignup({ source }: NewsletterSignupProps) {
         </label>
         <input
           autoComplete="email"
-          className="min-h-11 min-w-0 flex-1 rounded-full border border-[var(--color-rule)] bg-card px-4 py-2 text-sm text-[var(--color-ink)] outline-none transition-colors placeholder:text-[var(--color-ink-muted)] focus:border-[var(--color-accent)]"
+          className="min-h-11 min-w-0 flex-1 border border-[var(--color-ink)] bg-card px-4 py-2 text-base text-[var(--color-ink)] outline-none transition-colors placeholder:text-[var(--color-ink-muted)] focus:border-[var(--color-accent)]"
           id={`newsletter-email-${source}`}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="you@example.com"
@@ -119,11 +119,11 @@ export function NewsletterSignup({ source }: NewsletterSignupProps) {
           value={email}
         />
         <button
-          className="min-h-11 rounded-full bg-[var(--color-accent)] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-11 rounded-full bg-[var(--color-accent)] px-6 py-2 text-sm font-bold text-white transition-colors hover:bg-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-60"
           disabled={submitting}
           type="submit"
         >
-          {submitting ? "送信中…" : "無料で今週のまとめを受け取る"}
+          {submitting ? "送信中…" : "無料で受け取る"}
         </button>
       </form>
       <p

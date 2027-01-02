@@ -1,200 +1,192 @@
-"use client";
-
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment } from "react";
 
+import { TeamIcon } from "@/components/team-icon";
 import { formatPlayerNameDisplay } from "@/lib/format/player-name-display";
+import { getTeamPosterName, resolveTeamKit } from "@/lib/format/team-kit";
+import { playerNamesLikelyMatch } from "@/lib/stats/player-stats";
 
+import type { MatchEventRow } from "@/lib/db/queries/match-events";
 import type { MatchLineupPlayer } from "@/lib/db/queries/match-lineups";
 
+type LineupTeam = { id: string; name: string; shortCode: string; slug: string };
+
 type MatchLineupsSectionProps = {
+  away: LineupTeam;
+  events?: MatchEventRow[];
+  home: LineupTeam;
+  language?: "en" | "ja";
   players: MatchLineupPlayer[];
-  homeTeamId: string;
-  homeTeamName: string;
-  awayTeamName: string;
 };
 
+const LABELS = {
+  en: { bench: "Replacements", title: "Line-ups", try: "Try" },
+  ja: { bench: "控え", title: "出場選手", try: "トライ" },
+} as const;
+
+/** 両チームの出場選手を、背番号をまん中にして左右に並べる。 */
 export function MatchLineupsSection({
+  away,
+  events = [],
+  home,
+  language = "ja",
   players,
-  homeTeamId,
-  homeTeamName,
-  awayTeamName,
 }: MatchLineupsSectionProps) {
   if (players.length === 0) {
     return null;
   }
 
-  const homePlayers = players.filter((player) => player.teamId === homeTeamId);
-  const awayPlayers = players.filter((player) => player.teamId !== homeTeamId);
+  const labels = LABELS[language];
+  const triesByPlayer = new Map<MatchLineupPlayer, number>();
+
+  for (const event of events) {
+    if (event.type !== "try" || event.isPenaltyTry) continue;
+
+    const scorers = players.filter(
+      (player) =>
+        player.teamId === event.teamId &&
+        playerNamesLikelyMatch(player.playerName, event.playerName),
+    );
+
+    // 同じ姓の選手がいて 1 人に決まらないときは、印を付けない。
+    if (scorers.length === 1) {
+      triesByPlayer.set(
+        scorers[0]!,
+        (triesByPlayer.get(scorers[0]!) ?? 0) + 1,
+      );
+    }
+  }
+
+  const renderRows = (isStarter: boolean) => {
+    const group = players.filter((player) => player.isStarter === isStarter);
+    const numbers = [
+      ...new Set(group.map((player) => player.jerseyNumber)),
+    ].sort((left, right) => left - right);
+
+    return (
+      <ol>
+        {numbers.map((number) => {
+          const find = (isHome: boolean) =>
+            group.find(
+              (player) =>
+                player.jerseyNumber === number &&
+                (player.teamId === home.id) === isHome,
+            );
+
+          return (
+            <li
+              className="grid min-h-11 grid-cols-[minmax(0,1fr)_34px_minmax(0,1fr)] items-center gap-1.5 border-b border-[var(--color-rule)] text-sm font-bold leading-snug sm:text-base"
+              key={number}
+            >
+              <PlayerCell
+                className="text-right"
+                label={labels.try}
+                player={find(true)}
+                tries={triesByPlayer}
+              />
+              <span className="text-center font-number text-[17px] text-[var(--color-ink-muted)]">
+                {number}
+              </span>
+              <PlayerCell
+                label={labels.try}
+                player={find(false)}
+                tries={triesByPlayer}
+              />
+            </li>
+          );
+        })}
+      </ol>
+    );
+  };
+  const hasBench = players.some((player) => !player.isStarter);
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/40 sm:p-6">
-      <div className="mb-5 border-b border-slate-100 pb-4">
-        <h2 className="text-lg font-extrabold tracking-tight text-slate-950">
-          出場選手
-        </h2>
+    <section className="border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]">
+      <h2 className="font-heading text-2xl font-extrabold text-[var(--color-ink)]">
+        {labels.title}
+      </h2>
+      <div className="grid grid-cols-2 gap-10 border-b border-[var(--color-ink)]">
+        {[home, away].map((team, index) => (
+          <Link
+            className={`flex min-h-12 items-center gap-1.5 text-sm font-bold underline-offset-4 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] sm:text-base ${index === 0 ? "flex-row-reverse text-right" : ""}`}
+            href={`/teams/${team.slug}`}
+            key={team.id}
+          >
+            <TeamIcon kit={resolveTeamKit(team.slug)} team={team} />
+            {getTeamPosterName(team, language)}
+          </Link>
+        ))}
       </div>
-
-      <div className="md:hidden">
-        <MobileLineupTabs
-          awayPlayers={awayPlayers}
-          awayTeamName={awayTeamName}
-          homePlayers={homePlayers}
-          homeTeamName={homeTeamName}
-        />
-      </div>
-
-      <div className="hidden gap-6 md:grid md:grid-cols-2">
-        <PlayerColumn name={homeTeamName} players={homePlayers} />
-        <PlayerColumn name={awayTeamName} players={awayPlayers} />
-      </div>
+      {renderRows(true)}
+      {hasBench && (
+        <>
+          <h3 className="border-b border-[var(--color-ink)] pb-1.5 pt-4 text-center font-heading text-[17px] font-extrabold">
+            {labels.bench}
+          </h3>
+          {renderRows(false)}
+        </>
+      )}
     </section>
   );
 }
 
-function MobileLineupTabs({
-  awayPlayers,
-  awayTeamName,
-  homePlayers,
-  homeTeamName,
-}: {
-  awayPlayers: MatchLineupPlayer[];
-  awayTeamName: string;
-  homePlayers: MatchLineupPlayer[];
-  homeTeamName: string;
-}) {
-  const [activeTeam, setActiveTeam] = useState<"home" | "away">("home");
-  const tabs = [
-    { id: "home" as const, name: homeTeamName, players: homePlayers },
-    { id: "away" as const, name: awayTeamName, players: awayPlayers },
-  ];
-  const activeTab = tabs.find((tab) => tab.id === activeTeam) ?? tabs[0]!;
-
-  return (
-    <div>
-      <div
-        aria-label="出場選手チーム切り替え"
-        className="mb-4 grid grid-cols-2 rounded-full bg-slate-100 p-1"
-        role="tablist"
-      >
-        {tabs.map((tab) => {
-          const selected = tab.id === activeTeam;
-
-          return (
-            <button
-              aria-selected={selected}
-              className={
-                selected
-                  ? "min-w-0 rounded-full bg-white px-3 py-2 text-xs font-bold text-slate-950 shadow-sm"
-                  : "min-w-0 rounded-full px-3 py-2 text-xs font-semibold text-slate-500"
-              }
-              key={tab.id}
-              onClick={() => setActiveTeam(tab.id)}
-              role="tab"
-              type="button"
-            >
-              <span className="block truncate">{tab.name}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div role="tabpanel">
-        <PlayerColumn name={activeTab.name} players={activeTab.players} />
-      </div>
-    </div>
-  );
-}
-
-function PlayerColumn({
-  name,
-  players,
-}: {
-  name: string;
-  players: MatchLineupPlayer[];
-}) {
-  const starters = players.filter((player) => player.isStarter);
-  const bench = players.filter((player) => !player.isStarter);
-
-  return (
-    <div className="min-w-0">
-      <p className="mb-3 truncate text-sm font-semibold text-slate-700">
-        {name}
-      </p>
-
-      <div className="space-y-1">
-        {starters.map((player) => (
-          <PlayerRow key={player.jerseyNumber} player={player} tone="starter" />
-        ))}
-      </div>
-
-      {bench.length > 0 && (
-        <>
-          <div className="my-3 flex items-center gap-2">
-            <div className="h-px flex-1 bg-slate-100" />
-            <span className="text-xs text-slate-400">控え</span>
-            <div className="h-px flex-1 bg-slate-100" />
-          </div>
-          <div className="space-y-1">
-            {bench.map((player) => (
-              <PlayerRow
-                key={player.jerseyNumber}
-                player={player}
-                tone="bench"
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function PlayerRow({
+function PlayerCell({
+  className = "",
+  label,
   player,
-  tone,
+  tries,
 }: {
-  player: MatchLineupPlayer;
-  tone: "starter" | "bench";
+  className?: string;
+  label: string;
+  player: MatchLineupPlayer | undefined;
+  tries: Map<MatchLineupPlayer, number>;
 }) {
-  const isBench = tone === "bench";
+  if (!player) {
+    return <span />;
+  }
+
+  // カタカナの名前は「・」のうしろで折り返す。
+  const name = (formatPlayerNameDisplay(player.playerName) ?? "")
+    .split(/(?=・)/)
+    .map((part, index) => (
+      <Fragment key={index}>
+        {index > 0 && "・"}
+        {index > 0 && <wbr />}
+        {part.replace("・", "")}
+      </Fragment>
+    ));
+  const count = tries.get(player) ?? 0;
+
+  const content = (
+    <>
+      <span>{name}</span>
+      {count > 0 && (
+        <span
+          className="text-xs text-[var(--color-accent)]"
+          data-spoiler-content="tries"
+        >
+          {label}
+          {count > 1 && ` ${count}`}
+        </span>
+      )}
+    </>
+  );
+  const contentClass = "flex min-h-11 flex-col justify-center py-1";
 
   return (
-    <div className="grid grid-cols-[2rem_minmax(0,1fr)] items-baseline gap-2 py-0.5">
-      <span
-        className={
-          isBench
-            ? "text-right text-xs font-medium tabular-nums text-slate-300"
-            : "text-right text-xs font-semibold tabular-nums text-slate-400"
-        }
-      >
-        {player.jerseyNumber}
-      </span>
-      <span
-        className={
-          isBench
-            ? "min-w-0 text-sm text-slate-500"
-            : "min-w-0 text-sm text-slate-700"
-        }
-      >
-        {player.playerSlug ? (
-          <Link
-            className="inline-block max-w-full truncate align-bottom font-medium underline-offset-4 transition-colors hover:text-[var(--color-accent)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-            href={`/players/${player.playerSlug}`}
-          >
-            {formatPlayerNameDisplay(player.playerName)}
-          </Link>
-        ) : (
-          <span className="truncate">
-            {formatPlayerNameDisplay(player.playerName)}
-          </span>
-        )}
-        {player.position && (
-          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">
-            {player.position}
-          </span>
-        )}
-      </span>
-    </div>
+    <span
+      className={`min-w-0 [overflow-wrap:anywhere] [word-break:keep-all] ${className}`}
+    >
+      {player.playerSlug ? (
+        <Link
+          className={`${contentClass} underline-offset-4 hover:text-[var(--color-accent)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]`}
+          href={`/players/${player.playerSlug}`}
+        >
+          {content}
+        </Link>
+      ) : (
+        <span className={contentClass}>{content}</span>
+      )}
+    </span>
   );
 }

@@ -27,6 +27,10 @@ export type MatchEventHighlights = {
     event: MatchKeyMomentEvent;
     team: "away" | "home";
   } | null;
+  maxLead: {
+    margin: number;
+    team: "away" | "home";
+  } | null;
   primary: MatchKeyMoment | null;
   scoreIntegrity: boolean;
 };
@@ -131,22 +135,19 @@ export function deriveMatchEventHighlights({
   const scoreIntegrity =
     homeScore === finalHomeScore && awayScore === finalAwayScore;
   const firstYellow = sorted.find((event) => event.type === "yellow_card");
-  let firstHalfMaxLead: MatchEventHighlights["firstHalfMaxLead"] = null;
+  const findMaxLead = (states: ScoringState[]) =>
+    states.reduce<MatchEventHighlights["maxLead"]>((lead, state) => {
+      const margin = Math.abs(state.afterHome - state.afterAway);
 
-  for (const state of scoringStates) {
-    if (state.event.minute === null || state.event.minute > 40) {
-      continue;
-    }
-
-    const margin = Math.abs(state.afterHome - state.afterAway);
-
-    if (margin > (firstHalfMaxLead?.margin ?? 0)) {
-      firstHalfMaxLead = {
-        margin,
-        team: state.afterHome > state.afterAway ? "home" : "away",
-      };
-    }
-  }
+      return margin > (lead?.margin ?? 0)
+        ? { margin, team: state.afterHome > state.afterAway ? "home" : "away" }
+        : lead;
+    }, null);
+  const firstHalfMaxLead = findMaxLead(
+    scoringStates.filter(
+      ({ event }) => event.minute !== null && event.minute <= 40,
+    ),
+  );
 
   const base: Omit<MatchEventHighlights, "primary"> = {
     firstHalfMaxLead,
@@ -156,6 +157,7 @@ export function deriveMatchEventHighlights({
           team: firstYellow.teamId === homeTeamId ? "home" : "away",
         }
       : null,
+    maxLead: findMaxLead(scoringStates),
     scoreIntegrity,
   };
 

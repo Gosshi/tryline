@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 type MatchContentTrustStripProps = {
   eventIntegrity?: "mismatch" | "unavailable" | "verified";
   hasConfirmedLineups: boolean;
@@ -36,48 +38,35 @@ export function MatchContentTrustStrip({
   }
 
   return (
-    <div className="mt-6 border-t border-[var(--color-rule)] pt-4">
-      <dl className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs font-semibold leading-relaxed text-[var(--color-ink-muted)]">
-        <dt className="sr-only">この記事の根拠</dt>
-        {eventIntegrity === "mismatch" && (
-          <dd className="basis-full">
-            この記事の得点経過は現在の記録と一致していません。確認のうえ更新します。
-          </dd>
-        )}
-        {hasConfirmedLineups && (
-          <dd className="rounded-full bg-[var(--color-accent-subtle)] px-3 py-1">
-            ラインアップ確認済み
-          </dd>
-        )}
-        {hasConfirmedLineups && sources.length > 0 && (
-          <span aria-hidden className="text-[var(--color-rule)]">
-            ・
-          </span>
-        )}
-        {sources.map((source, index) => (
-          <div className="contents" key={source.domain}>
-            {index > 0 && (
-              <span aria-hidden className="text-[var(--color-rule)]">
-                ・
-              </span>
-            )}
-            <dd className="rounded-full bg-[var(--color-accent-subtle)] px-3 py-1">
+    <div className="mt-1 max-w-[42em] space-y-1 text-[13px] leading-relaxed text-[var(--color-ink-muted)]">
+      {eventIntegrity === "mismatch" && (
+        <p>
+          この記事の得点経過は現在の記録と一致していません。確認のうえ更新します。
+        </p>
+      )}
+      {hasConfirmedLineups && <p>ラインアップ確認済み</p>}
+      {sources.length > 0 && (
+        <p>
+          出典:{" "}
+          {sources.map((source, index) => (
+            <Fragment key={source.domain}>
+              {index > 0 && "、"}
               {source.sourceUrl ? (
                 <a
-                  className="underline decoration-[var(--color-accent)] underline-offset-2 hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                  className="underline underline-offset-4 hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                   href={source.sourceUrl}
                   rel="noopener noreferrer"
                   target="_blank"
                 >
-                  出典: {source.domain}
+                  {source.domain}
                 </a>
               ) : (
-                <>出典: {source.domain}</>
+                source.domain
               )}
-            </dd>
-          </div>
-        ))}
-      </dl>
+            </Fragment>
+          ))}
+        </p>
+      )}
     </div>
   );
 }

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
-import { getDaysUntilKickoff } from "@/components/home-matchday-board";
 import { LangToggle } from "@/components/lang-toggle";
 import { MatchContentSection } from "@/components/match-content-section";
 import { MatchContentTrustStrip } from "@/components/match-content-trust-strip";
@@ -44,6 +43,7 @@ import {
   formatCompetitionTitle,
   getCompetitionDisplayName,
 } from "@/lib/format/competition";
+import { getDaysUntilKickoff } from "@/lib/format/countdown";
 import { formatKickoffJstDate } from "@/lib/format/kickoff";
 import { buildMatchEventPlayerLinks } from "@/lib/format/match-event-player-links";
 import { formatRoundLabel } from "@/lib/format/round-label";
@@ -418,6 +418,24 @@ export default async function MatchDetailPage({
     ? [sportsEventJsonLd, newsArticleJsonLd]
     : sportsEventJsonLd;
 
+  const scoreFlow = (
+    <MatchEventsSection
+      awayTeamId={match.awayTeamId}
+      awayTeamName={match.awayTeam.name}
+      awayTeamShortCode={match.awayTeam.shortCode}
+      awayTeamSlug={match.awayTeam.slug}
+      events={events}
+      finalAwayScore={match.awayScore}
+      finalHomeScore={match.homeScore}
+      homeTeamId={match.homeTeamId}
+      homeTeamName={match.homeTeam.name}
+      homeTeamShortCode={match.homeTeam.shortCode}
+      homeTeamSlug={match.homeTeam.slug}
+      playerLinks={eventPlayerLinks}
+      status={match.status}
+    />
+  );
+
   return (
     <>
       <script
@@ -427,72 +445,17 @@ export default async function MatchDetailPage({
       <UserStateProvider>
       <MatchSpoilerBoundary key={id} finished={match.status === "finished"}>
       <TouchlineMotion page="match" className="min-h-screen bg-paper">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 overflow-hidden px-3 py-6 sm:px-6 sm:py-8 md:px-8">
-          <nav aria-label="パンくずリスト">
-            <ol className="flex flex-wrap items-center gap-1 text-sm text-[var(--color-ink-muted)]">
-              <li>
-                <Link
-                  className="transition-colors hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                  href={`/c/${match.competition.family}/${match.competition.season}`}
-                >
-                  {formatCompetitionTitle(
-                    match.competition,
-                    match.competition.season,
-                  )}
-                </Link>
-              </li>
-              {match.round !== null && (
-                <>
-                  <li aria-hidden className="select-none">
-                    /
-                  </li>
-                  <li className="text-[var(--color-ink)]">
-                    {formatRoundLabel(match.round, match.competition.family)}
-                  </li>
-                </>
-              )}
-            </ol>
-          </nav>
-
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-9 overflow-hidden px-3 py-6 sm:px-6 sm:py-8 md:px-8">
           <MatchDetailHeader
             calendarSubscription={calendarSubscription}
             countdownLabel={countdownLabel}
             headToHeadHref={headToHeadHref}
             match={match}
             scoring={scoring}
+            showTeamLinks={lineups.length === 0}
           />
 
-          {!publishedContent.recap && recapEventIntegrity === "mismatch" && (
-            <MatchEventsSection
-              awayTeamId={match.awayTeamId}
-              awayTeamName={match.awayTeam.name}
-              awayTeamSlug={match.awayTeam.slug}
-              events={events}
-              finalAwayScore={match.awayScore}
-              finalHomeScore={match.homeScore}
-              homeTeamId={match.homeTeamId}
-              homeTeamName={match.homeTeam.name}
-              homeTeamSlug={match.homeTeam.slug}
-              status={match.status}
-            />
-          )}
-
-          <MatchFavoriteTeamControls
-            teams={[
-              {
-                id: match.homeTeamId,
-                name: match.homeTeam.name,
-                slug: match.homeTeam.slug,
-                source: "match_detail_home_team",
-              },
-              {
-                id: match.awayTeamId,
-                name: match.awayTeam.name,
-                slug: match.awayTeam.slug,
-                source: "match_detail_away_team",
-              },
-            ]}
-          />
+          {!publishedContent.recap && events.length > 0 && scoreFlow}
 
           {hasEnglishContent && (
             <div className="flex items-center justify-end">
@@ -500,7 +463,7 @@ export default async function MatchDetailPage({
             </div>
           )}
 
-          <section className="space-y-4">
+          <section className="space-y-9">
             {match.status !== "finished" && publishedContent.preview && (
               <MatchContentSection
                 afterBody={
@@ -521,10 +484,10 @@ export default async function MatchDetailPage({
             {isScheduledPoolMatch && poolTeams.length > 0 && (
               <section
                 aria-labelledby="pool-info-heading"
-                className="rounded-[var(--radius-md)] bg-white p-5 shadow-[var(--shadow-soft)]"
+                className="border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]"
               >
                 <h2
-                  className="mb-3 text-sm font-extrabold uppercase tracking-wider text-[var(--color-ink-muted)]"
+                  className="mb-3 font-heading text-2xl font-extrabold"
                   id="pool-info-heading"
                 >
                   {match.poolName} 参加チーム
@@ -533,7 +496,7 @@ export default async function MatchDetailPage({
                   {poolTeams.map((team) => (
                     <li key={team.slug}>
                       <Link
-                        className="block rounded-lg border border-[var(--color-border)] px-3 py-2 text-center text-sm font-medium transition-colors hover:bg-[var(--color-surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                        className="flex min-h-11 items-center justify-center border border-[var(--color-ink)] bg-card px-3 text-center text-sm font-bold transition-colors hover:bg-[#f3ecdc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                         href={`/teams/${team.slug}`}
                       >
                         {team.name}
@@ -558,38 +521,10 @@ export default async function MatchDetailPage({
                         hasConfirmedLineups={hasConfirmedLineups}
                         sourcedFactSources={sourcedFactSummary.recapSources}
                       />
-                      <MatchEventsSection
-                        awayTeamId={match.awayTeamId}
-                        awayTeamName={match.awayTeam.name}
-                        awayTeamSlug={match.awayTeam.slug}
-                        events={events}
-                        finalAwayScore={match.awayScore}
-                        finalHomeScore={match.homeScore}
-                        homeTeamId={match.homeTeamId}
-                        homeTeamName={match.homeTeam.name}
-                        homeTeamSlug={match.homeTeam.slug}
-                        playerLinks={eventPlayerLinks}
-                        status={match.status}
-                        variant="timeline"
-                      />
                     </>
                   }
                   betweenLeadAndBody={
-                    events.length > 0 ? (
-                      <MatchEventsSection
-                        awayTeamId={match.awayTeamId}
-                        awayTeamName={match.awayTeam.name}
-                        awayTeamSlug={match.awayTeam.slug}
-                        events={events}
-                        finalAwayScore={match.awayScore}
-                        finalHomeScore={match.homeScore}
-                        homeTeamId={match.homeTeamId}
-                        homeTeamName={match.homeTeam.name}
-                        homeTeamSlug={match.homeTeam.slug}
-                        playerLinks={eventPlayerLinks}
-                        status={match.status}
-                      />
-                    ) : null
+                    events.length > 0 ? scoreFlow : null
                   }
                   content={publishedContent.recap}
                   contentType="recap"
@@ -608,39 +543,11 @@ export default async function MatchDetailPage({
                         hasConfirmedLineups={hasConfirmedLineups}
                         sourcedFactSources={sourcedFactSummary.recapSources}
                       />
-                      <MatchEventsSection
-                        awayTeamId={match.awayTeamId}
-                        awayTeamName={match.awayTeam.name}
-                        awayTeamSlug={match.awayTeam.slug}
-                        events={events}
-                        finalAwayScore={match.awayScore}
-                        finalHomeScore={match.homeScore}
-                        homeTeamId={match.homeTeamId}
-                        homeTeamName={match.homeTeam.name}
-                        homeTeamSlug={match.homeTeam.slug}
-                        playerLinks={eventPlayerLinks}
-                        status={match.status}
-                        variant="timeline"
-                      />
                     </>
                   ) : null
                 }
                 betweenLeadAndBody={
-                  publishedContent.recap && events.length > 0 ? (
-                    <MatchEventsSection
-                      awayTeamId={match.awayTeamId}
-                      awayTeamName={match.awayTeam.name}
-                      awayTeamSlug={match.awayTeam.slug}
-                      events={events}
-                      finalAwayScore={match.awayScore}
-                      finalHomeScore={match.homeScore}
-                      homeTeamId={match.homeTeamId}
-                      homeTeamName={match.homeTeam.name}
-                      homeTeamSlug={match.homeTeam.slug}
-                      playerLinks={eventPlayerLinks}
-                      status={match.status}
-                    />
-                  ) : null
+                  publishedContent.recap && events.length > 0 ? scoreFlow : null
                 }
                 content={freeRecapContent}
                 hasLockedContent={recapSplit?.hasLocked ?? false}
@@ -650,8 +557,8 @@ export default async function MatchDetailPage({
               />
             )}
             {match.status === "finished" && publishedContent.preview && (
-              <details className="group rounded-[var(--radius-md)] bg-white shadow-[var(--shadow-soft)]">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-bold text-[var(--color-ink)] marker:content-none sm:px-7">
+              <details className="group border-y border-[var(--color-ink)]">
+                <summary className="flex cursor-pointer list-none items-center justify-between min-h-12 gap-3 text-[15px] font-bold text-[var(--color-ink)] marker:content-none">
                   試合前のプレビューを表示
                   <span
                     aria-hidden
@@ -660,7 +567,7 @@ export default async function MatchDetailPage({
                     +
                   </span>
                 </summary>
-                <div className="space-y-4 border-t border-[var(--color-rule)] bg-[var(--color-panel)] p-3 sm:p-4">
+                <div className="border-t border-[var(--color-rule)] py-5">
                   <MatchContentSection
                     afterBody={
                       <MatchContentTrustStrip
@@ -679,38 +586,14 @@ export default async function MatchDetailPage({
             )}
           </section>
 
-          <NextWatchSection
-            nextMatches={nextMatches}
-            relatedRecaps={relatedRecaps}
-            teams={[
-              {
-                id: match.homeTeamId,
-                name: match.homeTeam.name,
-                slug: match.homeTeam.slug,
-              },
-              {
-                id: match.awayTeamId,
-                name: match.awayTeam.name,
-                slug: match.awayTeam.slug,
-              },
-            ]}
-          />
-
-          {match.status !== "scheduled" && calendarSubscription && (
-            <CalendarSubscribe
-              compact
-              location="match_detail"
-              subscription={calendarSubscription}
-            />
-          )}
-
           <MatchLineupsSection
-            awayTeamName={match.awayTeam.name}
-            homeTeamId={match.homeTeamId}
-            homeTeamName={match.homeTeam.name}
+            away={{ ...match.awayTeam, id: match.awayTeamId }}
+            events={events}
+            home={{ ...match.homeTeam, id: match.homeTeamId }}
             players={lineups}
           />
 
+          {standings.length > 0 && (
           <div data-spoiler-content={match.status === "finished" ? "standings" : undefined}>
           <StandingsTable
             highlightedTeams={[
@@ -723,8 +606,43 @@ export default async function MatchDetailPage({
             title="順位への影響"
           />
           </div>
+          )}
 
-          <PremiumMatchChat isSample={isSample} matchId={id} />
+          <NextWatchSection
+            nextMatches={nextMatches}
+            relatedRecaps={relatedRecaps}
+          />
+
+          {match.status !== "scheduled" && calendarSubscription && (
+            <CalendarSubscribe
+              compact
+              location="match_detail"
+              subscription={calendarSubscription}
+            />
+          )}
+
+          <MatchFavoriteTeamControls
+            teams={[
+              {
+                id: match.homeTeamId,
+                name: match.homeTeam.name,
+                slug: match.homeTeam.slug,
+                source: "match_detail_home_team",
+              },
+              {
+                id: match.awayTeamId,
+                name: match.awayTeam.name,
+                slug: match.awayTeam.slug,
+                source: "match_detail_away_team",
+              },
+            ]}
+          />
+
+          <PremiumMatchChat
+            isFinished={match.status === "finished"}
+            isSample={isSample}
+            matchId={id}
+          />
         </div>
       </TouchlineMotion>
       </MatchSpoilerBoundary>
