@@ -364,7 +364,7 @@ describe("GET /api/v1/calendar", () => {
         },
         homeTeam: {
           ...match.homeTeam,
-          flagCode: null,
+          flagCode: "🇯🇵",
           name: "栃木ホンダヒート",
           slug: "honda-heat",
         },
