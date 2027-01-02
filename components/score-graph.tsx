@@ -1,4 +1,4 @@
-import { getTeamPosterName, resolveMatchKits } from "@/lib/format/team-kit";
+import { resolveMatchKits } from "@/lib/format/team-kit";
 
 import type { ScorePoint } from "@/lib/format/match-timeline";
 
@@ -13,7 +13,8 @@ type ScoreGraphProps = {
   timeline: ScorePoint[];
 };
 
-const WIDTH = 366;
+/** 右端の余白は、最も長い 7 文字のチーム名が収まる幅 */
+const WIDTH = 380;
 const HEIGHT = 214;
 const PLOT = { bottom: 178, left: 6, right: 286, top: 30 };
 /** 右端の点数とチーム名どうしが重ならない間隔 */
@@ -45,13 +46,13 @@ export function ScoreGraph({
   const sides = [
     {
       kit: kits.home,
-      name: getTeamPosterName(home, language),
+      name: (language === "ja" && kits.home.label) || home.shortCode,
       score: finalHomeScore,
       scoreKey: "homeScore" as const,
     },
     {
       kit: kits.away,
-      name: getTeamPosterName(away, language),
+      name: (language === "ja" && kits.away.label) || away.shortCode,
       score: finalAwayScore,
       scoreKey: "awayScore" as const,
     },

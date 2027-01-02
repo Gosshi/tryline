@@ -76,3 +76,44 @@ it.each([
   expect(second! + 33).toBeLessThanOrEqual(180);
   expect(first!).toBeGreaterThanOrEqual(0);
 });
+
+it.each([
+  ["ja", "栃木H", "横浜E"],
+  ["en", "MHH", "YCE"],
+] as const)("uses the short team names that fit the margin (%s)", (language, home, away) => {
+  const { container } = render(
+    <ScoreGraph
+      away={{ name: "横浜キヤノンイーグルス", shortCode: "YCE", slug: "canon-eagles" }}
+      finalAwayScore={28}
+      finalHomeScore={31}
+      home={{ name: "栃木ホンダヒート", shortCode: "MHH", slug: "honda-heat" }}
+      language={language}
+      timeline={[point(12, 31, 28, "home")]}
+    />,
+  );
+  const names = [...container.querySelectorAll("text")].map(
+    (node) => node.textContent,
+  );
+  expect(names).toEqual(expect.arrayContaining([home, away]));
+  expect(names).not.toContain("栃木ホンダヒート");
+});
+
+it("leaves room for the longest short name in use", () => {
+  const { container } = render(
+    <ScoreGraph
+      away={{ name: "ニューカッスル", shortCode: "NEW", slug: "newcastle-falcons" }}
+      finalAwayScore={28}
+      finalHomeScore={31}
+      home={wales}
+      timeline={[point(12, 31, 28, "home")]}
+    />,
+  );
+  const label = screen.getByText("ニューカッスル");
+  const width = Number(
+    container.querySelector("svg")!.getAttribute("viewBox")!.split(" ")[2],
+  );
+  expect(
+    Number(label.getAttribute("x")) +
+      7 * Number(label.getAttribute("font-size")),
+  ).toBeLessThanOrEqual(width);
+});
