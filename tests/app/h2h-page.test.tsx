@@ -293,12 +293,15 @@ describe("H2H page", () => {
   }
   async function renderNextMatch() {
     render(await HeadToHeadPage(params()));
-    return within(screen.getByText("次回対戦").closest("aside")!);
+    return within(screen.getByRole("main"));
   }
 
   it("offers the Japan calendar for Japan pairs and the weekly calendar otherwise", async () => {
     arrangeNextMatch();
     render(await HeadToHeadPage(params()));
+    expect(
+      screen.getByText("日本代表の試合をカレンダーに追加"),
+    ).toBeInTheDocument();
     expect(screen.getByText("iPhone・Mac")).toHaveAttribute(
       "href",
       expect.stringMatching(/^webcal:.*\/team-japan\.ics$/),
@@ -325,7 +328,9 @@ describe("H2H page", () => {
   it("shows all four broadcasts in display order, with kind labels, safe links and JST verification date", async () => {
     arrangeNextMatch();
     const card = await renderNextMatch();
-    const items = card.getAllByRole("listitem");
+    const items = within(
+      card.getByRole("list", { name: "放送・配信" }),
+    ).getAllByRole("listitem");
     expect(items).toHaveLength(4);
     expect(items.map((item) => item.textContent)).toEqual([
       "放送WOWOWプライム ↗",
@@ -356,7 +361,7 @@ describe("H2H page", () => {
       card.queryByRole("list", { name: "放送・配信" }),
     ).not.toBeInTheDocument();
     expect(card.queryByText(/確認日|未定|未発表/)).not.toBeInTheDocument();
-    expect(card.getByText("日本 対 スコットランド")).toBeInTheDocument();
+    expect(card.getByText(/^次の対戦/)).toBeInTheDocument();
   });
 
   it("keeps the card and metadata when broadcasts fail and logs once for the request", async () => {
@@ -368,9 +373,11 @@ describe("H2H page", () => {
     try {
       const metadata = await generateMetadata(params());
       const card = await renderNextMatch();
-      expect(card.getByText("日本 対 スコットランド")).toBeInTheDocument();
-      expect(card.getByText("2026-11-21 (土) 23:10 JST")).toBeInTheDocument();
-      expect(card.queryByRole("list")).not.toBeInTheDocument();
+      expect(card.getByText("11月21日(土)")).toBeInTheDocument();
+      expect(card.getByText("23:10")).toBeInTheDocument();
+      expect(
+        card.queryByRole("list", { name: "放送・配信" }),
+      ).not.toBeInTheDocument();
       expect(metadata.description).toBe(
         "次戦は11月21日(土)23:10 JST キックオフ。" + baseDescription,
       );
@@ -383,43 +390,29 @@ describe("H2H page", () => {
   });
 
   it.each([true, false])(
-    "shows the preview link only with hasPreview=%s and preserves the existing CTA",
+    "links the next match once, as a preview only with hasPreview=%s",
     async (hasPreview) => {
       arrangeNextMatch();
       contentMocks.getContentStatusForMatches.mockResolvedValue({
         [nextMatch.id]: { hasPreview, hasRecap: false },
       });
       const card = await renderNextMatch();
-      const preview = card.queryByRole("link", { name: "プレビューを読む →" });
-      if (hasPreview) {
-        expect(preview).toHaveAttribute("href", `/matches/${nextMatch.id}`);
-        expect(trackedLinkMocks.calls).toContainEqual(
-          expect.objectContaining({
-            analytics: expect.objectContaining({
-              cta_id: "h2h_next_match_preview",
-              match_id: nextMatch.id,
-            }),
-          }),
-        );
-      } else {
-        expect(preview).not.toBeInTheDocument();
-        expect(
-          trackedLinkMocks.calls.some(
-            ({ analytics }) => analytics.cta_id === "h2h_next_match_preview",
-          ),
-        ).toBe(false);
-      }
       expect(
-        card.getByRole("link", { name: "次回対戦の詳細を見る →" }),
-      ).toHaveAttribute("href", `/matches/${nextMatch.id}`);
-      expect(trackedLinkMocks.calls).toContainEqual(
-        expect.objectContaining({
-          analytics: expect.objectContaining({
-            cta_id: "h2h_next_match",
-            match_id: nextMatch.id,
-          }),
+        card.getByRole("link", {
+          name: hasPreview
+            ? "次の試合のプレビューを読む →"
+            : "次の試合のページへ →",
         }),
-      );
+      ).toHaveAttribute("href", `/matches/${nextMatch.id}`);
+      expect(
+        trackedLinkMocks.calls
+          .map(({ analytics }) => analytics)
+          .filter(({ match_id }) => match_id === nextMatch.id),
+      ).toEqual([
+        expect.objectContaining({
+          cta_id: hasPreview ? "h2h_next_match_preview" : "h2h_next_match",
+        }),
+      ]);
     },
   );
 
@@ -560,19 +553,23 @@ describe("H2H page", () => {
     await act(async () => {
       container = render(element).container;
     });
-    expect(screen.getAllByText("27 - 20")[0]).not.toBeVisible();
-    expect(screen.getByText("31 - 19")).not.toBeVisible();
+    expect(
+      screen.getByText("Leinster 27 - 20 Stade Toulousain"),
+    ).not.toBeVisible();
+    expect(screen.getByText(/19 - 31|31 - 19/)).not.toBeVisible();
+    // 直近の点数・通算の勝敗・結果の 2 行。帯も点差も勝敗が分かるので一緒に隠す。
     expect(
       screen.getAllByRole("button", { name: "タップして結果を見る" }),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
+    for (const margin of screen.getAllByText("7点差"))
+      expect(margin).not.toBeVisible();
     expect(container.querySelector('a[href="/matches/match-1"]')).toBeTruthy();
     fireEvent.click(
       screen.getAllByRole("button", { name: "タップして結果を見る" })[0]!,
     );
-    expect(container.textContent).toContain("27 - 20");
     expect(
       screen.getAllByRole("button", { name: "タップして結果を見る" }),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
 
   it("generates static params from real stored pairs", async () => {
@@ -603,16 +600,18 @@ describe("H2H page", () => {
     ).toBeInTheDocument();
     expect(container.textContent).toContain("Leinster 対 Stade Toulousain");
     expect(container.textContent).not.toContain("Leinster vs Stade Toulousain");
-    expect(screen.getAllByText(/Tryline 収録分/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/全対戦の通算ではありません/)).toBeInTheDocument();
     expect(screen.queryByText("最新の対戦")).not.toBeInTheDocument();
-    expect(screen.getByText("直近の対戦")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^直近の対戦/, { selector: "p" }),
+    ).toBeInTheDocument();
     expect(container.querySelector('a[href="/matches/match-1"]')).toBeTruthy();
     expect(container.querySelector('a[href="/teams/leinster"]')).toBeTruthy();
     expect(container.querySelector('a[href="/teams/toulouse"]')).toBeTruthy();
     expect(container.textContent?.includes('"@type":"BreadcrumbList"')).toBe(
       true,
     );
-    expect(container.textContent).not.toContain("勝");
+    expect(container.textContent).not.toMatch(/\d+勝/);
     expect(
       screen.getByRole("link", { name: "直近の対戦のレビューを読む →" }),
     ).toHaveAttribute("href", "/matches/match-1");
@@ -659,9 +658,9 @@ describe("H2H page", () => {
     });
     render(element);
 
-    expect(screen.getByText("次回対戦")).toBeInTheDocument();
+    expect(screen.getByText(/^次の対戦/)).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "次回対戦の詳細を見る →" }),
+      screen.getByRole("link", { name: "次の試合のページへ →" }),
     ).toHaveAttribute("href", "/matches/next-match");
     expect(
       screen.queryByRole("link", { name: "直近の対戦のレビューを読む →" }),
@@ -696,8 +695,10 @@ describe("H2H page", () => {
     });
     render(element);
 
-    expect(screen.queryByText("直近の対戦")).not.toBeInTheDocument();
-    expect(screen.getByText("次回対戦")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/^直近の対戦/, { selector: "p" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/^次の対戦/)).toBeInTheDocument();
   });
 
   it("does not render the next meeting when no future scheduled match exists", async () => {
@@ -734,8 +735,12 @@ describe("H2H page", () => {
     });
     render(element);
 
-    expect(screen.getByText("直近の対戦")).toBeInTheDocument();
-    expect(screen.queryByText("次回対戦")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/^直近の対戦/, { selector: "p" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^次の対戦/)).not.toBeInTheDocument();
+    expect(screen.getByText("結果待ち")).toBeInTheDocument();
+    expect(screen.getByText("中止")).toBeInTheDocument();
   });
 
   it("selects the latest finished match using its kickoff time", async () => {
@@ -792,7 +797,7 @@ describe("H2H page", () => {
     const { container } = render(element);
 
     expect(screen.getByText("11試合")).toBeInTheDocument();
-    expect(screen.getByText("過去の対戦（11試合）")).toBeInTheDocument();
+    expect(screen.getByText("残り 1 試合を表示")).toBeInTheDocument();
     expect(
       screen.getByText(
         "出典: Wikipedia『List of Japan national rugby union test matches』（2026年9月23日取得）",
@@ -832,6 +837,81 @@ describe("H2H page", () => {
       description:
         "ラグビー日本とウェールズの通算対戦成績（1試合 1勝0敗）。過去の全対戦のスコアと、直近の日本語レビューへのリンク。",
     });
+  });
+
+  it("orders stored and historical results together and points each bar at the winner", async () => {
+    matchesMock.getHeadToHeadPageData.mockResolvedValue({
+      ...pageData,
+      history: [
+        {
+          playedOn: "2026-01-01",
+          teamSlug: "toulouse",
+          opponentSlug: "leinster",
+          teamScore: 30,
+          opponentScore: 10,
+          venue: "Chichibunomiya Rugby Stadium, Tokyo",
+          competitionLabel: null,
+        },
+        {
+          playedOn: "2000-01-01",
+          teamSlug: "leinster",
+          opponentSlug: "toulouse",
+          teamScore: 12,
+          opponentScore: 12,
+          venue: null,
+          competitionLabel: null,
+        },
+      ],
+    });
+    const { container } = render(
+      await HeadToHeadPage({
+        params: Promise.resolve({ pair: "leinster-vs-toulouse" }),
+      }),
+    );
+    const rows = [
+      ...container.querySelectorAll<HTMLElement>('[data-tl-motion="bar"]'),
+    ];
+    expect(rows.map((row) => row.querySelector("time")?.textContent)).toEqual([
+      "2026/1/1",
+      "2025/5/24",
+      "2000/1/1",
+    ]);
+    const sides = rows.map((row) =>
+      [...row.querySelectorAll(".tl-h2h-side")].map((side) => side.textContent),
+    );
+    expect(sides).toEqual([["", "20点差"], ["7点差", ""], []]);
+    expect(rows[0]).toHaveTextContent("秩父宮ラグビー場");
+    expect(rows[0]!.querySelector("a")).toBeNull();
+    expect(rows[2]).toHaveTextContent("引き分け");
+  });
+
+  it("offers the competition calendar for an upcoming match but not a retired league", async () => {
+    const arrange = (slug: string) =>
+      matchesMock.getHeadToHeadPageData.mockResolvedValue({
+        ...pageData,
+        matches: [
+          {
+            ...nextMatch,
+            competition: { ...pageData.matches[0]!.competition, slug },
+          },
+        ],
+      });
+    const open = async () =>
+      render(
+        await HeadToHeadPage({
+          params: Promise.resolve({ pair: "leinster-vs-toulouse" }),
+        }),
+      );
+    arrange("six-nations-2027");
+    await open();
+    expect(screen.getByText("iPhone・Mac")).toHaveAttribute(
+      "href",
+      expect.stringMatching(/six-nations-2027\.ics$/),
+    );
+    cleanup();
+    arrange("urc-2026-27");
+    await open();
+    expect(screen.queryByText("iPhone・Mac")).toBeNull();
   });
 
   it("redirects reverse pair slugs to the canonical URL", async () => {

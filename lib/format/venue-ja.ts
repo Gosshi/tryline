@@ -6,6 +6,7 @@ const VENUE_NAMES_JA: Record<string, string> = {
   "ajinomoto stadium (tokyo)": "味の素スタジアム",
   "balcom bmw stadium (hiroshima)": "バルコムBMWスタジアム",
   "best denki stadium (fukuoka)": "ベスト電器スタジアム",
+  "chichibunomiya rugby stadium, tokyo": "秩父宮ラグビー場",
   "crasus dome oita (oita)": "クラサスドーム大分",
   "ekimae real estate stadium (saga)": "駅前不動産スタジアム",
   "hakatanomori athletic stadium (fukuoka)": "博多の森陸上競技場",
@@ -26,6 +27,8 @@ const VENUE_NAMES_JA: Record<string, string> = {
   "kumagaya rugby stadium (saitama)": "熊谷ラグビー場",
   "kurume sports centre athletic stadium (fukuoka)":
     "久留米総合スポーツセンター陸上競技場",
+  "mikuni world stadium, kitakyushu, japan":
+    "ミクニワールドスタジアム北九州",
   "mikuni world stadium kitakyushu (fukuoka)":
     "ミクニワールドスタジアム北九州",
   "mufg stadium（japan national stadium） (tokyo)":
@@ -33,6 +36,7 @@ const VENUE_NAMES_JA: Record<string, string> = {
   "nagano u stadium (nagano)": "長野Uスタジアム",
   "nippatsu mitsuzawa stadium (kanagawa)": "ニッパツ三ツ沢球技場",
   "nissan stadium (kanagawa)": "日産スタジアム",
+  "noevir stadium, kobe, japan": "ノエビアスタジアム神戸",
   "noevir stadium kobe (hyogo)": "ノエビアスタジアム神戸",
   "paloma mizuho rugby stadium (aichi)": "パロマ瑞穂ラグビー場",
   "prince chichibu memorial rugby ground (tokyo)": "秩父宮ラグビー場",

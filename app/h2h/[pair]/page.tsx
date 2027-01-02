@@ -3,10 +3,20 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
-import { HomepageSpoilerScore } from "@/components/home-user-state";
+import {
+  HeadToHeadResults,
+  HeadToHeadTally,
+  type HeadToHeadResult,
+} from "@/components/h2h-results";
+import { KickoffCountdown } from "@/components/kickoff-countdown";
+import { PitchFigure } from "@/components/pitch-figure";
+import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
+import { SpoilerScore } from "@/components/spoiler-score";
+import { MotionNumber, TouchlineMotion } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
 import { UserStateProvider } from "@/components/user-state-provider";
 import { JAPAN_SUBSCRIPTION, JAPAN_TEAM_SLUG } from "@/lib/calendar/subscribe";
+import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import { getMatchBroadcastsForMatches } from "@/lib/db/queries/match-broadcasts";
 import { getContentStatusForMatches } from "@/lib/db/queries/match-content";
 import {
@@ -16,15 +26,26 @@ import {
   parseHeadToHeadSlug,
   summarizeHeadToHeadRecord,
 } from "@/lib/db/queries/matches";
-import { formatBroadcastVerifiedDate } from "@/lib/format/broadcast";
-import { formatCompetitionTitle } from "@/lib/format/competition";
-import { formatKickoffJst } from "@/lib/format/kickoff";
-import { getTeamColor } from "@/lib/format/team-identity";
+import {
+  formatBroadcastVerifiedDate,
+  getBroadcastKindLabel,
+} from "@/lib/format/broadcast";
+import {
+  formatCompetitionName,
+  formatCompetitionTitle,
+  getCompetitionDisplayName,
+} from "@/lib/format/competition";
+import { inferCompetitionFamilyFromSlug } from "@/lib/format/japanese-names";
+import {
+  formatKickoffJst,
+  formatKickoffJstDate,
+  formatKickoffPoster,
+} from "@/lib/format/kickoff";
+import { formatVenueJa } from "@/lib/format/venue-ja";
 import { SITE_URL } from "@/lib/site";
 
 import type { MatchBroadcast } from "@/lib/db/queries/match-broadcasts";
 import type {
-  HeadToHeadHistoryRow,
   HeadToHeadMatch,
   HeadToHeadPageData,
   HeadToHeadTeam,
@@ -176,15 +197,40 @@ export default async function HeadToHeadPage({ params }: HeadToHeadPageProps) {
     data.matches.map((match) => match.id),
   );
   const now = Date.now();
+  const { teamA, teamB } = data;
   const latestFinishedMatch = selectLatestFinishedMatch(data.matches);
-  const nextHeadToHeadMatch = selectNextHeadToHeadMatch(data.matches, now);
-  const nextMatchBroadcasts = nextHeadToHeadMatch
-    ? await getNextMatchBroadcasts(nextHeadToHeadMatch.id)
+  const nextMatch = selectNextHeadToHeadMatch(data.matches, now);
+  const nextHasPreview = nextMatch
+    ? (contentStatusMap[nextMatch.id]?.hasPreview ?? false)
+    : false;
+  const nextMatchBroadcasts = nextMatch
+    ? await getNextMatchBroadcasts(nextMatch.id)
     : [];
   const breadcrumbJsonLd = buildBreadcrumbJsonLd(data);
   const recordSummary =
     data.history.length > 0
-      ? summarizeHeadToHeadRecord(data.history, data.matches, data.teamA)
+      ? summarizeHeadToHeadRecord(data.history, data.matches, teamA)
+      : null;
+  const results = buildResults(data, contentStatusMap);
+  const latestResult = results[0];
+  const otherMatches = data.matches.filter(
+    (match) => !hasResult(match) && match.id !== nextMatch?.id,
+  );
+  const calendarSubscription = [teamA.slug, teamB.slug].includes(
+    JAPAN_TEAM_SLUG,
+  )
+    ? JAPAN_SUBSCRIPTION
+    : nextMatch &&
+        !isRetiredCompetitionFamily(
+          inferCompetitionFamilyFromSlug(nextMatch.competition.slug),
+        )
+      ? {
+          feed: nextMatch.competition.slug,
+          subject: formatCompetitionTitle(
+            nextMatch.competition,
+            nextMatch.competition.season,
+          ),
+        }
       : null;
 
   return (
@@ -196,211 +242,426 @@ export default async function HeadToHeadPage({ params }: HeadToHeadPageProps) {
         type="application/ld+json"
       />
       <UserStateProvider>
-        <main className="tl-scope tl-h2h bg-paper min-h-screen">
-          <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6 md:px-8">
-            <nav aria-label="パンくずリスト">
-              <ol className="flex flex-wrap items-center gap-1 text-sm text-[var(--color-ink-muted)]">
+        <TouchlineMotion className="bg-paper min-h-screen" page="h2h">
+          <div className="mx-auto w-full max-w-[1088px] px-3 pb-16 pt-5 text-[var(--color-ink)] sm:px-6 sm:pt-7">
+            <nav aria-label="パンくずリスト" className="mb-3">
+              <ol className="flex flex-wrap items-center gap-1 text-xs text-[var(--color-ink-muted)]">
                 <li>
                   <Link
-                    className="transition-colors hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                    className={`transition-colors hover:text-[var(--color-ink)] ${FOCUS_CLASS}`}
                     href="/"
                   >
                     Tryline
                   </Link>
                 </li>
-                <li aria-hidden className="select-none">
-                  /
-                </li>
-                <li className="text-[var(--color-ink-muted)]">対戦成績</li>
-                <li aria-hidden className="select-none">
-                  /
-                </li>
-                <li className="text-[var(--color-ink)]">
-                  {data.teamA.name} 対 {data.teamB.name}
+                <li aria-hidden>/</li>
+                <li>
+                  {teamA.name} 対 {teamB.name}
                 </li>
               </ol>
             </nav>
 
-            <section
-              className="tl-h2h-cover"
+            <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 border-y border-t-[3px] border-b-[var(--color-rule)] border-t-[var(--color-ink)] py-2 text-xs font-semibold [border-top-style:double]">
+              <span>対戦成績</span>
+              {recordSummary ? (
+                <span>
+                  通算 {recordSummary.total}試合
+                  {recordSummary.firstPlayedOn &&
+                    ` · ${recordSummary.firstPlayedOn.slice(0, 4)}年から`}
+                </span>
+              ) : (
+                results.length > 0 && (
+                  <span>Tryline収録 {results.length}試合</span>
+                )
+              )}
+            </div>
+
+            <h1
+              className="tl-h2h-title mb-3.5 font-heading font-extrabold"
               style={
                 {
-                  "--team-home": getTeamColor(data.teamA.slug),
-                  "--team-away": getTeamColor(data.teamB.slug),
+                  "--title-units": Math.max(
+                    measureTitle(`${teamA.name} 対`),
+                    measureTitle(teamB.name),
+                  ),
                 } as CSSProperties
               }
             >
-              <span className="tl-h2h-art" aria-hidden="true" />
-              <div className="tl-h2h-heading">
-                <TeamSummary align="right" team={data.teamA} />
-                <div className="text-center">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
-                    Head to Head
-                  </p>
-                  <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-                    {data.teamA.name} 対 {data.teamB.name}{" "}
-                    <span className="inline-block">対戦成績</span>
-                  </h1>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">
-                    {recordSummary ? (
-                      "日本代表のテストマッチ一覧を照合し、Tryline の試合記録とあわせて表示しています。"
-                    ) : (
-                      <>
-                        Tryline収録分の対戦を表示しています。全対戦の通算成績ではありません。
-                      </>
-                    )}
-                  </p>
-                </div>
-                <TeamSummary align="left" team={data.teamB} />
-              </div>
+              <span>{teamA.name} 対</span> <span>{teamB.name}</span>{" "}
+              <span className="sr-only">対戦成績</span>
+            </h1>
 
-              <div className="tl-h2h-metrics">
-                {recordSummary ? (
-                  <>
-                    <Metric label="通算" value={`${recordSummary.total}試合`} />
-                    <Metric
-                      label={data.teamA.name}
-                      value={`${recordSummary.wins}勝 ${recordSummary.losses}敗${recordSummary.draws ? ` ${recordSummary.draws}分` : ""}`}
-                    />
-                    <Metric
-                      label="初対戦"
-                      value={
-                        recordSummary.firstPlayedOn
-                          ? `${Number(recordSummary.firstPlayedOn.slice(0, 4))}年`
-                          : "—"
-                      }
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Metric
-                      label="収録対戦"
-                      value={`${data.matches.length}試合`}
-                    />
-                    <Metric label="表示範囲" value="Tryline 収録分" />
-                  </>
-                )}
-              </div>
-            </section>
-
-            {(recordSummary
-              ? recordSummary.total < 5
-              : data.matches.length < 2) && (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-                このカードは収録対戦データが少ないため、傾向の断定は避けています。
-              </p>
-            )}
-
-            {(latestFinishedMatch || nextHeadToHeadMatch) && (
-              <section className="grid gap-3 sm:grid-cols-2">
-                {latestFinishedMatch && (
-                  <LatestReviewCta
-                    contentStatus={contentStatusMap[latestFinishedMatch.id]}
-                    match={latestFinishedMatch}
-                    teamA={data.teamA}
-                    teamB={data.teamB}
-                  />
-                )}
-                {nextHeadToHeadMatch && (
-                  <NextMatchCta
-                    broadcasts={nextMatchBroadcasts}
-                    hasPreview={
-                      contentStatusMap[nextHeadToHeadMatch.id]?.hasPreview ??
-                      false
-                    }
-                    match={nextHeadToHeadMatch}
-                    teamA={data.teamA}
-                    teamB={data.teamB}
-                  />
-                )}
-              </section>
-            )}
-
-            {[data.teamA.slug, data.teamB.slug].includes(JAPAN_TEAM_SLUG) ? (
-              <CalendarSubscribe
-                compact
-                location="h2h"
-                subscription={JAPAN_SUBSCRIPTION}
+            <div className="overflow-hidden bg-[var(--color-ink-strong)] text-white">
+              <PitchFigure
+                away={teamB}
+                desktop="panorama"
+                home={teamA}
+                showBall={Boolean(nextMatch)}
               />
-            ) : (
-              <TrackedLink
-                analytics={{
-                  cta_id: "h2h_calendar",
-                  cta_location: "h2h",
-                  destination: "calendar",
-                  label: "今週の試合カレンダーを見る",
-                }}
-                className="inline-flex min-h-11 items-center self-start text-sm font-bold text-[var(--color-accent)] underline underline-offset-4 transition-colors hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                href="/calendar"
-              >
-                今週の試合カレンダーを見る
-              </TrackedLink>
-            )}
+              {nextMatch ? (
+                <NextMatchBand match={nextMatch} now={now} />
+              ) : (
+                latestResult && <LatestResultBand result={latestResult} />
+              )}
+            </div>
 
-            <section className="tl-section space-y-3">
-              <h2 className="font-heading text-xl font-extrabold text-slate-950">
-                収録対戦リスト
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              {[teamA, teamB].map((team) => (
+                <Link
+                  className="inline-flex min-h-11 min-w-0 items-center justify-center break-words text-center text-sm font-bold underline underline-offset-4 hover:text-[var(--color-accent)]"
+                  href={`/teams/${team.slug}`}
+                  key={team.slug}
+                >
+                  {team.name}
+                </Link>
+              ))}
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-start gap-2">
+              {calendarSubscription ? (
+                <CalendarSubscribe
+                  button
+                  buttonLabel={
+                    calendarSubscription === JAPAN_SUBSCRIPTION
+                      ? "日本代表の試合をカレンダーに追加"
+                      : undefined
+                  }
+                  location="h2h"
+                  subscription={calendarSubscription}
+                />
+              ) : (
+                <TrackedLink
+                  analytics={{
+                    cta_id: "h2h_calendar",
+                    cta_location: "h2h",
+                    destination: "calendar",
+                    label: "今週の試合カレンダーを見る",
+                  }}
+                  className={ACTION_CLASS}
+                  href="/calendar"
+                >
+                  今週の試合カレンダーを見る
+                </TrackedLink>
+              )}
+              {nextMatch && (
+                <TrackedLink
+                  analytics={{
+                    cta_id: nextHasPreview
+                      ? "h2h_next_match_preview"
+                      : "h2h_next_match",
+                    cta_location: "h2h_page",
+                    destination: "match",
+                    match_id: nextMatch.id,
+                  }}
+                  className={ACTION_CLASS}
+                  href={`/matches/${nextMatch.id}`}
+                >
+                  {nextHasPreview
+                    ? "次の試合のプレビューを読む →"
+                    : "次の試合のページへ →"}
+                </TrackedLink>
+              )}
+              {latestFinishedMatch &&
+                contentStatusMap[latestFinishedMatch.id]?.hasRecap && (
+                  <TrackedLink
+                    analytics={{
+                      cta_id: "h2h_latest_review",
+                      cta_location: "h2h_page",
+                      destination: "match",
+                      match_id: latestFinishedMatch.id,
+                    }}
+                    className={ACTION_CLASS}
+                    href={`/matches/${latestFinishedMatch.id}`}
+                  >
+                    直近の対戦のレビューを読む →
+                  </TrackedLink>
+                )}
+            </div>
+
+            <NextMatchBroadcasts broadcasts={nextMatchBroadcasts} />
+
+            <section className="mt-9 border-t-[3px] border-[var(--color-ink)] pt-3.5 [border-top-style:double]">
+              <h2 className="font-heading text-2xl font-extrabold">
+                これまでの結果
               </h2>
-              <div className="tl-ledger divide-y divide-slate-200">
-                {data.matches.map((match) => (
-                  <HeadToHeadMatchRow
-                    key={match.id}
-                    match={match}
-                    teamA={data.teamA}
-                    teamB={data.teamB}
+              {results.length > 0 ? (
+                <>
+                  {recordSummary && (
+                    <HeadToHeadTally
+                      draws={recordSummary.draws}
+                      losses={recordSummary.losses}
+                      teamA={teamA}
+                      teamB={teamB}
+                      total={recordSummary.total}
+                      wins={recordSummary.wins}
+                    />
+                  )}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <SpoilerGuardToggle location="h2h" />
+                    <p className="text-xs leading-6 text-[var(--color-ink-muted)]">
+                      帯は勝ったチームの側へ、点差の分だけ伸びます。
+                      {!recordSummary &&
+                        "Trylineに収録した試合だけで、全対戦の通算ではありません。"}
+                    </p>
+                  </div>
+                  <HeadToHeadResults
+                    results={results}
+                    teamA={teamA}
+                    teamB={teamB}
                   />
-                ))}
-              </div>
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
+                  Trylineに収録した結果は、まだありません。
+                </p>
+              )}
+              {data.history.length > 0 && data.historyFetchedAt && (
+                <p className="mt-3 text-xs leading-5 text-[var(--color-ink-muted)]">
+                  出典: Wikipedia『List of Japan national rugby union test
+                  matches』（{formatRetrievedDate(data.historyFetchedAt)}
+                  取得）
+                </p>
+              )}
             </section>
 
-            {recordSummary && (
-              <section className="tl-section space-y-3">
-                <h2 className="font-heading text-xl font-extrabold text-slate-950">
-                  過去の対戦（{data.history.length}試合）
+            {otherMatches.length > 0 && (
+              <section className="mt-9 border-t-[3px] border-[var(--color-ink)] pt-3.5 [border-top-style:double]">
+                <h2 className="font-heading text-2xl font-extrabold">
+                  そのほかの試合
                 </h2>
-                <div className="tl-ledger divide-y divide-slate-200">
-                  {data.history.slice(0, 10).map((row) => (
-                    <HistoryMatchRow
-                      key={row.playedOn}
-                      row={row}
-                      teamA={data.teamA}
-                      teamB={data.teamB}
-                    />
+                <ul className="mt-2 border-t border-[var(--color-rule)]">
+                  {otherMatches.map((match) => (
+                    <li key={match.id}>
+                      <Link
+                        className={`flex min-h-11 items-center justify-between gap-3 border-b border-[var(--color-rule)] py-3 text-sm hover:bg-[var(--color-panel)] ${FOCUS_CLASS}`}
+                        href={`/matches/${match.id}`}
+                      >
+                        <span>
+                          <span className="block text-xs text-[var(--color-ink-muted)]">
+                            {formatCompetitionTitle(
+                              match.competition,
+                              match.competition.season,
+                            )}
+                          </span>
+                          {formatKickoffJst(
+                            match.kickoffAt,
+                            match.kickoffTimeTbd,
+                          )}
+                        </span>
+                        <span className="shrink-0 font-bold">
+                          {getStatusLabel(match, now)}
+                        </span>
+                      </Link>
+                    </li>
                   ))}
-                  {data.history.length > 10 && (
-                    <details className="group">
-                      <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-[var(--color-accent)]">
-                        残り {data.history.length - 10} 試合を表示
-                      </summary>
-                      {data.history.slice(10).map((row) => (
-                        <HistoryMatchRow
-                          key={row.playedOn}
-                          row={row}
-                          teamA={data.teamA}
-                          teamB={data.teamB}
-                        />
-                      ))}
-                    </details>
-                  )}
-                </div>
-                {data.historyFetchedAt && (
-                  <p className="text-xs text-[var(--color-ink-muted)]">
-                    出典: Wikipedia『List of Japan national rugby union test
-                    matches』（{formatRetrievedDate(data.historyFetchedAt)}
-                    取得）
-                  </p>
-                )}
+                </ul>
               </section>
             )}
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TeamPageLink team={data.teamA} />
-              <TeamPageLink team={data.teamB} />
-            </div>
           </div>
-        </main>
+        </TouchlineMotion>
       </UserStateProvider>
     </>
+  );
+}
+
+const FOCUS_CLASS =
+  "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]";
+const ACTION_CLASS = `inline-flex min-h-11 items-center rounded-full border border-[var(--color-ink)] px-4 py-2 text-sm font-bold transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] ${FOCUS_CLASS}`;
+
+/** 見出しの 1 行の幅を全角の文字数で見積もる。 */
+function measureTitle(text: string): number {
+  return [...text].reduce(
+    (sum, character) => sum + (/[\x20-\x7e]/.test(character) ? 0.62 : 1),
+    0,
+  );
+}
+
+function hasResult(match: HeadToHeadMatch): boolean {
+  return (
+    match.status === "finished" &&
+    match.homeScore !== null &&
+    match.awayScore !== null
+  );
+}
+
+function buildResults(
+  data: HeadToHeadPageData,
+  contentStatusMap: Record<string, { hasRecap: boolean } | undefined>,
+): HeadToHeadResult[] {
+  const recorded = data.matches.filter(hasResult).map((match) => {
+    const teamAIsHome = match.homeTeam.slug === data.teamA.slug;
+
+    return {
+      date: formatKickoffJstDate(match.kickoffAt).slice(0, 10),
+      hasRecap: contentStatusMap[match.id]?.hasRecap ?? false,
+      label: formatCompetitionName(
+        getCompetitionDisplayName(match.competition),
+      ),
+      matchId: match.id,
+      scoreA: (teamAIsHome ? match.homeScore : match.awayScore) ?? 0,
+      scoreB: (teamAIsHome ? match.awayScore : match.homeScore) ?? 0,
+      sortKey: Date.parse(match.kickoffAt),
+    };
+  });
+  const history = data.history.map((row) => {
+    const teamAFirst = row.teamSlug === data.teamA.slug;
+
+    return {
+      date: row.playedOn,
+      hasRecap: false,
+      label: [formatVenueJa(row.venue), row.competitionLabel]
+        .filter(Boolean)
+        .join(" · "),
+      matchId: null,
+      scoreA: teamAFirst ? row.teamScore : row.opponentScore,
+      scoreB: teamAFirst ? row.opponentScore : row.teamScore,
+      sortKey: Date.parse(row.playedOn),
+    };
+  });
+
+  return [...recorded, ...history]
+    .sort((left, right) => right.sortKey - left.sortKey)
+    .map(({ sortKey: _sortKey, ...result }) => result);
+}
+
+function getStatusLabel(match: HeadToHeadMatch, now: number): string {
+  switch (match.status) {
+    case "cancelled":
+      return "中止";
+    case "postponed":
+      return "延期";
+    case "in_progress":
+      return "LIVE";
+    case "finished":
+      return "結果未収録";
+    default:
+      return Date.parse(match.kickoffAt) >= now ? "試合前" : "結果待ち";
+  }
+}
+
+function getCountdownLabel(kickoffAt: string, now: number): string {
+  const day = (value: number) =>
+    Math.floor((value + 9 * 3_600_000) / 86_400_000);
+  const days = day(Date.parse(kickoffAt)) - day(now);
+
+  return days <= 0 ? "今日" : days === 1 ? "明日" : `あと${days}日`;
+}
+
+function NextMatchBand({
+  match,
+  now,
+}: {
+  match: HeadToHeadMatch;
+  now: number;
+}) {
+  const { date, time } = formatKickoffPoster(match.kickoffAt);
+
+  return (
+    <div className="px-4 py-3 font-bold sm:px-7 sm:py-4">
+      <div className="flex flex-wrap justify-between gap-x-3 text-[13px] text-[#d5b88b]">
+        <p>
+          次の対戦{" "}
+          <span className="ml-1">
+            {formatCompetitionTitle(
+              match.competition,
+              match.competition.season,
+            )}
+          </span>
+        </p>
+        <KickoffCountdown
+          initialLabel={getCountdownLabel(match.kickoffAt, now)}
+          kickoffAt={match.kickoffAt}
+          kickoffTimeTbd={match.kickoffTimeTbd}
+        />
+      </div>
+      <time
+        className="tl-pitch-when flex flex-wrap items-baseline gap-x-2 sm:gap-x-3"
+        dateTime={
+          match.kickoffTimeTbd
+            ? formatKickoffJstDate(match.kickoffAt).slice(0, 10)
+            : match.kickoffAt
+        }
+      >
+        <span className="text-lg sm:text-2xl">{date}</span>
+        {match.kickoffTimeTbd ? (
+          <span className="text-lg sm:text-2xl">時刻未定</span>
+        ) : (
+          <span className="whitespace-nowrap">
+            <span className="font-number text-[34px] leading-none sm:text-[52px]">
+              {time}
+            </span>
+            <span className="ml-2 text-[13px] text-[#d5b88b]">日本時間</span>
+          </span>
+        )}
+      </time>
+    </div>
+  );
+}
+
+function LatestResultBand({ result }: { result: HeadToHeadResult }) {
+  return (
+    <div className="px-4 py-3 text-center font-bold sm:py-4">
+      <p className="mb-1 text-[13px] text-[#d5b88b]">
+        直近の対戦{" "}
+        <time className="ml-1" dateTime={result.date}>
+          {result.date.replaceAll("-", "/")}
+        </time>
+      </p>
+      <SpoilerScore className="min-h-11 text-white" location="head_to_head">
+        <p className="flex items-center justify-center gap-3 font-number text-[52px] tabular-nums leading-none sm:text-[72px]">
+          <MotionNumber value={result.scoreA} />
+          <span aria-hidden>-</span>
+          <MotionNumber value={result.scoreB} />
+        </p>
+      </SpoilerScore>
+    </div>
+  );
+}
+
+function NextMatchBroadcasts({ broadcasts }: { broadcasts: MatchBroadcast[] }) {
+  if (broadcasts.length === 0) return null;
+  const verifiedDate = formatBroadcastVerifiedDate(broadcasts);
+
+  return (
+    <section
+      aria-label="次の対戦の視聴方法"
+      className="mt-3 border border-[var(--color-rule)] bg-card px-4 py-3 text-sm"
+    >
+      <p className="font-bold">
+        視聴方法
+        {verifiedDate && (
+          <span className="ml-3 text-xs font-normal text-[var(--color-ink-muted)]">
+            確認日: {verifiedDate}
+          </span>
+        )}
+      </p>
+      <ul aria-label="放送・配信" className="flex flex-wrap gap-x-5">
+        {broadcasts.map((broadcast) => (
+          <li
+            className="flex items-center gap-2"
+            key={`${broadcast.kind}:${broadcast.serviceName}`}
+          >
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              {getBroadcastKindLabel(broadcast.kind)}
+            </span>
+            {broadcast.url ? (
+              <a
+                className={`inline-flex min-h-11 items-center gap-1 font-bold text-[var(--color-accent)] hover:underline ${FOCUS_CLASS}`}
+                href={broadcast.url}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {broadcast.serviceName} <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              <span className="inline-flex min-h-11 items-center font-bold">
+                {broadcast.serviceName}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -471,309 +732,7 @@ function selectNextHeadToHeadMatch(matches: HeadToHeadMatch[], now: number) {
   }, undefined);
 }
 
-function LatestReviewCta({
-  contentStatus,
-  match,
-  teamA,
-  teamB,
-}: {
-  contentStatus: { hasRecap: boolean } | undefined;
-  match: HeadToHeadMatch;
-  teamA: HeadToHeadTeam;
-  teamB: HeadToHeadTeam;
-}) {
-  const teamAScore =
-    match.homeTeam.slug === teamA.slug ? match.homeScore : match.awayScore;
-  const teamBScore =
-    match.homeTeam.slug === teamB.slug ? match.homeScore : match.awayScore;
-
-  return (
-    <aside className="tl-h2h-callout">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-        直近の対戦
-      </p>
-      <p className="mt-2 text-sm font-bold text-slate-950">
-        {teamA.name}{" "}
-        <HomepageSpoilerScore location="head_to_head" className="inline-flex min-h-11 items-center text-sm">
-          <span className="tl-h2h-score tabular-nums">
-            {teamAScore ?? "—"} - {teamBScore ?? "—"}
-          </span>
-        </HomepageSpoilerScore>{" "}
-        {teamB.name}
-      </p>
-      <p className="mt-1 text-sm text-slate-600">
-        {formatKickoffJst(match.kickoffAt, match.kickoffTimeTbd)}
-      </p>
-      {contentStatus?.hasRecap && (
-        <TrackedLink
-          analytics={{
-            cta_id: "h2h_latest_review",
-            cta_location: "h2h_page",
-            destination: "match",
-            match_id: match.id,
-          }}
-          className="mt-3 inline-flex min-h-11 items-center text-sm font-bold text-[var(--color-accent)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-          href={`/matches/${match.id}`}
-        >
-          直近の対戦のレビューを読む →
-        </TrackedLink>
-      )}
-    </aside>
-  );
-}
-
-function NextMatchCta({
-  broadcasts,
-  hasPreview,
-  match,
-  teamA,
-  teamB,
-}: {
-  broadcasts: MatchBroadcast[];
-  hasPreview: boolean;
-  match: HeadToHeadMatch;
-  teamA: HeadToHeadTeam;
-  teamB: HeadToHeadTeam;
-}) {
-  const verifiedDate = formatBroadcastVerifiedDate(broadcasts);
-  return (
-    <aside className="tl-h2h-callout">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-        次回対戦
-      </p>
-      <p className="mt-2 text-sm font-bold text-slate-950">
-        {teamA.name} 対 {teamB.name}
-      </p>
-      <p className="mt-1 text-sm text-slate-600">
-        {formatKickoffJst(match.kickoffAt, match.kickoffTimeTbd)}
-      </p>
-      {broadcasts.length > 0 && (
-        <div className="mt-3">
-          <ul aria-label="放送・配信" className="space-y-1 text-sm">
-            {broadcasts.map((broadcast) => (
-              <li
-                key={`${broadcast.kind}:${broadcast.serviceName}`}
-                className="flex items-center gap-2"
-              >
-                <span className="text-xs text-[var(--color-ink-muted)]">
-                  {broadcast.kind === "tv" ? "放送" : "配信"}
-                </span>
-                {broadcast.url ? (
-                  <a
-                    className="inline-flex min-h-11 items-center gap-1 font-bold text-[var(--color-accent)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                    href={broadcast.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {broadcast.serviceName} <span aria-hidden="true">↗</span>
-                  </a>
-                ) : (
-                  <span className="inline-flex min-h-11 items-center font-bold">
-                    {broadcast.serviceName}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-          {verifiedDate && (
-            <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
-              確認日: {verifiedDate}
-            </p>
-          )}
-        </div>
-      )}
-      <div className="flex flex-wrap gap-x-4">
-        <TrackedLink
-          analytics={{
-            cta_id: "h2h_next_match",
-            cta_location: "h2h_page",
-            destination: "match",
-            match_id: match.id,
-          }}
-          className="mt-3 inline-flex min-h-11 items-center text-sm font-bold text-[var(--color-accent)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-          href={`/matches/${match.id}`}
-        >
-          次回対戦の詳細を見る →
-        </TrackedLink>
-        {hasPreview && (
-          <TrackedLink
-            analytics={{
-              cta_id: "h2h_next_match_preview",
-              cta_location: "h2h_page",
-              destination: "match",
-              match_id: match.id,
-            }}
-            className="mt-3 inline-flex min-h-11 items-center text-sm font-bold text-[var(--color-accent)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-            href={`/matches/${match.id}`}
-          >
-            プレビューを読む →
-          </TrackedLink>
-        )}
-      </div>
-    </aside>
-  );
-}
-
 function formatRetrievedDate(value: string) {
   const date = new Date(value);
   return `${date.getUTCFullYear()}年${date.getUTCMonth() + 1}月${date.getUTCDate()}日`;
-}
-
-function HistoryMatchRow({
-  row,
-  teamA,
-  teamB,
-}: {
-  row: HeadToHeadHistoryRow;
-  teamA: HeadToHeadTeam;
-  teamB: HeadToHeadTeam;
-}) {
-  const japanFirst = row.teamSlug === "japan";
-  const japan = teamA.slug === "japan" ? teamA : teamB;
-  const opponent = teamA.slug === "japan" ? teamB : teamA;
-  const score = japanFirst
-    ? `${row.teamScore} - ${row.opponentScore}`
-    : `${row.opponentScore} - ${row.teamScore}`;
-  return (
-    <div className="tl-history-row grid grid-cols-[7.25rem_minmax(0,1fr)] gap-3 px-4 py-3 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
-      <time
-        className="whitespace-nowrap text-[var(--color-ink-muted)]"
-        dateTime={row.playedOn}
-      >
-        {formatHistoryDate(row.playedOn)}
-      </time>
-      <div className="min-w-0">
-        <span className="inline-flex flex-wrap items-center gap-1 font-bold text-[var(--color-ink)]">
-          <span className="whitespace-nowrap">{japan.name}</span>{" "}
-          <HomepageSpoilerScore location="head_to_head" className="inline-flex min-h-11 items-center text-xs">
-            <span className="tabular-nums">{score}</span>
-          </HomepageSpoilerScore>{" "}
-          <span className="whitespace-nowrap">{opponent.name}</span>
-        </span>
-        {row.venue && (
-          <span className="ml-2 text-[var(--color-ink-muted)]">
-            {row.venue}
-          </span>
-        )}
-        {row.competitionLabel && (
-          <span className="ml-2 text-[var(--color-ink-muted)]">
-            {row.competitionLabel}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function formatHistoryDate(value: string) {
-  return new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "UTC",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(`${value}T00:00:00Z`));
-}
-
-function TeamSummary({
-  align,
-  team,
-}: {
-  align: "left" | "right";
-  team: HeadToHeadTeam;
-}) {
-  return (
-    <Link
-      className={`tl-h2h-team group flex items-center gap-3 px-4 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] ${
-        align === "right" ? "justify-end lg:text-right" : "justify-start"
-      }`}
-      href={`/teams/${team.slug}`}
-    >
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-950 text-sm font-black text-white">
-        {team.shortCode}
-      </span>
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-bold text-slate-950 group-hover:underline">
-          {team.name}
-        </span>
-        <span className="block text-xs text-slate-500">チームページへ</span>
-      </span>
-    </Link>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="tl-h2h-metric">
-      <p className="text-xs font-semibold text-slate-500">{label}</p>
-      <p className="mt-1 text-sm font-bold text-slate-950">{value}</p>
-    </div>
-  );
-}
-
-function HeadToHeadMatchRow({
-  match,
-  teamA,
-  teamB,
-}: {
-  match: HeadToHeadMatch;
-  teamA: HeadToHeadTeam;
-  teamB: HeadToHeadTeam;
-}) {
-  const teamAScore =
-    match.homeTeam.slug === teamA.slug ? match.homeScore : match.awayScore;
-  const teamBScore =
-    match.homeTeam.slug === teamB.slug ? match.homeScore : match.awayScore;
-  const scoreText =
-    match.status === "finished"
-      ? `${teamAScore ?? "—"} - ${teamBScore ?? "—"}`
-      : "試合前";
-
-  return (
-    <Link
-      className="tl-hover tl-h2h-row grid gap-3 px-4 py-4 transition-colors hover:bg-[#f8fafc] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-accent)] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5"
-      href={`/matches/${match.id}`}
-    >
-      <span className="min-w-0">
-        <span className="block text-xs font-semibold text-slate-500">
-          {formatCompetitionTitle(match.competition, match.competition.season)}
-          {" · "}
-          {formatKickoffJst(match.kickoffAt, match.kickoffTimeTbd)}
-        </span>
-        <span className="mt-1 block text-sm font-bold text-slate-950">
-          {teamA.name} 対 {teamB.name}
-        </span>
-      </span>
-      <span className="flex items-center justify-between gap-3 sm:justify-end">
-        <span className="text-xs font-semibold text-slate-500">
-          {teamA.shortCode}
-        </span>
-        <span className="tl-h2h-row-score">
-          {match.status === "finished" ? (
-            <HomepageSpoilerScore location="head_to_head" className="inline-flex min-h-11 items-center text-xs">
-              <span className="tabular-nums">{scoreText}</span>
-            </HomepageSpoilerScore>
-          ) : (
-            scoreText
-          )}
-        </span>
-        <span className="text-xs font-semibold text-slate-500">
-          {teamB.shortCode}
-        </span>
-      </span>
-    </Link>
-  );
-}
-
-function TeamPageLink({ team }: { team: HeadToHeadTeam }) {
-  return (
-    <Link
-      className="tl-team-link min-h-11 border-b border-slate-200 px-5 py-4 text-sm font-bold text-slate-950 transition-colors hover:border-slate-300 hover:bg-[#f8fafc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-      href={`/teams/${team.slug}`}
-    >
-      {team.name}のページへ
-      <span aria-hidden className="ml-1">
-        →
-      </span>
-    </Link>
-  );
 }
