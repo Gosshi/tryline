@@ -12,6 +12,10 @@ const openAIMock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/llm/openai", () => openAIMock);
+vi.mock("@/lib/env", async (original) => ({
+  ...(await original<typeof import("@/lib/env")>()),
+  getServerEnv: () => ({}),
+}));
 
 const assembled = {
   match: {
@@ -148,13 +152,13 @@ describe("generateNarrative", () => {
     });
 
     expect(result.promptVariant).toBe("B");
-    expect(result.promptVersion).toBe("recap@5.0.0");
-    expect(result.prompt).toContain("本文全体の半分以上をこの節に充てます。");
+    expect(result.promptVersion).toBe("recap@5.1.0");
+    expect(result.prompt).toContain("【何を中心に書くか】");
   });
 
   it.each([
     ["recap", "ja", "recap@4.21.2"],
-    ["preview", "ja", "preview@3.15.3"],
+    ["preview", "ja", "preview@3.16.0"],
     ["recap", "en", "recap@2.2.0-en"],
   ] as const)("keeps %s/%s on A when production B criteria are absent", async (contentType, language, version) => {
     openAIMock.createTextResponse.mockResolvedValue({
@@ -176,7 +180,7 @@ describe("generateNarrative", () => {
 
     expect(result.promptVariant).toBe("A");
     expect(result.promptVersion).toBe(version);
-    expect(result.prompt).not.toContain("本文全体の半分以上をこの節に充てます。");
+    expect(result.prompt).not.toContain("【何を中心に書くか】");
   });
 
   it("honors an explicit A variant for a Japanese recap with events", async () => {
@@ -202,7 +206,7 @@ describe("generateNarrative", () => {
     expect(result.promptVersion).toBe("recap@4.21.2");
   });
 
-  it("uses GPT-5.6 Terra for each retry", async () => {
+  it("uses the OpenAI fallback for each retry when no Claude key is set", async () => {
     openAIMock.createTextResponse.mockResolvedValue({
       text: "ok",
       model: "gpt-4o-2024-11-20",
@@ -266,7 +270,7 @@ describe("generateNarrative", () => {
     );
   });
 
-  it("adds the Japanese free first-section instruction", async () => {
+  it("limits the Japanese first section to 250 characters", async () => {
     openAIMock.createTextResponse.mockResolvedValue({
       text: "# preview",
       model: "gpt-4o-2024-11-20",
@@ -285,7 +289,7 @@ describe("generateNarrative", () => {
     expect(openAIMock.createTextResponse).toHaveBeenCalledWith(
       expect.objectContaining({
         input: expect.stringContaining(
-          "第1セクション（見どころ要約）は 250〜350 字で完結",
+          "最初の節（必須、250字以内）",
         ),
       }),
     );

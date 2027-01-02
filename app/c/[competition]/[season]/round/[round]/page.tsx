@@ -12,6 +12,7 @@ import { UserStateProvider } from "@/components/user-state-provider";
 import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
 import { getCompetitionBySlug } from "@/lib/db/queries/competitions";
 import { getContentStatusForMatches } from "@/lib/db/queries/match-content";
+import { getScoringEventsForMatches } from "@/lib/db/queries/match-events";
 import {
   getRoundMatches,
   listMatchesForCompetition,
@@ -141,9 +142,11 @@ export default async function RoundHubPage({ params }: Props) {
     notFound();
   }
 
-  const contentStatusMap = await getContentStatusForMatches(
-    matches.map((match) => match.id),
-  );
+  const matchIds = matches.map((match) => match.id);
+  const [contentStatusMap, scoringEvents] = await Promise.all([
+    getContentStatusForMatches(matchIds),
+    getScoringEventsForMatches(matchIds),
+  ]);
   const competitionTitle = formatCompetitionTitle(comp, comp.season);
   const roundLabel = formatRoundLabel(roundNumber, comp.family);
   const seasonHref = `/c/${competition}/${season}`;
@@ -262,7 +265,7 @@ export default async function RoundHubPage({ params }: Props) {
                       contentStatus={contentStatusMap[match.id]}
                       headline={
                         match.status === "finished"
-                          ? getResultHeadline(match)
+                          ? getResultHeadline(match, scoringEvents[match.id])
                           : null
                       }
                       key={match.id}

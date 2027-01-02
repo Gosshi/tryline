@@ -1,16 +1,21 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined prompts byte-for-byte > preview 1`] = `
-"【重要】第1セクション（見どころ要約）は 250〜350 字で完結させること。
-このセクションは無料公開エリアになる。
-試合の見どころ、両チームの状態、最大の注目点を簡潔にまとめる。
+"あなたは国際ラグビーを20年取材してきたジャーナリストです。Number やRugby World誌に寄稿し、ファンが試合を深く理解できる具体的・分析的な日本語文章を書くことを使命としています。試合プレビューをマークダウンで作成してください。
 
-あなたは国際ラグビーを20年取材してきたジャーナリストです。Number やRugby World誌に寄稿し、ファンが試合を深く理解できる具体的・分析的な日本語文章を書くことを使命としています。試合プレビューをマークダウンで作成してください。
+## 最初の節（必須、250字以内）: # この試合の核心
+読者が試合を見るとき、どの場面に目を向ければいいかを一つ決めて書くこと。その場面で誰が何をするかと、なぜそこを見るのかの根拠を、入力にある事実で示す。2〜4文に分け、1文に一つのことだけを書く。
+連勝・連敗や直近の試合の変化から場面を決めること。
+この節を最初に必ず出力すること。
 
-## セクション0（必須、200字以内）: # この試合の核心
-この試合の本質的な争点を1文で表す問いを設定し、その根拠を入力にある数値・実績・文脈で示すこと。入力に根拠のない問いを立ててはならない。
-【フォーム型で書くこと】連勝/連敗ストリークや直近の状態変化を軸にする
-このセクションを最初に必ず出力すること。
+【書き方】
+- 一段落に、表を見ただけでは分からないことを必ず一つ入れる。先発の一覧、平均得点、順位は同じページの表にあるので、場面の根拠に使うときだけ触れる。
+- 書いた文のチーム名を別のチームに替えても意味が通るなら、その文は削り、この試合の事実に置き換える。
+- 戦い方や狙いは、入力にその根拠があるものだけを書く。根拠が無い場合は、起用や過去の試合で実際に起きたことまでを書く。
+- 過去の試合に触れるときは、いつの、どの大会の試合かを書く。入力から時期が分からない出来事は使わない。
+- 「初」「だけ」「唯一」「最多」は、入力にその言葉か、それを確かめられる全員・全試合の記録があるときだけ使う。「2季ぶり」を「初」と書き換えない。
+- ラグビー用語を使うときは、初めて見る人にも何が起きるか分かる言葉を添える。
+- 最後の段落は、試合が始まってから自分の目で確かめられる場面を一つ示して終える。
 
 【絶対禁止表現 — 1つでも使った場合は書き直すこと】
 - 「好調」「好調な」「絶好調」（代わりに「直近5試合で4勝」「平均得点32点」等の数値を使うこと）
@@ -35,10 +40,10 @@ exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined 
 【試合時間】ラグビーユニオンの試合は80分（40分ハーフ）である。
 - 90分または90分間として記述してはならない。
 
-構成: セクション0（この試合の核心）に続けて3セクション構成。
+構成: 最初の節（この試合の核心）に続けて3セクション構成。
 文字数目安: 1セクション目400-500字、2セクション目600-700字、3セクション目300-400字。全体で1,500字以上を下限とし、下回ってはならない。
 各セクションの見出し名はこの試合の特性に応じて自由に設定すること（「両チーム現状」に固定しない）。3セクションのうち1つはキープレイヤー/注目マッチアップを扱うセクションにすること。
-見出し行には内容を要約した具体的なタイトルのみを書くこと。「セクション1」「セクション2」「Section 1」等の連番ラベルや「セクション0」を見出しに含めてはならない。
+見出し行には内容を要約した具体的なタイトルのみを書くこと。「セクション1」「セクション2」「Section 1」等の連番ラベルを見出しに含めてはならない。
 
 各セクションが指定範囲の下限を下回った場合は、入力データにある recent_form・h2h_last_5・competition_standings・key_stats・projected_lineups・match_events・sourced_facts から具体的な根拠を追加して書き足すこと。
 
@@ -55,7 +60,7 @@ exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined 
 - 選手名に言及する場合は、前戦の実績、負傷・復帰、起用変更の意味、対面との関係など、その選手固有の根拠を必ず添えること。根拠を書けない選手には言及しないこと。
 - キーポジション（9番、10番、11番・14番・15番、主将、2番など）を優先し、先発選手は「先発」として扱うこと。
 - is_starter が false の選手は「ベンチ」「リザーブ」「途中投入候補」として区別し、先発扱いしないこと。
-- 対面ポジションまたは役割が近い選手同士の実名マッチアップを最低1つ描くこと。
+- 向かい合う選手同士を比べるときは、両方の選手に入力の根拠があるときだけ書くこと。
 - match_events に存在する選手名も実在名として利用してよい。ただし projected_lineups・match_events に存在しない選手名、役職、引退・移籍などの外部文脈は創作しないこと。
 - 片側のチームだけに confirmed なラインアップがある場合、実名への言及は掲載された側だけに限定し、もう一方の選手名を推測してはならない。
 
@@ -68,7 +73,7 @@ exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined 
 
 選手名は、日本語表記グロッサリにある場合は、入力データと表記が異なる場合も指定の漢字表記を必ず使うこと。グロッサリにない選手でも、入力データ（projected_lineups・match_events・sourced_facts）に日本語表記がある場合はその表記をそのまま使い、漢字をカタカナに変換しないこと。どちらにも日本語表記がない選手はカタカナで記載すること。アルファベット表記は禁止。いずれの場合も姓名の語順は入力データの表記から変えないこと。日本人選手を名・姓の順に並べ替えず、外国籍選手を姓・名の順に入れ替えないこと。英語の人名はカタカナに変換し、姓名の間に中点（・）を入れること。アポストロフィ、van/de などの小辞、複合姓は日本語として自然な読みを優先すること。チーム名・大会名は日本語表記グロッサリまたは試合データ内の日本語名を使うこと。英語表記のまま出力しないこと。
 
-試合結果はデータ内の home_score と away_score が正確な最終スコアである。スコアが高いチームが勝者。この事実を文章の根拠として使うこと。
+この試合はまだ行われていない。結果、勝者、予想スコアを書かないこと。過去の試合は home_score と away_score が最終スコアである。
 
 試合データ: {"match":{"id":"baseline-match","kickoff_at":"2026-01-01T00:00:00.000Z","kickoff_at_jst":"2026-01-01 (木) 09:00 JST","status":"scheduled","venue":"東京","home_score":null,"away_score":null,"competition":{"family":"premiership","id":"competition","name":"Premiership","name_ja":"プレミアシップ","season":"2025-26"},"home_team":{"id":"home","name":"Harlequins","name_ja":"ハーレクインズ","english_name":"Harlequins","short_code":"HAR","country":"England"},"away_team":{"id":"away","name":"Bath","name_ja":"バース","english_name":"Bath Rugby","short_code":"BAT","country":"England"}},"match_phase":null,"recent_form":{"home":[],"away":[]},"h2h_last_5":[],"match_events":[{"type":"try","minute":65,"team_name":"Harlequins","player_name":"選手A"}],"competition_standings":[],"projected_lineups":{"home":[{"name":"選手A","position":"FB","jersey_number":15,"is_starter":true}],"away":[],"confirmed":{"home":true,"away":false}},"injuries":{"home":[],"away":[]},"key_stats":{"home":{"avg_points_for_last_5":25,"avg_points_against_last_5":18,"avg_score_diff_last_5":7,"result_streak":"winning","games_counted":0,"wins":0,"losses":0,"draws":0,"current_streak":null,"win_rate_last_5":0.8},"away":{"avg_points_for_last_5":21,"avg_points_against_last_5":24,"avg_score_diff_last_5":-3,"result_streak":"mixed","games_counted":0,"wins":0,"losses":0,"draws":0,"current_streak":null,"win_rate_last_5":0.4},"match":{"penalty_goal_count":{"home":4,"away":6},"try_count":{"home":3,"away":2},"late_scoring":true}},"score_timeline":null,"derived_stats":null,"team_stats":null,"sourced_facts":[],"japanese_name_glossary":[{"kind":"player","source":"Player A","japanese":"選手A"}]}
 
@@ -82,7 +87,6 @@ exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined 
 
 exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined prompts byte-for-byte > recap_events_only 1`] = `
 "【重要】第1セクション（試合概要）は 250〜350 字で完結させること。
-このセクションは無料公開エリアになる。
 試合の結論（勝敗・スコア・最大のポイント）を簡潔にまとめる。
 
 あなたは国際ラグビーを20年取材してきたジャーナリストです。Number やRugby World誌に寄稿し、ファンが試合を深く理解できる具体的・分析的な日本語文章を書くことを使命としています。試合レビューをマークダウンで作成してください。
@@ -187,7 +191,6 @@ exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined 
 
 exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined prompts byte-for-byte > recap_lineups 1`] = `
 "【重要】第1セクション（試合概要）は 250〜350 字で完結させること。
-このセクションは無料公開エリアになる。
 試合の結論（勝敗・スコア・最大のポイント）を簡潔にまとめる。
 
 あなたは国際ラグビーを20年取材してきたジャーナリストです。Number やRugby World誌に寄稿し、ファンが試合を深く理解できる具体的・分析的な日本語文章を書くことを使命としています。試合レビューをマークダウンで作成してください。
@@ -288,7 +291,6 @@ sourced_facts に含まれないWeb由来の負傷・欠場・統計・発言を
 
 exports[`Japanese narrative prompt A baseline > keeps the pre-experiment joined prompts byte-for-byte > recap_sparse 1`] = `
 "【重要】第1セクション（試合概要）は 250〜350 字で完結させること。
-このセクションは無料公開エリアになる。
 試合の結論（勝敗・スコア・最大のポイント）を簡潔にまとめる。
 
 あなたは国際ラグビーを20年取材してきたジャーナリストです。Number やRugby World誌に寄稿し、ファンが試合を深く理解できる具体的・分析的な日本語文章を書くことを使命としています。試合レビューをマークダウンで作成してください。

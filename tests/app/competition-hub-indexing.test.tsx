@@ -61,6 +61,9 @@ vi.mock("@/lib/db/queries/competitions", async () => {
   };
 });
 
+vi.mock("@/lib/db/queries/match-events", () => ({
+  getScoringEventsForMatches: vi.fn(async () => ({})),
+}));
 vi.mock("@/lib/db/queries/matches", () => ({
   getLastFinishedMatches: matchMocks.getLastFinishedMatches,
   getRecentlyReviewedMatchesForFamily:

@@ -20,7 +20,7 @@ import type {
   TacticalPoint,
 } from "@/lib/llm/types";
 
-export const PROMPT_VERSION = "preview@3.15.3";
+export const PROMPT_VERSION = "preview@3.16.0";
 
 type CorePatternType = "context" | "form" | "numeric";
 
@@ -34,9 +34,8 @@ const DATA_SPARSE_STRATEGIES = [
   "- recent_form の直近5試合スコアから攻撃力・守備力・連勝/連敗ストリークを読み取り本文に反映すること",
   "- competition_standings の現在順位・勝ち点差から、この試合の大会的意味を具体的に述べること",
   "- h2h_last_5 の直近対戦傾向を引用し、今回の試合との比較・見どころを示すこと",
-  "- key_stats の直近平均得点・失点を使い、この試合の予想スコアレンジや拮抗度を推論すること",
   "- key_stats.home/away の win_rate_last_5 を使い「好調（0.8〜）」「低調（0.2以下）」等の表現で状態を描写すること",
-  "- key_stats.home/away の avg_score_diff_last_5 が正なら攻撃優位、負なら守備に課題があると読み取ること",
+  "- 平均得点と平均失点は分けて比べること。得失点差だけから攻撃や守備の優劣を決めないこと",
   "- key_stats.home/away の result_streak が winning/losing の場合は連勝・連敗ストリーク（何連勝/連敗かは recent_form から数える）を明示すること",
   "- 「情報が少ない」「選手不明」等の逃げ表現は一切禁止。手元のデータで書き切ること",
 ] as const;
@@ -75,40 +74,75 @@ function selectNumericAxis(matchId: string): (typeof NUMERIC_AXES)[number] {
   return NUMERIC_AXES[charCodeSum % NUMERIC_AXES.length] ?? NUMERIC_AXES[0];
 }
 
-function buildCoreQuestionBlock(
+function buildSceneBlock(
   assembled: AssembledContentInput,
   matchId: string,
 ): string {
   const pattern = selectCorePattern(assembled);
   const lines = [
-    "## セクション0（必須、200字以内）: # この試合の核心",
-    "この試合の本質的な争点を1文で表す問いを設定し、その根拠を入力にある数値・実績・文脈で示すこと。入力に根拠のない問いを立ててはならない。",
+    "## 最初の節（必須、250字以内）: # この試合の核心",
+    "読者が試合を見るとき、どの場面に目を向ければいいかを一つ決めて書くこと。その場面で誰が何をするかと、なぜそこを見るのかの根拠を、入力にある事実で示す。2〜4文に分け、1文に一つのことだけを書く。",
   ];
 
-  if (pattern === "context") {
+  if (assembled.sourced_facts.length > 0) {
     lines.push(
-      "【大会文脈型で書くこと】プレーオフ進出・降格・Grand Slamなど大会的意味を軸にする",
+      "【場面の選び方】sourced_facts と直近の試合から、次の順で探し、最初に見つかったものを使うこと。",
+      "1. この試合だけの出来事（初出場、復帰、主将や主力の欠場、いつもと違う位置での起用、節目の記録）",
+      "2. 直近の試合で実際に起きたこと（大敗、逆転、特定のプレーからの得点や失点）",
+      "3. 前回の対戦で勝敗を分けたこと",
+      "4. 順位や成績の違い",
+      "選んだ出来事が、試合のどの場面に現れるかまで書く。根拠が足りず場面にできないときは、次の候補に移る。",
     );
-  } else if (assembled.sourced_facts.length > 0) {
-    lines.push(
-      "【核心の材料選択】以下の sourced_facts から、この試合を最も特徴づける出来事を自ら1つ選び、その事実を核心の問いの軸にすること。主将の欠場・初出場・負傷離脱・起用変更・シリーズの決着方式など、試合固有の出来事を優先して判断すること。",
-      "連勝・連敗のような一般的なフォームだけを自動的に核心にせず、選んだ sourced_facts の事実と他の入力データの関係を問いにすること。選んでいない事実を推測で補ってはならない。",
-      "核心候補は後述の【出典付き補強事実 sourced_facts】から選ぶこと。",
-    );
+    if (pattern === "context") {
+      lines.push("大会での意味（何が懸かるか）も、この節で一文だけ書くこと。");
+    }
+  } else if (pattern === "context") {
+    lines.push("大会での意味（何が懸かるか）から場面を決めること。");
   } else if (pattern === "form") {
-    lines.push(
-      "【フォーム型で書くこと】連勝/連敗ストリークや直近の状態変化を軸にする",
-    );
+    lines.push("連勝・連敗や直近の試合の変化から場面を決めること。");
   } else {
-    const axis = selectNumericAxis(matchId);
-    lines.push(
-      `【数値対決型で書くこと】${axis}を軸にする`,
-    );
+    lines.push(`${selectNumericAxis(matchId)}から場面を決めること。`);
   }
 
-  lines.push("このセクションを最初に必ず出力すること。");
+  lines.push("この節を最初に必ず出力すること。");
 
   return lines.join("\n");
+}
+
+const WRITING_BLOCK = [
+  "【書き方】",
+  "- 一段落に、表を見ただけでは分からないことを必ず一つ入れる。先発の一覧、平均得点、順位は同じページの表にあるので、場面の根拠に使うときだけ触れる。",
+  "- 書いた文のチーム名を別のチームに替えても意味が通るなら、その文は削り、この試合の事実に置き換える。",
+  "- 戦い方や狙いは、入力にその根拠があるものだけを書く。根拠が無い場合は、起用や過去の試合で実際に起きたことまでを書く。",
+  "- 過去の試合に触れるときは、いつの、どの大会の試合かを書く。入力から時期が分からない出来事は使わない。",
+  "- 「初」「だけ」「唯一」「最多」は、入力にその言葉か、それを確かめられる全員・全試合の記録があるときだけ使う。「2季ぶり」を「初」と書き換えない。",
+  "- ラグビー用語を使うときは、初めて見る人にも何が起きるか分かる言葉を添える。",
+  "- 最後の段落は、試合が始まってから自分の目で確かめられる場面を一つ示して終える。",
+].join("\n");
+
+const HEAVY_MARGIN = 30;
+
+function buildRecentMatchBlock(assembled: AssembledContentInput): string {
+  const lines = (["home", "away"] as const).flatMap((side) => {
+    const team = assembled.match[`${side}_team`]?.name;
+    if (!team) return [];
+    return assembled.recent_form[side].slice(0, 3).flatMap((match, index) => {
+      if (match.home_score === null || match.away_score === null) return [];
+      const margin = Math.abs(match.home_score - match.away_score);
+      if (index > 0 && margin < HEAVY_MARGIN) return [];
+      const label = index === 0 ? "直前の試合" : `${margin}点差の試合`;
+      return [
+        `- ${team}の${label}: ${match.home_team_name} ${match.home_score}-${match.away_score} ${match.away_team_name}（${match.kickoff_at.slice(0, 10)} UTC）`,
+      ];
+    });
+  });
+
+  return lines.length === 0
+    ? ""
+    : [
+        "【平均だけで済ませない試合】次の試合は、平均得点や平均失点に埋もれさせず、必要な場面で試合名とスコアを出して触れること。",
+        ...lines,
+      ].join("\n");
 }
 
 export function buildGeneratePreviewPrompt(
@@ -130,26 +164,26 @@ export function buildGeneratePreviewPrompt(
     hasSourcedFacts && !hasPlayerReferenceData;
   const structureInstruction = hasPlayerReferenceData
     ? [
-        "構成: セクション0（この試合の核心）に続けて3セクション構成。",
+        "構成: 最初の節（この試合の核心）に続けて3セクション構成。",
         "文字数目安: 1セクション目400-500字、2セクション目600-700字、3セクション目300-400字。全体で1,500字以上を下限とし、下回ってはならない。",
         "各セクションの見出し名はこの試合の特性に応じて自由に設定すること（「両チーム現状」に固定しない）。3セクションのうち1つはキープレイヤー/注目マッチアップを扱うセクションにすること。",
-        "見出し行には内容を要約した具体的なタイトルのみを書くこと。「セクション1」「セクション2」「Section 1」等の連番ラベルや「セクション0」を見出しに含めてはならない。",
+        "見出し行には内容を要約した具体的なタイトルのみを書くこと。「セクション1」「セクション2」「Section 1」等の連番ラベルを見出しに含めてはならない。",
       ].join("\n")
     : isDataSparse
       ? [
-          "構成: セクション0（この試合の核心）に続けて3セクション構成。",
+          "構成: 最初の節（この試合の核心）に続けて3セクション構成。",
           "文字数目安: 1セクション目500-600字、2セクション目400-500字、3セクション目400-500字。全体で1,500字以上を下限とし、下回ってはならない。",
           "各セクションの見出し名はこの試合の特性に応じて自由に設定すること。キープレイヤーセクションは省略すること（ラインアップデータなし）。",
-          "見出し行には内容を要約した具体的なタイトルのみを書くこと。「セクション1」「セクション2」「Section 1」等の連番ラベルや「セクション0」を見出しに含めてはならない。",
+          "見出し行には内容を要約した具体的なタイトルのみを書くこと。「セクション1」「セクション2」「Section 1」等の連番ラベルを見出しに含めてはならない。",
         ].join("\n")
       : [
-          "構成: セクション0（この試合の核心）に続けて3セクション構成。",
+          "構成: 最初の節（この試合の核心）に続けて3セクション構成。",
           "文字数目安: 1セクション目400-500字、2セクション目600-700字、3セクション目300-400字。全体で1,500字以上を下限とし、下回ってはならない。",
           "各セクションの見出し名はこの試合の特性に応じて自由に設定すること。キープレイヤーセクションは省略すること（ラインアップデータなし）。",
-          "見出し行には内容を要約した具体的なタイトルのみを書くこと。「セクション1」「セクション2」「Section 1」等の連番ラベルや「セクション0」を見出しに含めてはならない。",
+          "見出し行には内容を要約した具体的なタイトルのみを書くこと。「セクション1」「セクション2」「Section 1」等の連番ラベルを見出しに含めてはならない。",
         ].join("\n");
   const persona = buildPersona("preview");
-  const coreQuestionBlock = buildCoreQuestionBlock(
+  const sceneBlock = buildSceneBlock(
     assembled,
     assembled.match.id,
   );
@@ -163,7 +197,7 @@ export function buildGeneratePreviewPrompt(
           "数値を伴う統計が入力にない場合は、統計に触れずスコアの流れと戦術描写のみで構成すること。",
         ].join("\n")
       : [
-          "【出典付き補強事実 sourced_facts】以下はallowlist済みの信頼ソースから抽出した事実です。本文の趣旨に沿うものはできるだけ多く反映すること。ただし、個々の事実を無理にこじつけて記述してはならない。",
+          "【出典付き補強事実 sourced_facts】以下はallowlist済みの信頼ソースから抽出した事実です。場面を説明するのに役立つ事実から使うこと。件数を増やすために、つながりの無い事実を並べてはならない。",
           "使う場合は必ず自分の日本語で言い換えること。原文の長い直接引用は禁止。同一ソースから複数引用しないこと。",
           "sourced_facts に含まれないWeb由来の負傷・欠場・統計・発言を推測して書いてはならない。",
           JSON.stringify(assembled.sourced_facts),
@@ -191,7 +225,7 @@ export function buildGeneratePreviewPrompt(
         "- 選手名に言及する場合は、前戦の実績、負傷・復帰、起用変更の意味、対面との関係など、その選手固有の根拠を必ず添えること。根拠を書けない選手には言及しないこと。",
         "- キーポジション（9番、10番、11番・14番・15番、主将、2番など）を優先し、先発選手は「先発」として扱うこと。",
         "- is_starter が false の選手は「ベンチ」「リザーブ」「途中投入候補」として区別し、先発扱いしないこと。",
-        "- 対面ポジションまたは役割が近い選手同士の実名マッチアップを最低1つ描くこと。",
+        "- 向かい合う選手同士を比べるときは、両方の選手に入力の根拠があるときだけ書くこと。",
         "- match_events に存在する選手名も実在名として利用してよい。ただし projected_lineups・match_events に存在しない選手名、役職、引退・移籍などの外部文脈は創作しないこと。",
         "- 片側のチームだけに confirmed なラインアップがある場合、実名への言及は掲載された側だけに限定し、もう一方の選手名を推測してはならない。",
       ].join("\n")
@@ -253,7 +287,8 @@ export function buildGeneratePreviewPrompt(
 
   return [
     persona,
-    coreQuestionBlock,
+    sceneBlock,
+    WRITING_BLOCK,
     prohibitionsBlock,
     KICKOFF_TIMEZONE_INSTRUCTION,
     MATCH_DURATION_INSTRUCTION,
@@ -269,8 +304,9 @@ export function buildGeneratePreviewPrompt(
     "強調記号（**、*、__、_）・コードブロック（```）は禁止。本文中で最も重要な一文だけを Markdown の引用（>）として1回使用し、それ以外の引用は禁止。見出し(#)と箇条書き(-)のみ使用すること。",
     japaneseNameGlossaryBlock,
     nameStyleInstruction,
-    "試合結果はデータ内の home_score と away_score が正確な最終スコアである。スコアが高いチームが勝者。この事実を文章の根拠として使うこと。",
+    "この試合はまだ行われていない。結果、勝者、予想スコアを書かないこと。過去の試合は home_score と away_score が最終スコアである。",
     `試合データ: ${JSON.stringify(sanitizedAssembled)}`,
+    buildRecentMatchBlock(assembled),
     dataSparseBlock,
     standingsBlock,
     sourcedFactsBlock,

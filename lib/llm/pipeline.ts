@@ -12,8 +12,10 @@ import {
 } from "@/lib/content/allowed-entities";
 import {
   hasConfirmedSourcedFactLineup,
+  hasSourcedSelectionFact,
   UNGROUNDED_ENTITY_ISSUE,
 } from "@/lib/content/fabrication-guard";
+import { FACT_MISMATCH_PREFIX } from "@/lib/content/fact-mismatch";
 import { findUnsupportedTeamTotals } from "@/lib/content/team-total-guard";
 import {
   countHeadToHeadMatches,
@@ -25,6 +27,7 @@ import { formatKickoffJst } from "@/lib/format/kickoff";
 import {
   CONTENT_LENGTH_ISSUE,
   getContentLengthRequirement,
+  isShortRecapInput,
   measureContentLength,
 } from "@/lib/llm/content-length";
 import {
@@ -118,7 +121,12 @@ function buildRecentFormRecord(
 }
 
 export type PipelineTrialStageMetric = {
-  name: "extract-facts" | "generate-narrative" | "qa" | "verify-entities" | "comparison-qa";
+  name:
+    | "extract-facts"
+    | "generate-narrative"
+    | "qa"
+    | "verify-entities"
+    | "comparison-qa";
   stage: 2 | 3 | 4;
   modelVersion: string;
   inputTokens: number;
@@ -239,7 +247,10 @@ export async function loadQualityGateInput(
   matchId: string,
   contentType: ContentType,
   language: ContentLanguage,
-): Promise<{ usable: ReturnType<typeof buildUsableContentInput> } | { skipReason: string }> {
+): Promise<
+  | { usable: ReturnType<typeof buildUsableContentInput> }
+  | { skipReason: string }
+> {
   const db = getSupabaseServerClient();
   const { data: match, error } = await db
     .from("matches")
@@ -253,11 +264,21 @@ export async function loadQualityGateInput(
   if (isScheduleOnlyCompetitionFamily(match?.competition?.family)) {
     return { skipReason: "competition_schedule_only" };
   }
-  const assembled = await assembleMatchContentInput(matchId, language, contentType);
-  if (contentType === "recap" && assembled.eventIntegrity?.status === "mismatch") {
+  const assembled = await assembleMatchContentInput(
+    matchId,
+    language,
+    contentType,
+  );
+  if (
+    contentType === "recap" &&
+    assembled.eventIntegrity?.status === "mismatch"
+  ) {
     return { skipReason: "score_mismatch" };
   }
-  if (contentType === "recap" && assembled.eventIntegrity?.reason === "events_unavailable") {
+  if (
+    contentType === "recap" &&
+    assembled.eventIntegrity?.reason === "events_unavailable"
+  ) {
     return { skipReason: "events_unavailable" };
   }
   return { usable: buildUsableContentInput(assembled) };
@@ -277,7 +298,10 @@ export async function runQualityGateForNarrative(input: {
   const { usable, contentType, language } = input;
   const hasEvents = usable.match_events.length > 0;
   const hasLineups = hasConfirmedProjectedLineups(usable.projected_lineups);
-  const hasSourcedFactLineup = hasConfirmedSourcedFactLineup(usable.sourced_facts);
+  const hasSourcedFactLineup =
+    hasConfirmedSourcedFactLineup(usable.sourced_facts) ||
+    (input.verifyEntities !== false &&
+      hasSourcedSelectionFact(usable.sourced_facts));
   const allowedEntities = buildAllowedPersonEntities(usable);
   const knownNonPersonNames = buildKnownNonPersonNames(usable);
   const [entityVerification, qaResponse] = await Promise.all([
@@ -305,8 +329,7 @@ export async function runQualityGateForNarrative(input: {
           away: {
             avg_points_against_last_5:
               usable.key_stats.away.avg_points_against_last_5,
-            avg_points_for_last_5:
-              usable.key_stats.away.avg_points_for_last_5,
+            avg_points_for_last_5: usable.key_stats.away.avg_points_for_last_5,
             record_last_5: buildRecentFormRecord(
               usable.recent_form.away,
               usable.match.away_team?.name ?? "Away",
@@ -316,8 +339,7 @@ export async function runQualityGateForNarrative(input: {
           home: {
             avg_points_against_last_5:
               usable.key_stats.home.avg_points_against_last_5,
-            avg_points_for_last_5:
-              usable.key_stats.home.avg_points_for_last_5,
+            avg_points_for_last_5: usable.key_stats.home.avg_points_for_last_5,
             record_last_5: buildRecentFormRecord(
               usable.recent_form.home,
               usable.match.home_team?.name ?? "Home",
@@ -356,7 +378,9 @@ export async function runQualityGateForNarrative(input: {
     }),
   ]);
   const entityViolations =
-    entityVerification?.result.ungroundedSurfaces ?? input.entityViolationFeedback ?? [];
+    entityVerification?.result.ungroundedSurfaces ??
+    input.entityViolationFeedback ??
+    [];
 
   return {
     entityVerification,
@@ -412,10 +436,22 @@ export async function generateMatchContent(
     .single();
   if (matchError) throw matchError;
   if (isRetiredCompetitionFamily(match?.competition?.family)) {
-    return { status: "skipped", skipReason: "competition_retired", qa: null, matchId, contentType };
+    return {
+      status: "skipped",
+      skipReason: "competition_retired",
+      qa: null,
+      matchId,
+      contentType,
+    };
   }
   if (isScheduleOnlyCompetitionFamily(match?.competition?.family)) {
-    return { status: "skipped", skipReason: "competition_schedule_only", qa: null, matchId, contentType };
+    return {
+      status: "skipped",
+      skipReason: "competition_schedule_only",
+      qa: null,
+      matchId,
+      contentType,
+    };
   }
   if (contentType === "preview" && match?.status === "finished") {
     return {
@@ -431,11 +467,9 @@ export async function generateMatchContent(
     persist ? logPipelineRun(entry) : Promise.resolve();
 
   const stage1StartedAt = Date.now();
-  const assembled = options.frozenInput?.assembled ?? await assembleMatchContentInput(
-    matchId,
-    language,
-    contentType,
-  );
+  const assembled =
+    options.frozenInput?.assembled ??
+    (await assembleMatchContentInput(matchId, language, contentType));
   if (!options.frozenInput) {
     await recordPipelineRun({
       matchId,
@@ -525,47 +559,52 @@ export async function generateMatchContent(
       usage: { inputTokens: 0, outputTokens: 0 },
       attempts: 0,
     };
-  } else try {
-    tactical = await extractTacticalPoints(usable, options.models?.fast);
-  } catch (error) {
+  } else
+    try {
+      tactical = await extractTacticalPoints(usable, options.models?.fast);
+    } catch (error) {
+      await recordPipelineRun({
+        matchId,
+        contentType,
+        stage: 2,
+        inputHash: hashInput(usable),
+        durationMs: Date.now() - stage2StartedAt,
+        status: "failed",
+        errorMessage: error instanceof Error ? error.message : "extract failed",
+      });
+      throw error;
+    }
+
+  const stage2CostUsd = options.frozenInput
+    ? 0
+    : calculateCostUsd({
+        modelVersion: tactical.modelVersion,
+        inputTokens: tactical.usage.inputTokens,
+        outputTokens: tactical.usage.outputTokens,
+      });
+  totalCostUsd += stage2CostUsd;
+  if (!options.frozenInput)
+    trialStageMetrics.push({
+      name: "extract-facts",
+      stage: 2,
+      modelVersion: tactical.modelVersion,
+      inputTokens: tactical.usage.inputTokens,
+      outputTokens: tactical.usage.outputTokens,
+      costUsd: stage2CostUsd,
+      durationMs: Date.now() - stage2StartedAt,
+    });
+
+  if (!options.frozenInput)
     await recordPipelineRun({
       matchId,
       contentType,
       stage: 2,
       inputHash: hashInput(usable),
+      output: tactical.result,
+      costUsd: stage2CostUsd,
       durationMs: Date.now() - stage2StartedAt,
-      status: "failed",
-      errorMessage: error instanceof Error ? error.message : "extract failed",
+      status: "success",
     });
-    throw error;
-  }
-
-  const stage2CostUsd = options.frozenInput ? 0 : calculateCostUsd({
-    modelVersion: tactical.modelVersion,
-    inputTokens: tactical.usage.inputTokens,
-    outputTokens: tactical.usage.outputTokens,
-  });
-  totalCostUsd += stage2CostUsd;
-  if (!options.frozenInput) trialStageMetrics.push({
-    name: "extract-facts",
-    stage: 2,
-    modelVersion: tactical.modelVersion,
-    inputTokens: tactical.usage.inputTokens,
-    outputTokens: tactical.usage.outputTokens,
-    costUsd: stage2CostUsd,
-    durationMs: Date.now() - stage2StartedAt,
-  });
-
-  if (!options.frozenInput) await recordPipelineRun({
-    matchId,
-    contentType,
-    stage: 2,
-    inputHash: hashInput(usable),
-    output: tactical.result,
-    costUsd: stage2CostUsd,
-    durationMs: Date.now() - stage2StartedAt,
-    status: "success",
-  });
 
   let finalQa: QaResult | null = null;
   let finalNarrative = "";
@@ -578,6 +617,13 @@ export async function generateMatchContent(
   let entityViolationFeedback: string[] = [];
   let entityGatePassed = true;
   let qaFeedback: string[] = [];
+  let publishableDraft: {
+    content: string;
+    modelVersion: string;
+    promptVersion: string;
+    prompt: string;
+    qa: QaResult;
+  } | null = null;
   let comparisonQa: QaResult | null = null;
   let comparisonQaCostUsd = 0;
 
@@ -751,7 +797,25 @@ export async function generateMatchContent(
     });
 
     if (qaResponse.result.verdict === "publish") {
-      break;
+      // One more draft when the checker quoted a contradiction. The checker can
+      // be wrong, so this draft is kept in case the next one is worse.
+      if (
+        attempt > 0 ||
+        attempt + 1 >= narrativeAttemptLimit ||
+        !qaResponse.result.issues.some((issue) =>
+          issue.startsWith(FACT_MISMATCH_PREFIX),
+        )
+      ) {
+        break;
+      }
+      publishableDraft = {
+        content: finalNarrative,
+        modelVersion,
+        promptVersion,
+        prompt: narrativePrompt,
+        qa: qaResponse.result,
+      };
+      continue;
     }
 
     if (
@@ -1017,6 +1081,16 @@ export async function generateMatchContent(
     }
   }
 
+  if (publishableDraft && finalQa?.verdict !== "publish") {
+    finalNarrative = publishableDraft.content;
+    modelVersion = publishableDraft.modelVersion;
+    promptVersion = publishableDraft.promptVersion;
+    narrativePrompt = publishableDraft.prompt;
+    finalQa = publishableDraft.qa;
+    entityViolationFeedback = [];
+    entityGatePassed = true;
+  }
+
   if (!finalQa) {
     throw new Error("pipeline failed to produce qa result");
   }
@@ -1142,6 +1216,7 @@ export async function generateMatchContent(
   const contentLengthRequirement = getContentLengthRequirement(
     contentType,
     language,
+    isShortRecapInput(contentType, usable),
   );
   const contentLength = measureContentLength(
     finalNarrative,
@@ -1291,13 +1366,13 @@ export async function generateMatchContent(
             }),
             stageMetrics: trialStageMetrics,
             lengthRevisionAttempts,
-            retries: Math.max(0, narrativeAttempts - 1) + lengthRevisionAttempts,
+            retries:
+              Math.max(0, narrativeAttempts - 1) + lengthRevisionAttempts,
             comparisonQa,
             comparisonQaCostUsd,
             qa: finalQa,
             entityGate: {
-              passed:
-                entityGatePassed && entityViolationFeedback.length === 0,
+              passed: entityGatePassed && entityViolationFeedback.length === 0,
               ungroundedSurfaces: entityViolationFeedback,
             },
             costUsd: trialStageMetrics

@@ -1,4 +1,8 @@
-import type { ContentLanguage, ContentType } from "@/lib/llm/types";
+import type {
+  AssembledContentInput,
+  ContentLanguage,
+  ContentType,
+} from "@/lib/llm/types";
 
 export const CONTENT_LENGTH_ISSUE = "本文が目標字数の下限未満です";
 
@@ -27,11 +31,30 @@ const CONTENT_LENGTH_REQUIREMENTS: Record<
   },
 };
 
+const SHORT_RECAP_MAX_FACTS = 2;
+const SHORT_RECAP_MIN = 700;
+
+// With only the scoring record to work from, a 1,200 floor produced the same
+// "two tries' difference" five times over (2027-01-02 review).
+export function isShortRecapInput(
+  contentType: ContentType,
+  input: Pick<AssembledContentInput, "sourced_facts" | "team_stats">,
+): boolean {
+  return (
+    contentType === "recap" &&
+    input.sourced_facts.length <= SHORT_RECAP_MAX_FACTS &&
+    !input.team_stats
+  );
+}
+
 export function getContentLengthRequirement(
   contentType: ContentType,
   language: ContentLanguage,
+  shortInput = false,
 ): ContentLengthRequirement {
-  return CONTENT_LENGTH_REQUIREMENTS[language][contentType];
+  return shortInput && contentType === "recap" && language === "ja"
+    ? { min: SHORT_RECAP_MIN, unit: "characters" }
+    : CONTENT_LENGTH_REQUIREMENTS[language][contentType];
 }
 
 export function measureContentLength(

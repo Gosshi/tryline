@@ -57,23 +57,19 @@ const assembled: AssembledContentInput = {
 };
 
 describe("buildGeneratePreviewPrompt", () => {
-  it("uses preview prompt version 3.15.3", () => {
-    expect(PROMPT_VERSION).toBe("preview@3.15.3");
+  it("uses preview prompt version 3.16.0", () => {
+    expect(PROMPT_VERSION).toBe("preview@3.16.0");
   });
 
-  it("includes the strengthened persona, core question, and prohibitions", () => {
+  it("includes the persona, one scene to watch, and prohibitions", () => {
     const prompt = buildGeneratePreviewPrompt(assembled, [], []);
 
     expect(prompt).toContain("国際ラグビーを20年取材");
     expect(prompt).toContain("Number やRugby World誌");
     expect(prompt).toContain("# この試合の核心");
-    expect(prompt).toContain("本質的な争点");
-    expect(prompt).toContain("数値・実績・文脈");
-    expect(prompt).toContain("入力に根拠のない問いを立ててはならない");
-    expect(prompt).toContain("【数値対決型で書くこと】");
-    expect(prompt).not.toContain("【フォーム型で書くこと】");
-    expect(prompt).not.toContain("【大会文脈型で書くこと】");
-    expect(prompt).not.toContain("5連勝中のBullsに");
+    expect(prompt).toContain("どの場面に目を向ければいいかを一つ決めて書くこと");
+    expect(prompt).toContain("から場面を決めること");
+    expect(prompt).toContain("【書き方】");
     expect(prompt).toContain("【絶対禁止表現");
     expect(prompt).toContain("入力データに無い統計");
     expect(prompt).toContain("「好調」");
@@ -83,7 +79,7 @@ describe("buildGeneratePreviewPrompt", () => {
     expect(prompt).toContain(MATCH_DURATION_INSTRUCTION);
   });
 
-  it("selects the form core pattern when recent streak data exists", () => {
+  it("picks the scene from form when recent streak data exists", () => {
     const prompt = buildGeneratePreviewPrompt(
       {
         ...assembled,
@@ -99,13 +95,12 @@ describe("buildGeneratePreviewPrompt", () => {
       [],
     );
 
-    expect(prompt).toContain("【フォーム型で書くこと】");
-    expect(prompt).not.toContain("【数値対決型で書くこと】");
-    expect(prompt).not.toContain("【大会文脈型で書くこと】");
-    expect(prompt).not.toContain("5連勝中のBullsに");
+    expect(prompt).toContain("連勝・連敗や直近の試合の変化から場面を決めること。");
+    expect(prompt).not.toContain("の対比から場面を決めること。");
+    expect(prompt).not.toContain("大会での意味（何が懸かるか）から場面を決めること。");
   });
 
-  it("lets sourced facts determine the core question instead of forcing the form pattern", () => {
+  it("picks the scene from sourced facts before form", () => {
     const prompt = buildGeneratePreviewPrompt(
       {
         ...assembled,
@@ -133,23 +128,17 @@ describe("buildGeneratePreviewPrompt", () => {
       [],
     );
 
-    expect(prompt).toContain("【核心の材料選択】");
+    expect(prompt).toContain("【場面の選び方】");
     expect(prompt).toContain("主将シヤ・コリシが負傷欠場");
-    expect(prompt).toContain("この試合を最も特徴づける出来事を自ら1つ選び");
-    expect(prompt).toContain("入力に根拠のない問いを立ててはならない");
-    expect(prompt).toContain(
-      "核心候補は後述の【出典付き補強事実 sourced_facts】から選ぶこと。",
-    );
     const coreQuestionBlock = prompt.split("\n\n【絶対禁止表現")[0] ?? "";
     expect(coreQuestionBlock).not.toContain("主将シヤ・コリシが負傷欠場");
     expect(coreQuestionBlock).not.toContain(
       '"source_domain":"springboks.rugby"',
     );
-    expect(prompt).not.toContain("【フォーム型で書くこと】");
-    expect(prompt).not.toContain("5連勝中のBullsに");
+    expect(prompt).not.toContain("連勝・連敗や直近の試合の変化から場面を決めること。");
   });
 
-  it("selects the competition-context core pattern for playoff matches", () => {
+  it("picks the scene from what is at stake in playoff matches", () => {
     const prompt = buildGeneratePreviewPrompt(
       {
         ...assembled,
@@ -159,10 +148,9 @@ describe("buildGeneratePreviewPrompt", () => {
       [],
     );
 
-    expect(prompt).toContain("【大会文脈型で書くこと】");
-    expect(prompt).not.toContain("【数値対決型で書くこと】");
-    expect(prompt).not.toContain("【フォーム型で書くこと】");
-    expect(prompt).not.toContain("【核心の材料選択】");
+    expect(prompt).toContain("大会での意味（何が懸かるか）から場面を決めること。");
+    expect(prompt).not.toContain("の対比から場面を決めること。");
+    expect(prompt).not.toContain("【場面の選び方】");
   });
 
   it("keeps numeric core pattern prompts to one deterministic axis", () => {
@@ -178,23 +166,23 @@ describe("buildGeneratePreviewPrompt", () => {
     expect(includedAxes).toHaveLength(1);
   });
 
-  it("keeps the three-pattern fallback when sourced facts are absent", () => {
+  it("uses exactly one scene source when sourced facts are absent", () => {
     const prompt = buildGeneratePreviewPrompt(assembled, [], []);
     const fallbackPatterns = [
-      "【大会文脈型で書くこと】",
-      "【フォーム型で書くこと】",
-      "【数値対決型で書くこと】",
+      "大会での意味（何が懸かるか）から場面を決めること。",
+      "連勝・連敗や直近の試合の変化から場面を決めること。",
+      "の対比から場面を決めること。",
     ].filter((pattern) => prompt.includes(pattern));
 
     expect(fallbackPatterns).toHaveLength(1);
-    expect(prompt).not.toContain("【核心の材料選択】");
+    expect(prompt).not.toContain("【場面の選び方】");
   });
 
-  it("instructs the model to use final scores as the winner source", () => {
+  it("limits scores to past matches and bans predictions", () => {
     const prompt = buildGeneratePreviewPrompt(assembled, [], []);
 
-    expect(prompt).toContain("home_score と away_score が正確な最終スコア");
-    expect(prompt).toContain("スコアが高いチームが勝者");
+    expect(prompt).toContain("過去の試合は home_score と away_score が最終スコアである");
+    expect(prompt).toContain("結果、勝者、予想スコアを書かないこと");
     expect(prompt).toContain('"home_score":null');
     expect(prompt).toContain('"away_score":null');
   });
@@ -228,7 +216,7 @@ describe("buildGeneratePreviewPrompt", () => {
     );
 
     expect(prompt).toContain(
-      "本文の趣旨に沿うものはできるだけ多く反映すること",
+      "件数を増やすために、つながりの無い事実を並べてはならない",
     );
     expect(prompt).toContain("【補強事実を軸にしたプレビュー】");
     expect(prompt).toContain("統計比較だけで本文を構成してはならない");
@@ -254,7 +242,7 @@ describe("buildGeneratePreviewPrompt", () => {
     const prompt = buildGeneratePreviewPrompt(assembled, [], []);
 
     expect(prompt).toContain(
-      "構成: セクション0（この試合の核心）に続けて3セクション構成。",
+      "構成: 最初の節（この試合の核心）に続けて3セクション構成。",
     );
     expect(prompt).toContain(
       "文字数目安: 1セクション目500-600字、2セクション目400-500字、3セクション目400-500字。",
@@ -266,7 +254,7 @@ describe("buildGeneratePreviewPrompt", () => {
       "見出し行には内容を要約した具体的なタイトルのみを書くこと。",
     );
     expect(prompt).toContain(
-      "「セクション1」「セクション2」「Section 1」等の連番ラベルや「セクション0」を見出しに含めてはならない。",
+      "「セクション1」「セクション2」「Section 1」等の連番ラベルを見出しに含めてはならない。",
     );
     expect(prompt).not.toContain("1)500-600字 2)400-500字 3)400-500字");
     expect(prompt).not.toContain("両チーム現状と近況(500-600字)");
@@ -278,9 +266,9 @@ describe("buildGeneratePreviewPrompt", () => {
     expect(prompt).toContain("recent_form の直近5試合スコア");
     expect(prompt).toContain("competition_standings の現在順位・勝ち点差");
     expect(prompt).toContain("h2h_last_5 の直近対戦傾向");
-    expect(prompt).toContain("key_stats の直近平均得点・失点");
+    expect(prompt).toContain("平均得点と平均失点は分けて比べること");
     expect(prompt).toContain("key_stats.home/away の win_rate_last_5");
-    expect(prompt).toContain("key_stats.home/away の avg_score_diff_last_5");
+    expect(prompt).toContain("得失点差だけから攻撃や守備の優劣を決めないこと");
     expect(prompt).toContain("key_stats.home/away の result_streak");
     expect(prompt).toContain("逃げ表現は一切禁止");
   });
@@ -323,7 +311,7 @@ describe("buildGeneratePreviewPrompt", () => {
       "3セクションのうち1つはキープレイヤー/注目マッチアップを扱うセクションにすること。",
     );
     expect(prompt).toContain(
-      "連番ラベルや「セクション0」を見出しに含めてはならない",
+      "連番ラベルを見出しに含めてはならない",
     );
     expect(prompt).not.toContain("1)400-500字 2)600-700字 3)300-400字");
   });
@@ -352,7 +340,7 @@ describe("buildGeneratePreviewPrompt", () => {
       "キープレイヤーセクションは省略すること（ラインアップデータなし）。",
     );
     expect(prompt).toContain(
-      "連番ラベルや「セクション0」を見出しに含めてはならない",
+      "連番ラベルを見出しに含めてはならない",
     );
     expect(prompt).not.toContain("1)400-500字 2)600-700字 3)300-400字");
   });
@@ -422,7 +410,8 @@ describe("buildGeneratePreviewPrompt", () => {
     expect(prompt).not.toContain("最低3名");
     expect(prompt).toContain("背番号と実名を連続して並べる羅列");
     expect(prompt).toContain("その選手固有の根拠を必ず添えること");
-    expect(prompt).toContain("実名マッチアップを最低1つ");
+    expect(prompt).toContain("両方の選手に入力の根拠があるときだけ書くこと");
+    expect(prompt).not.toContain("実名マッチアップを最低1つ");
     expect(prompt).toContain("is_starter が false の選手");
     expect(prompt).toContain("先発扱いしないこと");
     expect(prompt).toContain(

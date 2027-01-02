@@ -53,8 +53,8 @@ describe("buildQaContentPrompt", () => {
     expect(stale).not.toContain("## competition_standings grounding");
   });
 
-  it("uses qa prompt version 2.12.0", () => {
-    expect(PROMPT_VERSION).toBe("qa@2.12.0");
+  it("uses qa prompt version 2.13.0", () => {
+    expect(PROMPT_VERSION).toBe("qa@2.13.0");
   });
 
   it("grounds direct head-to-head results and JST kickoff metadata only when present", () => {

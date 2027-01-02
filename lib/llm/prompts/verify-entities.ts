@@ -1,7 +1,7 @@
 import type { AllowedPersonEntity } from "@/lib/content/allowed-entities";
 import type { SourcedFactInput } from "@/lib/llm/types";
 
-export const PROMPT_VERSION = "entity-verification@1.2.0";
+export const PROMPT_VERSION = "entity-verification@1.3.0";
 
 
 export function buildRetryVerifyEntitiesPrompt(options: {
@@ -32,8 +32,10 @@ export function buildVerifyEntitiesPrompt(options: {
     "記事の品質評価・戦術評価・真偽の推測は行わないでください。",
     [
       "ルール:",
+      "- surface には本文の表記を一字も変えずに写す。ローマ字や正式名に直さない。同じ表記は一度だけ返す。",
       "- チーム名・大会名・スタジアム名は対象外。人名だけを抽出する。",
       "- フルネーム、姓のみ、カタカナ表記、英字表記、姓名順の違い、中点や長音の揺れは同一人物として対応付けてよい。",
+      "- 漢字の氏名は、姓が同じでも名が違えば別人とする。対応する人物がいなければ null にする。",
       "- sourced_facts に同一人物が明確に含まれる場合も対応付けてよい。",
       "- sourced_facts で対応付ける場合、matched_entity には sourced_facts 原文中の人物表記をそのまま返す。",
       "- 許可リストまたは sourced_facts に対応しない人物は matched_entity を null にする。",

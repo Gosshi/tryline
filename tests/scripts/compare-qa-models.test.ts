@@ -19,6 +19,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/llm/openai", () => ({
   createTextResponse: mocks.createTextResponse,
 }));
+vi.mock("@/lib/llm/claude-client", () => ({
+  createModelTextResponse: ({
+    fallbackModel: _,
+    ...request
+  }: {
+    fallbackModel: string;
+  }) => mocks.createTextResponse(request),
+}));
 vi.mock("@/lib/llm/stages/assemble", () => ({
   assembleMatchContentInput: mocks.assemble,
   computeScoreTimeline: () => null,
@@ -549,7 +557,7 @@ describe("read-only quality gate input and unchanged generation model routing", 
         { stage: "extract", model: fast ?? MODELS.FAST },
         { stage: "narrative", model: MODELS.NARRATIVE },
         { stage: "entities", model: fast ?? MODELS.FAST },
-        { stage: "qa", model: fast ?? MODELS.FAST },
+        { stage: "qa", model: fast ?? MODELS.QA },
         { stage: "qa", model: "gpt-6-sol" },
       ]);
     },
@@ -566,7 +574,7 @@ describe("read-only quality gate input and unchanged generation model routing", 
     });
     expect(result.entityVerification).toBeNull();
     expect(result.qaResponse.result.verdict).toBe("retry");
-    expect(calls).toEqual([{ stage: "qa", model: MODELS.FAST }]);
+    expect(calls).toEqual([{ stage: "qa", model: MODELS.QA }]);
   });
 });
 

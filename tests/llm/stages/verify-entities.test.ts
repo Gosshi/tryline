@@ -203,7 +203,7 @@ describe("verifyNarrativeEntities", () => {
     });
 
     expect(response.result.ungroundedSurfaces).toEqual(["未確認選手"]);
-    expect(response.promptVersion).toBe("entity-verification@1.2.0");
+    expect(response.promptVersion).toBe("entity-verification@1.3.0");
   });
 
   it("excludes known team and competition names from ungrounded surfaces while keeping mentions", async () => {

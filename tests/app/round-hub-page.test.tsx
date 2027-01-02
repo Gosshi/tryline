@@ -42,6 +42,9 @@ const navigationMock = vi.hoisted(() => ({
 
 vi.mock("@/lib/db/queries/competitions", () => competitionsMock);
 vi.mock("@/lib/db/queries/match-content", () => contentStatusMock);
+vi.mock("@/lib/db/queries/match-events", () => ({
+  getScoringEventsForMatches: vi.fn(async () => ({})),
+}));
 vi.mock("@/lib/db/queries/matches", () => matchesMock);
 vi.mock("next/navigation", () => navigationMock);
 

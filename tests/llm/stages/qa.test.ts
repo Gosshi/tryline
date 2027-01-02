@@ -23,6 +23,10 @@ const openAIMock = vi.hoisted(() => ({
   createTextResponse: vi.fn(),
 }));
 
+vi.mock("@/lib/env", async (original) => ({
+  ...(await original<typeof import("@/lib/env")>()),
+  getServerEnv: () => ({}),
+}));
 vi.mock("@/lib/llm/openai", () => openAIMock);
 
 const matchContext = {

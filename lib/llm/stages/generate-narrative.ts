@@ -1,9 +1,10 @@
+import { createModelTextResponse } from "@/lib/llm/claude-client";
 import {
   getContentLengthRequirement,
+  isShortRecapInput,
   measureContentLength,
 } from "@/lib/llm/content-length";
 import { MODELS } from "@/lib/llm/models";
-import { createTextResponse } from "@/lib/llm/openai";
 import {
   buildGeneratePreviewPrompt,
   PROMPT_VERSION as PREVIEW_PROMPT_VERSION,
@@ -99,7 +100,8 @@ export async function generateNarrative(options: {
       ? buildEnglishNarrativePrompt(options)
       : buildJapaneseNarrativePrompt(options, promptVariant);
 
-  const response = await createTextResponse({
+  const response = await createModelTextResponse({
+    fallbackModel: MODELS.NARRATIVE_FALLBACK,
     model: options.model ?? MODELS.NARRATIVE,
     input: prompt,
   });
@@ -134,6 +136,7 @@ export async function reviseNarrativeLength(options: {
   const requirement = getContentLengthRequirement(
     options.contentType,
     language,
+    isShortRecapInput(options.contentType, options.assembled),
   );
   const currentLength = measureContentLength(
     options.currentContent,
@@ -152,7 +155,8 @@ export async function reviseNarrativeLength(options: {
           currentLength,
         );
 
-  const response = await createTextResponse({
+  const response = await createModelTextResponse({
+    fallbackModel: MODELS.NARRATIVE_FALLBACK,
     model: options.model ?? MODELS.NARRATIVE,
     input: prompt,
   });
@@ -209,14 +213,9 @@ export function buildJapaneseNarrativePrompt(
         );
   const firstSectionInstruction =
     options.contentType === "preview"
-      ? [
-          "【重要】第1セクション（見どころ要約）は 250〜350 字で完結させること。",
-          "このセクションは無料公開エリアになる。",
-          "試合の見どころ、両チームの状態、最大の注目点を簡潔にまとめる。",
-        ].join("\n")
+      ? ""
       : [
           "【重要】第1セクション（試合概要）は 250〜350 字で完結させること。",
-          "このセクションは無料公開エリアになる。",
           "試合の結論（勝敗・スコア・最大のポイント）を簡潔にまとめる。",
         ].join("\n");
 
