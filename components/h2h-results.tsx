@@ -1,16 +1,11 @@
 import Link from "next/link";
 
-import { KitBadge } from "@/components/kit-badge";
+import { ScoreDuel } from "@/components/score-duel";
 import { SpoilerScore } from "@/components/spoiler-score";
-import { getTeamFlagSvg } from "@/lib/format/team-identity";
-import {
-  getTeamBadgeText,
-  resolveMatchKits,
-  type ResolvedTeamKit,
-} from "@/lib/format/team-kit";
+import { TeamIcon } from "@/components/team-icon";
+import { resolveMatchKits } from "@/lib/format/team-kit";
 
 import type { HeadToHeadTeam } from "@/lib/db/queries/matches";
-import type { CSSProperties } from "react";
 
 export type HeadToHeadResult = {
   /** YYYY-MM-DD */
@@ -63,29 +58,6 @@ export function HeadToHeadTally({
   );
 }
 
-function TeamIcon({
-  kit,
-  team,
-}: {
-  kit: ResolvedTeamKit;
-  team: HeadToHeadTeam;
-}) {
-  const flag = getTeamFlagSvg(team.slug);
-
-  return flag ? (
-    <svg
-      aria-hidden
-      className="h-[22px] w-[33px] shrink-0 outline outline-1 outline-[var(--color-ink)]"
-      dangerouslySetInnerHTML={{ __html: flag }}
-      viewBox="0 0 3 2"
-    />
-  ) : (
-    <svg aria-hidden className="h-8 w-8 shrink-0" viewBox="0 0 32 33">
-      <KitBadge kit={kit} text={getTeamBadgeText(team.slug, team.shortCode)} />
-    </svg>
-  );
-}
-
 function ResultRow({
   kits,
   largestMargin,
@@ -97,21 +69,6 @@ function ResultRow({
   largestMargin: number;
   result: HeadToHeadResult;
 }) {
-  const { scoreA, scoreB } = result;
-  const margin = Math.abs(scoreA - scoreB);
-  const winner = scoreA > scoreB ? "A" : scoreB > scoreA ? "B" : null;
-  const bar = (
-    <>
-      <span
-        className={`tl-h2h-bar ${winner === "B" && kits.dashAwayLine ? "tl-h2h-bar-striped" : ""}`}
-      />
-      <span className="whitespace-nowrap text-[13px] font-bold">
-        {margin}点差
-      </span>
-    </>
-  );
-  const scoreClass = (lost: boolean) =>
-    `font-number text-[26px] font-bold leading-none tabular-nums sm:text-[32px] ${lost ? "text-[#73767d]" : ""}`;
   const content = (
     <>
       <span className="flex justify-between gap-3 text-[13px] leading-6 text-[var(--color-ink-muted)]">
@@ -128,39 +85,14 @@ function ResultRow({
           </span>
         )}
       </span>
-      <span className="tl-h2h-guarded mt-0.5 block">
-        <SpoilerScore className="min-h-11" location="head_to_head">
-          <span className="sr-only">
-            {`${teamA.name} ${scoreA} - ${scoreB} ${teamB.name}`}
-          </span>
-          <span
-            aria-hidden
-            className="tl-h2h-duel"
-            style={
-              {
-                "--bar-color":
-                  winner === "B" ? kits.away.lineColor : kits.home.lineColor,
-                "--margin-share": margin / largestMargin,
-              } as CSSProperties
-            }
-          >
-            <span className={`text-right ${scoreClass(winner === "B")}`}>
-              {scoreA}
-            </span>
-            {winner ? (
-              <span className="tl-h2h-axis">
-                <span className="tl-h2h-side">{winner === "A" && bar}</span>
-                <span className="tl-h2h-side">{winner === "B" && bar}</span>
-              </span>
-            ) : (
-              <span className="text-center text-[13px] font-bold">
-                引き分け
-              </span>
-            )}
-            <span className={scoreClass(winner === "A")}>{scoreB}</span>
-          </span>
-        </SpoilerScore>
-      </span>
+      <ScoreDuel
+        kits={kits}
+        largestMargin={largestMargin}
+        scoreA={result.scoreA}
+        scoreB={result.scoreB}
+        teamA={teamA.name}
+        teamB={teamB.name}
+      />
     </>
   );
   const rowClass = "block border-b border-[var(--color-rule)] pb-2.5 pt-2";

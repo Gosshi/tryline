@@ -312,3 +312,8 @@ export function resolveMatchKits(
     ),
   };
 }
+
+/** 相手を決めずに 1 チームだけを見せるときの色。 */
+export function resolveTeamKit(slug: string): ResolvedTeamKit {
+  return resolveKit(getTeamKitOrNull(slug) ?? UNKNOWN_KIT);
+}

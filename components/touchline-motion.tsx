@@ -107,7 +107,7 @@ export function TouchlineMotion({
 }: {
   children: ReactNode;
   className?: string;
-  page: "calendar" | "h2h" | "home" | "match" | "round" | "season";
+  page: "calendar" | "h2h" | "home" | "match" | "round" | "season" | "team";
 }) {
   const ref = useRef<HTMLElement>(null);
   const seen = useRef(new WeakSet<Element>());

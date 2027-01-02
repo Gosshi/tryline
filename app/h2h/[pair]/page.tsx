@@ -9,6 +9,7 @@ import {
   type HeadToHeadResult,
 } from "@/components/h2h-results";
 import { KickoffCountdown } from "@/components/kickoff-countdown";
+import { NextMatchBroadcasts } from "@/components/next-match-broadcasts";
 import { PitchFigure } from "@/components/pitch-figure";
 import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
 import { SpoilerScore } from "@/components/spoiler-score";
@@ -27,10 +28,6 @@ import {
   summarizeHeadToHeadRecord,
 } from "@/lib/db/queries/matches";
 import {
-  formatBroadcastVerifiedDate,
-  getBroadcastKindLabel,
-} from "@/lib/format/broadcast";
-import {
   formatCompetitionName,
   formatCompetitionTitle,
   getCompetitionDisplayName,
@@ -40,7 +37,9 @@ import {
   formatKickoffJst,
   formatKickoffJstDate,
   formatKickoffPoster,
+  getCountdownLabel,
 } from "@/lib/format/kickoff";
+import { measureTitle } from "@/lib/format/title-units";
 import { formatVenueJa } from "@/lib/format/venue-ja";
 import { SITE_URL } from "@/lib/site";
 
@@ -378,7 +377,10 @@ export default async function HeadToHeadPage({ params }: HeadToHeadPageProps) {
                 )}
             </div>
 
-            <NextMatchBroadcasts broadcasts={nextMatchBroadcasts} />
+            <NextMatchBroadcasts
+              broadcasts={nextMatchBroadcasts}
+              title="視聴方法"
+            />
 
             <section className="mt-9 border-t-[3px] border-[var(--color-ink)] pt-3.5 [border-top-style:double]">
               <h2 className="font-heading text-2xl font-extrabold">
@@ -468,14 +470,6 @@ const FOCUS_CLASS =
   "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]";
 const ACTION_CLASS = `inline-flex min-h-11 items-center rounded-full border border-[var(--color-ink)] px-4 py-2 text-sm font-bold transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] ${FOCUS_CLASS}`;
 
-/** 見出しの 1 行の幅を全角の文字数で見積もる。 */
-function measureTitle(text: string): number {
-  return [...text].reduce(
-    (sum, character) => sum + (/[\x20-\x7e]/.test(character) ? 0.62 : 1),
-    0,
-  );
-}
-
 function hasResult(match: HeadToHeadMatch): boolean {
   return (
     match.status === "finished" &&
@@ -537,14 +531,6 @@ function getStatusLabel(match: HeadToHeadMatch, now: number): string {
     default:
       return Date.parse(match.kickoffAt) >= now ? "試合前" : "結果待ち";
   }
-}
-
-function getCountdownLabel(kickoffAt: string, now: number): string {
-  const day = (value: number) =>
-    Math.floor((value + 9 * 3_600_000) / 86_400_000);
-  const days = day(Date.parse(kickoffAt)) - day(now);
-
-  return days <= 0 ? "今日" : days === 1 ? "明日" : `あと${days}日`;
 }
 
 function NextMatchBand({
@@ -615,53 +601,6 @@ function LatestResultBand({ result }: { result: HeadToHeadResult }) {
         </p>
       </SpoilerScore>
     </div>
-  );
-}
-
-function NextMatchBroadcasts({ broadcasts }: { broadcasts: MatchBroadcast[] }) {
-  if (broadcasts.length === 0) return null;
-  const verifiedDate = formatBroadcastVerifiedDate(broadcasts);
-
-  return (
-    <section
-      aria-label="次の対戦の視聴方法"
-      className="mt-3 border border-[var(--color-rule)] bg-card px-4 py-3 text-sm"
-    >
-      <p className="font-bold">
-        視聴方法
-        {verifiedDate && (
-          <span className="ml-3 text-xs font-normal text-[var(--color-ink-muted)]">
-            確認日: {verifiedDate}
-          </span>
-        )}
-      </p>
-      <ul aria-label="放送・配信" className="flex flex-wrap gap-x-5">
-        {broadcasts.map((broadcast) => (
-          <li
-            className="flex items-center gap-2"
-            key={`${broadcast.kind}:${broadcast.serviceName}`}
-          >
-            <span className="text-xs text-[var(--color-ink-muted)]">
-              {getBroadcastKindLabel(broadcast.kind)}
-            </span>
-            {broadcast.url ? (
-              <a
-                className={`inline-flex min-h-11 items-center gap-1 font-bold text-[var(--color-accent)] hover:underline ${FOCUS_CLASS}`}
-                href={broadcast.url}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                {broadcast.serviceName} <span aria-hidden="true">↗</span>
-              </a>
-            ) : (
-              <span className="inline-flex min-h-11 items-center font-bold">
-                {broadcast.serviceName}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
