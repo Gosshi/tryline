@@ -181,11 +181,12 @@ describe("GET /api/v1/calendar", () => {
   });
 
   it("writes the headline from the scoring events", async () => {
-    const event = (
-      type: string,
-      teamId: string,
-      minute: number,
-    ) => ({ minute, playerName: "", teamId, type });
+    const event = (type: string, teamId: string, minute: number) => ({
+      minute,
+      playerName: "",
+      teamId,
+      type,
+    });
     eventsMock.getScoringEventsForMatches.mockResolvedValue({
       "match-1": [
         event("try", "away-id", 5),
@@ -220,9 +221,7 @@ describe("GET /api/v1/calendar", () => {
     const { GET } = await import("@/app/api/v1/calendar/route");
     const response = await GET(new Request("http://localhost/api/v1/calendar"));
 
-    expect(
-      (await response.json()).data.matches[0].result_headline,
-    ).toBeNull();
+    expect((await response.json()).data.matches[0].result_headline).toBeNull();
     expect(eventsMock.getScoringEventsForMatches).toHaveBeenCalledWith([]);
   });
 
@@ -352,5 +351,34 @@ describe("GET /api/v1/calendar", () => {
       success: false,
     });
     expect(matchesMock.getMatchesInRange).not.toHaveBeenCalled();
+  });
+
+  it("uses the short club name when the full name does not fit the app poster", async () => {
+    matchesMock.getMatchesInRange.mockResolvedValue([
+      {
+        ...match,
+        awayTeam: {
+          ...match.awayTeam,
+          name: "ニュージーランド",
+          slug: "new-zealand",
+        },
+        homeTeam: {
+          ...match.homeTeam,
+          flagCode: null,
+          name: "栃木ホンダヒート",
+          slug: "honda-heat",
+        },
+      },
+    ]);
+    const { GET } = await import("@/app/api/v1/calendar/route");
+    const response = await GET(
+      new Request(
+        "https://x.test/api/v1/calendar?from=2026-07-13&to=2026-07-19",
+      ),
+    );
+    const { matches } = (await response.json()).data;
+
+    expect(matches[0].home_team.poster_name).toBe("栃木H");
+    expect(matches[0].away_team.poster_name).toBe("ニュージーランド");
   });
 });
