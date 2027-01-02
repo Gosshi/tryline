@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { PlayerAvatar } from "@/components/player-avatar";
 import {
   getPositionGroup,
   POSITION_GROUP_LABEL,
@@ -9,59 +8,71 @@ import {
 import type { TeamPlayerItem } from "@/lib/db/queries/players";
 import type { PositionGroup } from "@/lib/utils/rugby-positions";
 
-type TeamPlayersSectionProps = {
-  players: TeamPlayerItem[];
-};
-
 const GROUP_ORDER: PositionGroup[] = ["fw", "bk", "unknown"];
+const VISIBLE_PLAYERS = 8;
 
-export function TeamPlayersSection({ players }: TeamPlayersSectionProps) {
+function PlayerList({ players }: { players: TeamPlayerItem[] }) {
+  return (
+    <ul className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
+      {players.map((player) => (
+        <li className="min-w-0" key={player.slug}>
+          <Link
+            className="block h-full min-h-11 break-words border-b border-[var(--color-rule)] py-2.5 text-sm transition-colors hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+            href={`/players/${player.slug}`}
+          >
+            <span className="block">{player.name}</span>
+            {player.position && (
+              <span className="block text-xs text-[var(--color-ink-muted)]">
+                {player.position}
+              </span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TeamPlayersSection({ players }: { players: TeamPlayerItem[] }) {
   if (players.length === 0) {
     return (
-      <p className="rounded-xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
+      <p className="text-sm text-[var(--color-ink-muted)]">
         選手データがありません
       </p>
     );
   }
 
-  const grouped = GROUP_ORDER.map((group) => ({
+  const groups = GROUP_ORDER.map((group) => ({
     group,
-    label: POSITION_GROUP_LABEL[group],
     players: players.filter(
       (player) => getPositionGroup(player.position) === group,
     ),
-  })).filter(({ players }) => players.length > 0);
+  })).filter((entry) => entry.players.length > 0);
 
   return (
-    <div className="space-y-6">
-      {grouped.map(({ group, label, players: groupPlayers }) => (
-        <div key={group}>
-          <h3 className="mb-3 text-xs font-extrabold uppercase tracking-[0.18em] text-[var(--color-ink-muted)]">
-            {label}
-          </h3>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-            {groupPlayers.map((player) => (
-              <Link
-                className="flex min-w-0 items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                href={`/players/${player.slug}`}
-                key={player.slug}
-              >
-                <PlayerAvatar position={player.position} size={32} />
-                <span className="min-w-0">
-                  <span className="block truncate font-medium text-[var(--color-ink)]">
-                    {player.name}
-                  </span>
-                  {player.position && (
-                    <span className="block truncate text-xs text-[var(--color-ink-muted)]">
-                      {player.position}
-                    </span>
-                  )}
-                </span>
-              </Link>
-            ))}
+    <div className="space-y-5">
+      {groups.map(({ group, players: groupPlayers }) => {
+        const hidden = groupPlayers.slice(VISIBLE_PLAYERS);
+
+        return (
+          <div key={group}>
+            {groups.length > 1 && (
+              <h3 className="text-sm font-bold">
+                {POSITION_GROUP_LABEL[group]}
+              </h3>
+            )}
+            <PlayerList players={groupPlayers.slice(0, VISIBLE_PLAYERS)} />
+            {hidden.length > 0 && (
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center py-3 text-sm font-bold text-[var(--color-accent)]">
+                  残り {hidden.length} 人を表示
+                </summary>
+                <PlayerList players={hidden} />
+              </details>
+            )}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

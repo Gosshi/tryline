@@ -113,3 +113,12 @@ export function formatKickoffPoster(
     time: `${parts.hour}:${parts.minute}`,
   };
 }
+
+/** 日本時間の日付で数えた残り日数。 */
+export function getCountdownLabel(kickoffAt: string, now: number): string {
+  const day = (value: number) =>
+    Math.floor((value + 9 * 3_600_000) / 86_400_000);
+  const days = day(Date.parse(kickoffAt)) - day(now);
+
+  return days <= 0 ? "今日" : days === 1 ? "明日" : `あと${days}日`;
+}

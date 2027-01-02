@@ -6,6 +6,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import TeamPage, { generateMetadata } from "@/app/teams/[slug]/page";
+import { writeSpoilerGuard } from "@/lib/spoiler-guard";
 
 const teamMocks = vi.hoisted(() => ({
   getTeamPageDataBySlug: vi.fn(),
@@ -198,30 +199,26 @@ describe("TeamPage", () => {
       "href",
       "/",
     );
-    expect(
-      screen.getByLabelText("パンくずリスト"),
-    ).toHaveTextContent("バース");
+    expect(screen.getByLabelText("パンくずリスト")).toHaveTextContent("バース");
     expect(
       screen.getByRole("heading", { level: 1, name: "バース" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "バースを追う" })).toBeInTheDocument();
-    expect(screen.getByText("ENG")).toBeInTheDocument();
-    const upcomingHeading = screen.getByText("次戦");
-    const recentHeading = screen.getByText("直近の試合");
+    expect(
+      screen.getByRole("button", { name: "バースを追う" }),
+    ).toBeInTheDocument();
+    const upcomingHeading = screen.getByText("対 セール・シャークス");
+    const recentHeading = screen.getByText("最近の結果");
     expect(upcomingHeading.compareDocumentPosition(recentHeading)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(screen.getByText("チームスタッツ")).toBeInTheDocument();
+    expect(screen.getByText("チームの数字")).toBeInTheDocument();
     expect(screen.getByText("Finn Russell")).toBeInTheDocument();
     expect(screen.getByText("Ben Spencer")).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("link", { name: /Bath/ }).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByText("バース 24 - 17 レンスター")).toBeInTheDocument();
     expect(screen.getByText("J SPORTSオンデマンド")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /J SPORTSオンデマンド/ })).toHaveAttribute(
-      "target",
-      "_blank",
-    );
+    expect(
+      screen.getByRole("link", { name: /J SPORTSオンデマンド/ }),
+    ).toHaveAttribute("target", "_blank");
     expect(container.querySelector("a a")).toBeNull();
     expect(screen.getByRole("link", { name: "iPhone・Mac" })).toHaveAttribute(
       "href",
@@ -233,16 +230,19 @@ describe("TeamPage", () => {
     "2026-09-01T00:00:00.000Z",
     "2026-12-31T00:00:00.000Z",
     "2027-06-01T00:00:00.000Z",
-  ])("keeps the upcoming fixture stable after simulated host time %s", async (hostTime) => {
-    // beforeEach always restores the fixture-derived clock before rendering.
-    vi.setSystemTime(new Date(hostTime));
-    vi.setSystemTime(TEAM_PAGE_FIXTURE_NOW);
+  ])(
+    "keeps the upcoming fixture stable after simulated host time %s",
+    async (hostTime) => {
+      // beforeEach always restores the fixture-derived clock before rendering.
+      vi.setSystemTime(new Date(hostTime));
+      vi.setSystemTime(TEAM_PAGE_FIXTURE_NOW);
 
-    render(await TeamPage({ params: Promise.resolve({ slug: "bath" }) }));
+      render(await TeamPage({ params: Promise.resolve({ slug: "bath" }) }));
 
-    expect(screen.getByText("次戦")).toBeInTheDocument();
-    expect(screen.getByText("直近の試合")).toBeInTheDocument();
-  });
+      expect(screen.getByText("対 セール・シャークス")).toBeInTheDocument();
+      expect(screen.getByText("最近の結果")).toBeInTheDocument();
+    },
+  );
 
   it("falls back to the English team name and hides empty upcoming matches", async () => {
     authMocks.getUser.mockResolvedValue({ id: "user-1" });
@@ -254,7 +254,7 @@ describe("TeamPage", () => {
         name: "Bath",
         nameJa: null,
         shortCode: "BAT",
-        slug: "bath",
+        slug: "unlisted-club",
       },
       upcomingMatches: [],
     });
@@ -265,9 +265,77 @@ describe("TeamPage", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Bath" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Bathを追う" })).toBeInTheDocument();
-    expect(screen.queryByText("次戦")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Bathを追う" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("次の試合の日程は、まだ入っていません。"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("iPhone・Mac")).not.toBeInTheDocument();
+  });
+
+  async function renderFixtures(services: string[][]) {
+    const data = await teamMocks.getTeamPageDataBySlug();
+    teamMocks.getTeamPageDataBySlug.mockResolvedValue({
+      ...data,
+      upcomingMatches: services.map((_, index) => ({
+        ...data.upcomingMatches[0],
+        id: `next-${index}`,
+        kickoffAt: `2026-10-${String(index + 10)}T14:00:00.000Z`,
+      })),
+    });
+    broadcastMocks.getMatchBroadcastsForMatches.mockResolvedValue(
+      new Map(
+        services.map((names, index) => [
+          `next-${index}`,
+          names.map((serviceName, displayOrder) => ({
+            displayOrder,
+            kind: "streaming",
+            scope: "match",
+            serviceName,
+            sourceUrl: null,
+            url: "https://example.com/watch",
+            verifiedAt: "2026-07-20T00:00:00.000Z",
+          })),
+        ]),
+      ),
+    );
+    render(await TeamPage({ params: Promise.resolve({ slug: "bath" }) }));
+  }
+
+  it("links viewing options only for the next match and sums up shared broadcasters", async () => {
+    await renderFixtures(Array.from({ length: 7 }, () => ["DAZN", "WOWOW"]));
+    expect(screen.getAllByRole("link", { name: /DAZN/ })).toHaveLength(1);
+    expect(
+      screen.getByText("放送・配信はどの試合も DAZN・WOWOW です。"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("残り 2 試合を表示")).toBeInTheDocument();
+  });
+
+  it("names the broadcasters per match when they differ", async () => {
+    await renderFixtures([["DAZN"], ["DAZN"], ["WOWOW"]]);
+    expect(screen.queryByText(/放送・配信は/)).not.toBeInTheDocument();
+    expect(screen.getByText("WOWOW")).toBeInTheDocument();
+  });
+
+  it("hides results and the recent record when scores are hidden", async () => {
+    writeSpoilerGuard(true);
+    try {
+      render(await TeamPage({ params: Promise.resolve({ slug: "bath" }) }));
+      expect(
+        screen
+          .getByText("バース 24 - 17 レンスター")
+          .closest("[data-spoiler-value]"),
+      ).not.toBeNull();
+      expect(
+        screen.getByText("7点差").closest("[data-spoiler-value]"),
+      ).not.toBeNull();
+      expect(
+        screen.getAllByRole("button", { name: "タップして結果を見る" }).length,
+      ).toBe(2);
+    } finally {
+      writeSpoilerGuard(false);
+    }
   });
 
   it("returns team metadata", async () => {
@@ -277,7 +345,8 @@ describe("TeamPage", () => {
       alternates: {
         canonical: "https://www.trylinerugby.com/teams/bath",
       },
-      description: "バースの次戦・直近の試合結果・日程を掲載。日本語レビューも。",
+      description:
+        "バースの次戦・直近の試合結果・日程を掲載。日本語レビューも。",
       title: "バース 次戦・日程・結果",
     });
   });
