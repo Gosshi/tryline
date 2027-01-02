@@ -22,7 +22,6 @@ vi.mock("@/lib/auth/client", () => authMock);
 
 const competitionsMock = vi.hoisted(() => ({
   getCompetitionBySlug: vi.fn(),
-  listSeasonsByFamily: vi.fn(),
 }));
 
 const contentStatusMock = vi.hoisted(() => ({
@@ -31,9 +30,8 @@ const contentStatusMock = vi.hoisted(() => ({
 
 const matchesMock = vi.hoisted(() => ({
   getRoundMatches: vi.fn(),
-  listRoundHubParams: vi.fn(),
+  listMatchesForCompetition: vi.fn(),
   listPrerenderRoundHubParams: vi.fn(),
-  listRoundsForCompetition: vi.fn(),
 }));
 
 const navigationMock = vi.hoisted(() => ({
@@ -73,7 +71,7 @@ describe("round hub page", () => {
 
   afterEach(cleanup);
 
-  it("hides scores without removing the server-rendered match link or preview/recap labels", async () => {
+  it("hides scores without removing the server-rendered match link", async () => {
     writeSpoilerGuard(true);
     authMock.getClientUserState.mockResolvedValue({
       favoriteTeamSlugs: [],
@@ -86,11 +84,9 @@ describe("round hub page", () => {
       name: "Pacific Nations Cup",
       season: "2026",
     });
-    competitionsMock.listSeasonsByFamily.mockResolvedValue([
-      { season: "2026" },
+    matchesMock.listMatchesForCompetition.mockResolvedValue([
+      { ...match, round: 101 },
     ]);
-    matchesMock.getRoundMatches.mockResolvedValue([{ ...match, round: 101 }]);
-    matchesMock.listRoundsForCompetition.mockResolvedValue([101, 102]);
     contentStatusMock.getContentStatusForMatches.mockResolvedValue({
       "match-1": { hasPreview: true, hasRecap: true },
     });
@@ -107,14 +103,12 @@ describe("round hub page", () => {
     });
     expect(screen.getByRole("heading", { name: "準決勝" })).toBeInTheDocument();
     expect(container.querySelector("header")?.textContent).not.toContain("101");
-    expect(screen.getAllByText("24–21")[0]).not.toBeVisible();
+    expect(screen.getByText("アイルランド 3点差で勝利")).not.toBeVisible();
     expect(container.querySelector('a[href="/matches/match-1"]')).toBeTruthy();
-    expect(screen.getByText("プレビューあり")).toBeInTheDocument();
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: "タップして結果を見る" }),
-      { key: "Enter" },
+    fireEvent.click(
+      screen.getByRole("button", { name: /結果/ }),
     );
-    expect(screen.getByText("24–21")).toBeInTheDocument();
+    expect(screen.getByText("24")).toBeVisible();
   });
 
   it("generates static params from numeric round hubs", async () => {
@@ -133,11 +127,11 @@ describe("round hub page", () => {
       name: "Six Nations",
       season: "2025",
     });
-    competitionsMock.listSeasonsByFamily.mockResolvedValue([
-      { season: "2025" },
+    matchesMock.listMatchesForCompetition.mockResolvedValue([
+      { ...match, id: "match-0", round: 2 },
+      match,
+      { ...match, id: "match-2", round: 4 },
     ]);
-    matchesMock.getRoundMatches.mockResolvedValue([match]);
-    matchesMock.listRoundsForCompetition.mockResolvedValue([1, 2, 3, 4, 5]);
     contentStatusMock.getContentStatusForMatches.mockResolvedValue({
       "match-1": { hasPreview: true, hasRecap: true },
     });
@@ -158,16 +152,62 @@ describe("round hub page", () => {
     ).toBeInTheDocument();
     expect(container.querySelector('a[href="/matches/match-1"]')).toBeTruthy();
     expect(screen.getByText("シックスネイションズ 2025")).toBeInTheDocument();
-    expect(screen.getByText("23:15 JST")).toBeInTheDocument();
-    expect(screen.getByText("Ireland")).toBeInTheDocument();
-    expect(screen.getByText("France")).toBeInTheDocument();
-    expect(screen.getByText("24–21")).toBeInTheDocument();
-    expect(screen.getByText("プレビューあり")).toBeInTheDocument();
-    expect(screen.getByText("レビューあり")).toBeInTheDocument();
-    expect(screen.getByText("解説1本")).toBeInTheDocument();
+    expect(screen.getByText("アイルランド 3点差で勝利")).toBeInTheDocument();
+    expect(screen.getByText("2月15日")).toBeInTheDocument();
+
+    const current = container.querySelector('a[aria-current="page"]');
+    expect(current).toHaveAttribute("href", "/c/six-nations/2025/round/3");
+    expect(current?.parentElement?.querySelectorAll("a")).toHaveLength(3);
+    // 終わった節の次を「次は」と書かず、終わった大会の予定は登録させない。
+    expect(screen.queryByText(/^次は/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("カレンダーに追加"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "第4節のページ" }),
+    ).toHaveAttribute("href", "/c/six-nations/2025/round/4");
     expect(container.textContent?.includes('"@type":"BreadcrumbList"')).toBe(
       true,
     );
+  });
+
+  it("shows the next round and the calendar button while matches remain", async () => {
+    competitionsMock.getCompetitionBySlug.mockResolvedValue({
+      family: "six-nations",
+      name: "Six Nations",
+      season: "2099",
+    });
+    matchesMock.listMatchesForCompetition.mockResolvedValue([
+      match,
+      {
+        ...match,
+        awayScore: null,
+        homeScore: null,
+        id: "next-match",
+        kickoffAt: "2099-02-22T14:15:00.000Z",
+        round: 4,
+        status: "scheduled",
+      },
+    ]);
+    contentStatusMock.getContentStatusForMatches.mockResolvedValue({});
+
+    const { container } = render(
+      await RoundHubPage({
+        params: Promise.resolve({
+          competition: "six-nations",
+          round: "3",
+          season: "2099",
+        }),
+      }),
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "次は第4節" }),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('a[href="/matches/next-match"]'),
+    ).toHaveAttribute("data-match-layout", "strip");
+    expect(screen.getByText("カレンダーに追加")).toBeInTheDocument();
   });
 
   it("returns canonical metadata for the path URL", async () => {
@@ -214,11 +254,7 @@ describe("round hub page", () => {
       name: "Six Nations",
       season: "2025",
     });
-    matchesMock.getRoundMatches.mockResolvedValue([]);
-    matchesMock.listRoundsForCompetition.mockResolvedValue([1, 2, 3]);
-    competitionsMock.listSeasonsByFamily.mockResolvedValue([
-      { season: "2025" },
-    ]);
+    matchesMock.listMatchesForCompetition.mockResolvedValue([match]);
 
     await expect(
       RoundHubPage({

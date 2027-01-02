@@ -1,36 +1,38 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { HomepageSpoilerScore } from "@/components/home-user-state";
-import { StatusBadge } from "@/components/status-badge";
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { DayHeading } from "@/components/day-heading";
+import { FixtureDays } from "@/components/fixture-days";
+import { MatchBand } from "@/components/match-band";
+import { RoundStrip } from "@/components/round-strip";
+import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
 import { TouchlineMotion } from "@/components/touchline-motion";
 import { UserStateProvider } from "@/components/user-state-provider";
-import {
-  getCompetitionBySlug,
-  listSeasonsByFamily,
-} from "@/lib/db/queries/competitions";
+import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
+import { getCompetitionBySlug } from "@/lib/db/queries/competitions";
 import { getContentStatusForMatches } from "@/lib/db/queries/match-content";
 import {
   getRoundMatches,
+  listMatchesForCompetition,
   listPrerenderRoundHubParams,
-  listRoundsForCompetition,
 } from "@/lib/db/queries/matches";
 import {
   formatCompetitionTitle,
   formatFamilyName,
 } from "@/lib/format/competition";
-import {
-  formatKickoffJstDate,
-  formatKickoffJstTime,
-} from "@/lib/format/kickoff";
+import { formatShortJstDate } from "@/lib/format/kickoff";
+import { groupMatchesByDay } from "@/lib/format/match-groups";
+import { getResultHeadline } from "@/lib/format/result-headline";
 import { formatRoundLabel } from "@/lib/format/round-label";
-import { getTeamColor, getTeamStripe } from "@/lib/format/team-identity";
+import { getCompetitionHubState } from "@/lib/format/season-summary";
 import { SITE_URL } from "@/lib/site";
 
-import type { MatchContentStatus } from "@/lib/db/queries/match-content";
 import type { MatchListItem } from "@/lib/db/queries/matches";
 import type { Metadata } from "next";
-import type { CSSProperties } from "react";
+
+const PILL_CLASS =
+  "inline-flex min-h-11 items-center rounded-full border border-[var(--color-ink)] px-5 text-sm font-bold transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]";
 
 type Props = {
   params: Promise<{ competition: string; round: string; season: string }>;
@@ -48,6 +50,17 @@ export async function generateStaticParams() {
   }));
 }
 
+/** 例: 12月26日〜27日、2月28日〜3月1日 */
+function formatDayRange(firstKickoffAt: string, lastKickoffAt: string): string {
+  const [firstMonth, firstDay] = formatShortJstDate(firstKickoffAt).split("/");
+  const [lastMonth, lastDay] = formatShortJstDate(lastKickoffAt).split("/");
+  const first = `${firstMonth}月${firstDay}日`;
+
+  if (firstMonth !== lastMonth) return `${first}〜${lastMonth}月${lastDay}日`;
+
+  return firstDay === lastDay ? first : `${first}〜${lastDay}日`;
+}
+
 function parseRoundParam(value: string): number | null {
   if (!/^\d+$/.test(value)) {
     return null;
@@ -56,127 +69,6 @@ function parseRoundParam(value: string): number | null {
   const round = Number(value);
 
   return Number.isSafeInteger(round) ? round : null;
-}
-
-type DayGroup = {
-  dateLabel: string;
-  key: string;
-  matches: MatchListItem[];
-};
-
-function groupMatchesByJstDay(matches: MatchListItem[]): DayGroup[] {
-  const groups = new Map<string, DayGroup>();
-
-  for (const match of [...matches].sort((left, right) =>
-    left.kickoffAt.localeCompare(right.kickoffAt),
-  )) {
-    const dateLabel = formatKickoffJstDate(match.kickoffAt);
-    const key = dateLabel.slice(0, 10);
-    const group = groups.get(key) ?? { dateLabel, key, matches: [] };
-
-    group.matches.push(match);
-    groups.set(key, group);
-  }
-
-  return [...groups.values()];
-}
-
-function getDayLabelParts(dateLabel: string) {
-  const match = /^(\d{4})-(\d{2})-(\d{2}) \((.+)\)$/.exec(dateLabel);
-
-  if (!match) {
-    return { day: dateLabel, month: "JST", weekday: "" };
-  }
-
-  return {
-    day: String(Number(match[3])),
-    month: `${Number(match[2])}月`,
-    weekday: match[4],
-  };
-}
-
-function RoundMatchRow({
-  contentStatus,
-  match,
-}: {
-  contentStatus: MatchContentStatus;
-  match: MatchListItem;
-}) {
-  const rowStyle = {
-    "--team-home": getTeamColor(match.homeTeam.slug),
-    "--team-away": getTeamColor(match.awayTeam.slug),
-  } as CSSProperties;
-  const score =
-    match.status === "finished"
-      ? `${match.homeScore ?? "—"}–${match.awayScore ?? "—"}`
-      : null;
-
-  return (
-    <li style={rowStyle}>
-      <Link
-        data-match-layout="round"
-        className="tl-round-row tl-hover grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-accent)] sm:grid-cols-[5.25rem_minmax(0,1fr)_auto] sm:px-4"
-        href={`/matches/${match.id}`}
-      >
-        <time
-          className="text-xs font-bold tabular-nums text-[var(--color-ink-muted)]"
-          dateTime={
-            match.kickoffTimeTbd
-              ? formatKickoffJstDate(match.kickoffAt).slice(0, 10)
-              : match.kickoffAt
-          }
-        >
-          {formatKickoffJstTime(match.kickoffAt, match.kickoffTimeTbd)}
-        </time>
-        <div className="min-w-0">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-bold text-[var(--color-ink)]">
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="h-4 w-1 shrink-0"
-                style={{ background: getTeamStripe(match.homeTeam.slug) }}
-              />
-              <span className="break-words">{match.homeTeam.name}</span>
-            </span>
-            <span className="shrink-0 text-xs font-normal text-[var(--color-ink-muted)]">
-              対
-            </span>
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="h-4 w-1 shrink-0"
-                style={{ background: getTeamStripe(match.awayTeam.slug) }}
-              />
-              <span className="break-words">{match.awayTeam.name}</span>
-            </span>
-          </div>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {contentStatus.hasPreview && (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                プレビューあり
-              </span>
-            )}
-            {contentStatus.hasRecap && (
-              <span className="bg-[var(--color-accent)]/10 rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--color-accent)]">
-                レビューあり
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {score ? (
-            <HomepageSpoilerScore location="competition_round" className="inline-flex min-h-11 items-center text-xs">
-              <span className="text-xl font-bold tabular-nums text-[var(--color-ink)]">
-                {score}
-              </span>
-            </HomepageSpoilerScore>
-          ) : (
-            <StatusBadge status={match.status} />
-          )}
-        </div>
-      </Link>
-    </li>
-  );
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -229,13 +121,23 @@ export default async function RoundHubPage({ params }: Props) {
     notFound();
   }
 
-  const [matches, rounds, seasons] = await Promise.all([
-    getRoundMatches(competition, season, roundNumber),
-    listRoundsForCompetition(competition, season),
-    listSeasonsByFamily(comp.family),
-  ]);
+  const seasonMatches = await listMatchesForCompetition(
+    `${competition}-${season}`,
+  );
+  const matchesByRound = new Map<number, MatchListItem[]>();
 
-  if (matches.length === 0 || !rounds.includes(roundNumber)) {
+  for (const match of seasonMatches) {
+    if (match.round !== null) {
+      matchesByRound.set(match.round, [
+        ...(matchesByRound.get(match.round) ?? []),
+        match,
+      ]);
+    }
+  }
+
+  const matches = matchesByRound.get(roundNumber) ?? [];
+
+  if (matches.length === 0) {
     notFound();
   }
 
@@ -244,18 +146,25 @@ export default async function RoundHubPage({ params }: Props) {
   );
   const competitionTitle = formatCompetitionTitle(comp, comp.season);
   const roundLabel = formatRoundLabel(roundNumber, comp.family);
-  const pageUrl = `${SITE_URL}/c/${competition}/${season}/round/${roundNumber}`;
-  const currentRoundIndex = rounds.indexOf(roundNumber);
-  const previousRound =
-    currentRoundIndex > 0 ? (rounds[currentRoundIndex - 1] ?? null) : null;
-  const nextRound =
-    currentRoundIndex >= 0 && currentRoundIndex < rounds.length - 1
-      ? (rounds[currentRoundIndex + 1] ?? null)
-      : null;
-  const dayGroups = groupMatchesByJstDay(matches);
-  const contentCount = Object.values(contentStatusMap).filter(
-    (status) => status.hasPreview || status.hasRecap,
-  ).length;
+  const seasonHref = `/c/${competition}/${season}`;
+  const pageUrl = `${SITE_URL}${seasonHref}/round/${roundNumber}`;
+  const rounds = [...matchesByRound.keys()].sort((left, right) => left - right);
+  const nextRound = rounds[rounds.indexOf(roundNumber) + 1] ?? null;
+  const nextRoundLabel =
+    nextRound === null ? null : formatRoundLabel(nextRound, comp.family);
+  const nextMatches =
+    nextRound === null ? [] : (matchesByRound.get(nextRound) ?? []);
+  const showNextMatches = nextMatches.some(
+    ({ status }) => status === "scheduled",
+  );
+  const days = groupMatchesByDay(matches);
+  const dateRange = formatDayRange(
+    days[0]![0]!.kickoffAt,
+    days.at(-1)![0]!.kickoffAt,
+  );
+  const canSubscribe =
+    getCompetitionHubState(seasonMatches) !== "post" &&
+    !isRetiredCompetitionFamily(comp.family);
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -289,145 +198,119 @@ export default async function RoundHubPage({ params }: Props) {
 
   return (
     <UserStateProvider>
-      <TouchlineMotion page="round" className="tl-round bg-paper min-h-screen">
+      <TouchlineMotion page="round" className="bg-paper min-h-screen">
         <script
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(breadcrumbJsonLd),
           }}
           type="application/ld+json"
         />
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10 md:px-8">
-          <nav className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-ink-muted)]">
-            <Link className="hover:text-[var(--color-ink)]" href="/">
-              Tryline
-            </Link>
-            <span>/</span>
-            <Link
-              className="hover:text-[var(--color-ink)]"
-              href={`/c/${competition}`}
-            >
-              {formatFamilyName(comp.family)}
-            </Link>
-            <span>/</span>
-            <Link
-              className="hover:text-[var(--color-ink)]"
-              href={`/c/${competition}/${season}`}
-            >
-              {comp.season}
-            </Link>
-            <span>/</span>
-            <span className="text-[var(--color-ink)]">{roundLabel}</span>
-          </nav>
-
-          <header className="tl-round-band tl-season-band relative flex flex-col gap-3 overflow-hidden px-5 py-6 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <span
-              className="tl-band-art pointer-events-none absolute inset-0"
-              aria-hidden="true"
-            />
-            {/^第\d+節$/.test(roundLabel) && (
-              <span className="tl-round-number" aria-hidden="true">
-                {String(roundNumber).padStart(2, "0")}
-              </span>
-            )}
-            <div className="relative">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/65">
-                {formatFamilyName(comp.family)}
-              </p>
-              <h1 className="mt-1 font-heading text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+        <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 sm:py-6 md:px-8">
+          <header>
+            <div className="flex flex-wrap gap-x-4 border-b border-t-[3px] border-[var(--color-rule)] border-t-[var(--color-ink)] py-2 text-[13px] font-bold [border-top-style:double]">
+              <Link
+                className="underline underline-offset-4 hover:text-[var(--color-accent)]"
+                href={seasonHref}
+              >
+                {competitionTitle}
+              </Link>
+              <p>{dateRange}</p>
+              <p>{matches.length}試合</p>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-3">
+              <h1 className="font-heading text-[38px] font-extrabold leading-tight sm:text-[58px]">
                 {roundLabel}
               </h1>
-            </div>
-            <div className="relative flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-white/75 sm:justify-end">
-              <span>{competitionTitle}</span>
-              <span>{matches.length}試合</span>
-              <span>解説{contentCount}本</span>
-              <span>{dayGroups[0]?.dateLabel ?? "日程未定"}</span>
+              {matches.some(({ status }) => status === "finished") && (
+                <SpoilerGuardToggle
+                  className="shrink-0 border-[var(--color-ink)]"
+                  location="competition_round"
+                />
+              )}
             </div>
           </header>
 
-          <section className="space-y-4" aria-label={`${roundLabel}の試合一覧`}>
-            {dayGroups.map((group) => {
-              const dayParts = getDayLabelParts(group.dateLabel);
+          {rounds.length > 1 && (
+            <RoundStrip
+              items={rounds.map((value) => {
+                const roundMatches = matchesByRound.get(value)!;
 
-              return (
-                <section
-                  className="flex items-stretch gap-3 sm:gap-4"
-                  key={group.key}
-                  aria-labelledby={`round-date-${group.key}`}
-                >
-                  <div className="tl-round-day flex w-16 shrink-0 flex-col items-center px-2 py-4">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/70">
-                      {dayParts.weekday}
-                    </span>
-                    <h2
-                      className="mt-1 font-number text-3xl font-extrabold leading-none text-white"
-                      id={`round-date-${group.key}`}
-                    >
-                      {dayParts.day}
-                    </h2>
-                    <span className="mt-1 text-[10px] font-bold text-white/75">
-                      {dayParts.month}
-                    </span>
-                    <span className="mt-3 rounded-full bg-black/15 px-2 py-0.5 text-[10px] font-bold text-white/80">
-                      {group.matches.length}試合
-                    </span>
-                  </div>
-                  <ul className="tl-ledger min-w-0 flex-1 divide-y divide-slate-200">
-                    {group.matches.map((match) => (
-                      <RoundMatchRow
-                        contentStatus={
-                          contentStatusMap[match.id] ?? {
-                            hasPreview: false,
-                            hasRecap: false,
-                          }
-                        }
-                        key={match.id}
-                        match={match}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
+                return {
+                  date: formatShortJstDate(roundMatches[0]!.kickoffAt),
+                  href: `${seasonHref}/round/${value}`,
+                  isCurrent: value === roundNumber,
+                  isDone: roundMatches.every(
+                    ({ status }) => status === "finished",
+                  ),
+                  label: formatRoundLabel(value, comp.family),
+                };
+              })}
+            />
+          )}
+
+          <section aria-label={`${roundLabel}の試合一覧`}>
+            {days.map((dayMatches) => (
+              <div className="mt-5" key={dayMatches[0]!.id}>
+                <DayHeading
+                  as="h2"
+                  count={dayMatches.length}
+                  kickoffAt={dayMatches[0]!.kickoffAt}
+                />
+                <div className="grid gap-3 pt-1 sm:grid-cols-2 sm:gap-4">
+                  {dayMatches.map((match) => (
+                    <MatchBand
+                      contentStatus={contentStatusMap[match.id]}
+                      headline={
+                        match.status === "finished"
+                          ? getResultHeadline(match)
+                          : null
+                      }
+                      key={match.id}
+                      location="competition_round"
+                      match={match}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
           </section>
 
-          <nav
-            aria-label="前後のラウンド"
-            className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between"
+          <section
+            aria-label="ほかの節とシーズン"
+            className="mt-10 border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]"
           >
-            <div>
-              {previousRound !== null && (
-                <Link
-                  className="inline-flex min-h-11 items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[var(--color-ink-muted)] transition-colors hover:border-slate-300 hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                  href={`/c/${competition}/${season}/round/${previousRound}`}
-                >
-                  ← {formatRoundLabel(previousRound, comp.family)}
-                </Link>
+            {showNextMatches && (
+              <>
+                <h2 className="font-heading text-2xl font-extrabold">
+                  次は{nextRoundLabel}
+                </h2>
+                <FixtureDays matches={nextMatches} />
+              </>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {canSubscribe && (
+                <CalendarSubscribe
+                  button
+                  location="round_hub"
+                  subscription={{
+                    feed: `${competition}-${season}`,
+                    subject: competitionTitle,
+                  }}
+                />
               )}
-            </div>
-            <Link
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-              href={`/c/${competition}/${season}`}
-            >
-              シーズン全体を見る →
-            </Link>
-            <div className="text-right">
               {nextRound !== null && (
                 <Link
-                  className="inline-flex min-h-11 items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[var(--color-ink-muted)] transition-colors hover:border-slate-300 hover:text-[var(--color-ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                  href={`/c/${competition}/${season}/round/${nextRound}`}
+                  className={PILL_CLASS}
+                  href={`${seasonHref}/round/${nextRound}`}
                 >
-                  {formatRoundLabel(nextRound, comp.family)} →
+                  {nextRoundLabel}のページ
                 </Link>
               )}
+              <Link className={PILL_CLASS} href={seasonHref}>
+                シーズンの全日程
+              </Link>
             </div>
-          </nav>
-
-          {seasons.length > 1 && (
-            <p className="text-xs text-[var(--color-ink-muted)]">
-              他シーズンの一覧は大会ページから確認できます。
-            </p>
-          )}
+          </section>
         </div>
       </TouchlineMotion>
     </UserStateProvider>

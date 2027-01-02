@@ -398,7 +398,7 @@ describe("season page information architecture", () => {
       "#standings",
     );
     expect(
-      screen.queryByRole("link", { name: "順位表をすべて見る →" }),
+      screen.queryByRole("link", { name: "順位表をすべて見る" }),
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText("参加チーム")).toHaveTextContent("Team 16");
     expect(faq?.mainEntity).toContainEqual(
@@ -592,20 +592,16 @@ describe("season page information architecture", () => {
     const newsletterForm = screen
       .getByLabelText("メールアドレス")
       .closest("form");
-    const summary = screen.getByLabelText("シーズン要約");
 
-    expect(summary).toHaveTextContent("次戦");
     expect(screen.getAllByText("首位")).toHaveLength(1);
-    expect(summary).not.toHaveTextContent("首位");
     expect(newsletterForm).not.toBeNull();
     expect(standings).not.toBeNull();
     expect(guide).not.toBeNull();
     expect(follows(standings!, newsletterForm!)).toBe(true);
     expect(follows(newsletterForm!, guide!)).toBe(true);
     expect(newsletterForm!.closest("header")).toBeNull();
-    expect(screen.getByText("試合開始前に通知します")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "iOSアプリで通知を受け取る" }),
+      screen.getByRole("link", { name: "アプリを入れる" }),
     ).toHaveAttribute(
       "href",
       "https://apps.apple.com/jp/app/id6791587357?ct=hub",
@@ -619,7 +615,7 @@ describe("season page information architecture", () => {
       "#standings",
     );
     expect(
-      screen.getByRole("link", { name: "順位表をすべて見る →" }),
+      screen.getByRole("link", { name: "順位表をすべて見る" }),
     ).toHaveAttribute("href", "/c/premiership/2025-26/standings");
     expect(screen.getByRole("link", { name: "大会ガイド" })).toHaveAttribute(
       "href",
@@ -629,11 +625,7 @@ describe("season page information architecture", () => {
     expect(schedule).not.toBeNull();
     expect(guide.closest("details")).toBeNull();
     expect(screen.queryByText("大会ガイドを見る")).not.toBeInTheDocument();
-    expect(guideFrame).toHaveClass(
-      "rounded-[var(--radius-md)]",
-      "bg-white",
-      "shadow-[var(--shadow-soft)]",
-    );
+    expect(guideFrame).toHaveAttribute("id", "guide");
     expect(guide).toHaveTextContent("観戦ガイド全文");
     expect(follows(schedule!, standings!)).toBe(true);
     expect(follows(matchGroups, standings!)).toBe(true);
@@ -673,14 +665,16 @@ describe("season page information architecture", () => {
         expect(standings).toBeNull();
         expect(frame).not.toHaveClass("grid");
       }
-      const summary = screen.getByLabelText("シーズン要約");
+      const follow = screen.getByRole("heading", {
+        name: "次の試合を逃さない",
+      });
       const app = screen.getByRole("link", {
-        name: "iOSアプリで通知を受け取る",
+        name: "アプリを入れる",
       });
       const lastData = standings ?? schedule;
-      expect(follows(lastData, summary)).toBe(true);
+      expect(follows(lastData, follow)).toBe(true);
       expect(follows(lastData, app)).toBe(true);
-      expect(follows(summary, app)).toBe(true);
+      expect(follows(follow, app)).toBe(true);
       expect(follows(app, screen.getByLabelText("メールアドレス"))).toBe(true);
     },
   );
@@ -693,7 +687,7 @@ describe("season page information architecture", () => {
     );
     const groups = screen.getByTestId("season-match-groups");
     const calendar = screen.getByRole("link", {
-      name: "他の大会も含めた今週の試合 →",
+      name: "他の大会も含めた今週の試合",
     });
     const premium = screen.getByTestId("premium-upsell");
     expect(
@@ -819,7 +813,7 @@ describe("season page information architecture", () => {
     expect(container.querySelector("header > .grid.divide-y")).toBeNull();
   });
 
-  it("links the sole next-match item to the next scheduled fixture", async () => {
+  it("does not repeat the next match, which the schedule already shows", async () => {
     const overdueScheduledMatch = {
       ...match,
       id: "match-a",
@@ -851,10 +845,7 @@ describe("season page information architecture", () => {
     );
 
     expect(screen.queryByText(/次節/)).toBeNull();
-    expect(screen.getByText("次戦").closest("a")).toHaveAttribute(
-      "href",
-      "/matches/match-b",
-    );
+    expect(screen.queryByLabelText("シーズン要約")).toBeNull();
   });
 
   it.each([
@@ -899,7 +890,7 @@ describe("season page information architecture", () => {
     );
 
     expect(
-      screen.getByRole("link", { name: "他の大会も含めた今週の試合 →" }),
+      screen.getByRole("link", { name: "他の大会も含めた今週の試合" }),
     ).toHaveAttribute("href", "/calendar");
   });
 
@@ -1271,48 +1262,31 @@ describe("season page information architecture", () => {
     );
   });
 
-  it("shows the next Japan match in the summary when a scheduled Japan match exists", async () => {
+  it("does not repeat a next Japan match that is in this season's schedule", async () => {
     matchesMocks.listMatchesForCompetition.mockResolvedValue([
       match,
       japanMatch,
     ]);
-    contentMocks.getContentStatusForMatches.mockResolvedValue({
-      [match.id]: {
-        hasPreview: true,
-        hasRecap: false,
-      } satisfies MatchContentStatus,
-      [japanMatch.id]: {
-        hasPreview: false,
-        hasRecap: false,
-      } satisfies MatchContentStatus,
+    matchesMocks.getNextMatchForTeamSlug.mockResolvedValue({
+      ...japanMatch,
+      competition: { ...competition, family: "pnc", season: "2026" },
+    });
+    competitionMocks.getCompetitionBySlug.mockResolvedValue({
+      ...competition,
+      family: "pnc",
+      season: "2026",
     });
 
-    const { container } = render(
+    render(
       await SeasonPage({
-        params: Promise.resolve({
-          competition: "pnc",
-          season: "2026",
-        }),
+        params: Promise.resolve({ competition: "pnc", season: "2026" }),
       }),
     );
 
-    const standings = container.querySelector("#standings");
-    const schedule = container.querySelector("#schedule");
-    const japanNextMatch = screen.getByText("日本代表の次戦");
-    const link = japanNextMatch.closest("a");
-
-    expect(standings).not.toBeNull();
-    expect(schedule).not.toBeNull();
-    expect(link).toHaveAttribute("href", "/matches/japan-match-1");
-    expect(link).toHaveTextContent("Fiji 対 Japan");
-    expect(link).toHaveTextContent("2026-02-28 (土) 18:00 JST");
-    expect(follows(schedule!, link!)).toBe(true);
-    expect(follows(screen.getByTestId("season-match-groups"), standings!)).toBe(
-      true,
-    );
+    expect(screen.queryByText("日本代表の次の試合")).not.toBeInTheDocument();
   });
 
-  it("adds the newest published recap and chooses an earlier cross-competition Japan match", async () => {
+  it("links an earlier Japan match in another competition", async () => {
     const olderReview = {
       ...japanMatch,
       id: "older-review",
@@ -1355,11 +1329,7 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(screen.getByText("最新レビュー").closest("a")).toHaveAttribute(
-      "href",
-      "/matches/latest-review",
-    );
-    const japanNext = screen.getByText("日本代表の次戦").closest("a");
+    const japanNext = screen.getByText("日本代表の次の試合").closest("a");
 
     expect(japanNext).toHaveAttribute("href", "/matches/japan-australia");
     expect(japanNext).toHaveTextContent("Lipovitan Challenge Cup 2026");
@@ -1367,13 +1337,9 @@ describe("season page information architecture", () => {
       "japan",
       "2026-02-01T00:00:00.000Z",
     );
-    expect(screen.getByLabelText("シーズン要約")).toHaveClass("lg:grid-cols-3");
-    expect(screen.getByLabelText("シーズン要約")).not.toHaveClass(
-      "lg:grid-cols-4",
-    );
   });
 
-  it("places Japan matches after navigation and before schedule, summary and iOS CTA", async () => {
+  it("places Japan matches after navigation and before schedule and iOS CTA", async () => {
     matchesMocks.listMatchesForCompetition.mockResolvedValue([
       match,
       japanMatch,
@@ -1385,12 +1351,11 @@ describe("season page information architecture", () => {
       }),
     );
 
-    const summary = screen.getByLabelText("シーズン要約");
     const japanBlock = screen
       .getByRole("heading", { name: "日本代表の試合" })
       .closest("section");
     const iosCta = screen.getByRole("link", {
-      name: "iOSアプリで通知を受け取る",
+      name: "アプリを入れる",
     });
     const pageNavigation = screen.getByRole("navigation", {
       name: "シーズンページ内ナビ",
@@ -1401,8 +1366,7 @@ describe("season page information architecture", () => {
     expect(follows(japanBlock!, container.querySelector("#schedule")!)).toBe(
       true,
     );
-    expect(follows(container.querySelector("#standings")!, summary)).toBe(true);
-    expect(follows(summary, iosCta)).toBe(true);
+    expect(follows(container.querySelector("#standings")!, iosCta)).toBe(true);
     expect(container.querySelectorAll("#japan-matches-heading")).toHaveLength(
       1,
     );
@@ -1481,7 +1445,7 @@ describe("season page information architecture", () => {
     );
 
     const headToHeadLinks = screen.getAllByRole("link", {
-      name: "過去の対戦成績 →",
+      name: "過去の対戦成績",
     });
     expect(headToHeadLinks).toHaveLength(2);
     const firstHeadToHeadLink = headToHeadLinks.at(0);
@@ -1494,7 +1458,7 @@ describe("season page information architecture", () => {
     expect(firstMatchLink.parentElement).toHaveClass("sm:gap-x-3");
     expect(
       screen
-        .getAllByRole("link", { name: "過去の対戦成績 →" })
+        .getAllByRole("link", { name: "過去の対戦成績" })
         .map((link) => link.getAttribute("href")),
     ).toEqual(["/h2h/japan-vs-wales", "/h2h/japan-vs-wales"]);
     expect(matchesMocks.countHeadToHeadMatches).toHaveBeenCalledTimes(2);
@@ -1579,7 +1543,7 @@ describe("season page information architecture", () => {
       screen.getByRole("heading", { name: "日本代表の試合" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "過去の対戦成績 →" }),
+      screen.queryByRole("link", { name: "過去の対戦成績" }),
     ).not.toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledWith(
       "Failed to count Japan head-to-head matches",
@@ -1615,7 +1579,7 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(screen.queryByText("日本代表の次戦")).not.toBeInTheDocument();
+    expect(screen.queryByText("日本代表の次の試合")).not.toBeInTheDocument();
   });
 
   it("keeps FAQ JSON-LD when the season has no matches", async () => {
@@ -1633,7 +1597,7 @@ describe("season page information architecture", () => {
 
     const faq = getFaqJsonLd(container);
 
-    expect(screen.queryByText("日本代表の次戦")).not.toBeInTheDocument();
+    expect(screen.queryByText("日本代表の次の試合")).not.toBeInTheDocument();
     expect(faq).toBeDefined();
     expect(faq?.mainEntity).toEqual(
       expect.arrayContaining([

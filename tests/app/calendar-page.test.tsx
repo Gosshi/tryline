@@ -226,9 +226,9 @@ describe("/calendar page", () => {
     expect(
       screen.getByText("週に1回、まとめて届く"),
     ).toBeInTheDocument();
-    expect(screen.getByText("試合開始前に通知します")).toBeInTheDocument();
+    expect(screen.getByText("iPhoneに知らせる")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "iOSアプリで通知を受け取る" }),
+      screen.getByRole("link", { name: "アプリを入れる" }),
     ).toHaveAttribute(
       "href",
       "https://apps.apple.com/jp/app/id6791587357?ct=calendar",

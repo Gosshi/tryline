@@ -1,26 +1,26 @@
 import { getIosAppStoreUrl, type IosAppCtaSurface } from "@/lib/ios-app";
 
 type IosAppCtaProps = {
+  as?: "h2" | "h3";
   surface: IosAppCtaSurface;
 };
 
-export function IosAppCta({ surface }: IosAppCtaProps) {
+export function IosAppCta({ as: Heading = "h2", surface }: IosAppCtaProps) {
   return (
-    <section className="rounded-sm border border-l-4 border-[var(--color-rule)] border-l-[var(--color-accent)] bg-card px-4 py-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-accent)]">
-        iPhone アプリ
-      </p>
-      <p className="mt-1 text-sm font-bold text-[var(--color-ink)]">
-        試合開始前に通知します
-      </p>
-      <p className="mt-1 text-sm leading-6 text-[var(--color-ink-muted)]">
-        気になる試合のキックオフ前に、iOSアプリでお知らせを受け取れます。
+    <section className="border-t border-[var(--color-ink)] pt-3">
+      <Heading
+        className={`font-heading font-extrabold text-[var(--color-ink)] ${Heading === "h2" ? "text-2xl" : "text-xl"}`}
+      >
+        iPhoneに知らせる
+      </Heading>
+      <p className="mt-1 text-[15px] leading-7">
+        気になる試合の前に、iPhoneアプリから通知します。
       </p>
       <a
-        className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[var(--color-accent)] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[var(--color-ink)]"
+        className="mt-3 inline-flex min-h-11 items-center rounded-full border border-[var(--color-ink)] px-5 text-sm font-bold transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
         href={getIosAppStoreUrl(surface)}
       >
-        iOSアプリで通知を受け取る
+        アプリを入れる
       </a>
     </section>
   );

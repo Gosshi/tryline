@@ -159,6 +159,38 @@ function renderBlock(block: MarkdownBlock, index: number) {
   );
 }
 
+type GuideSection = { blocks: MarkdownBlock[]; title: string };
+
+/** いちばん浅い見出しの 1 つ目は大会名だけの題なので、節見出しがほかにあれば省く。 */
+function splitGuideSections(blocks: MarkdownBlock[]): {
+  intro: MarkdownBlock[];
+  sections: GuideSection[];
+} {
+  const headings = blocks.filter((block) => block.type === "heading");
+  const topLevel = Math.min(...headings.map((heading) => heading.level));
+  const hasTitle =
+    headings.length > 1 &&
+    headings.filter((heading) => heading.level === topLevel).length === 1 &&
+    blocks[0] === headings[0] &&
+    headings[0]?.level === topLevel;
+  const body = hasTitle ? blocks.slice(1) : blocks;
+  const sectionLevel = Math.min(
+    ...body.flatMap((block) => (block.type === "heading" ? [block.level] : [])),
+  );
+  const intro: MarkdownBlock[] = [];
+  const sections: GuideSection[] = [];
+
+  for (const block of body) {
+    if (block.type === "heading" && block.level === sectionLevel) {
+      sections.push({ blocks: [], title: block.text });
+    } else {
+      (sections.at(-1)?.blocks ?? intro).push(block);
+    }
+  }
+
+  return { intro, sections };
+}
+
 const BROADCAST_INFORMATION_PATTERN =
   /(DAZN|WOWOW|J\s*SPORTS|JSPORTS|NHK|放送|配信|中継|視聴|独占|全試合)/i;
 
@@ -249,8 +281,15 @@ export function CompetitionViewingGuide({
     return null;
   }
 
+  const { intro, sections } = splitGuideSections(
+    parseMarkdown(normalized.content),
+  );
+
   return (
-    <section aria-labelledby="viewing-guide-heading" className="space-y-4">
+    <section
+      aria-labelledby="viewing-guide-heading"
+      className="space-y-4 border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]"
+    >
       <h2
         className="font-heading text-2xl font-extrabold text-[var(--color-ink)]"
         id="viewing-guide-heading"
@@ -278,7 +317,7 @@ export function CompetitionViewingGuide({
       {hideBroadcastServices ? null : broadcastServices.length > 0 ? (
         <section
           aria-labelledby="broadcast-services-heading"
-          className="rounded-lg border border-slate-200 bg-slate-50 p-4"
+          className="border-t border-[var(--color-ink)] pt-3"
         >
           <h3
             className="font-heading text-lg font-extrabold text-[var(--color-ink)]"
@@ -309,8 +348,24 @@ export function CompetitionViewingGuide({
         </p>
       ) : null}
       {normalized.content && (
-        <div className="space-y-4 text-sm sm:text-base">
-          {parseMarkdown(normalized.content).map(renderBlock)}
+        <div className="max-w-3xl text-[15px] sm:text-base">
+          {intro.length > 0 && (
+            <div className="space-y-4">{intro.map(renderBlock)}</div>
+          )}
+          {sections.map((section, index) => (
+            <details
+              className="border-b border-[var(--color-rule)]"
+              key={index}
+              open={index === 0}
+            >
+              <summary className="min-h-11 cursor-pointer py-3 font-bold hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]">
+                <h3 className="inline font-body">{renderInline(section.title)}</h3>
+              </summary>
+              <div className="space-y-4 pb-5">
+                {section.blocks.map(renderBlock)}
+              </div>
+            </details>
+          ))}
         </div>
       )}
     </section>

@@ -122,3 +122,12 @@ export function getCountdownLabel(kickoffAt: string, now: number): string {
 
   return days <= 0 ? "今日" : days === 1 ? "明日" : `あと${days}日`;
 }
+
+/** 日本時間の月日だけを短く書く。例: 12/26 */
+export function formatShortJstDate(kickoffAt: string): string {
+  return formatKickoffJstDate(kickoffAt)
+    .slice(5, 10)
+    .split("-")
+    .map(Number)
+    .join("/");
+}

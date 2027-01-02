@@ -10,10 +10,16 @@ import {
 } from "@/lib/analytics";
 
 type NewsletterSignupProps = {
+  /** ほかの案内と並べるときは、見出しを 1 段下げて線を細くする。 */
+  nested?: boolean;
   source: NewsletterSource;
 };
 
-export function NewsletterSignup({ source }: NewsletterSignupProps) {
+export function NewsletterSignup({
+  nested = false,
+  source,
+}: NewsletterSignupProps) {
+  const Heading = nested ? "h3" : "h2";
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -91,13 +97,17 @@ export function NewsletterSignup({ source }: NewsletterSignupProps) {
 
   return (
     <section
-      className="border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]"
+      className={`border-[var(--color-ink)] pt-3 ${
+        nested ? "border-t" : "border-t-[3px] [border-top-style:double]"
+      }`}
       id="newsletter-signup"
       ref={sectionRef}
     >
-      <h2 className="font-heading text-2xl font-extrabold text-[var(--color-ink)]">
+      <Heading
+        className={`font-heading font-extrabold text-[var(--color-ink)] ${nested ? "text-xl" : "text-2xl"}`}
+      >
         週に1回、まとめて届く
-      </h2>
+      </Heading>
       <p className="mt-1 text-[15px] leading-7">
         注目試合の日程と、公開した日本語レビューをメールで送ります。
       </p>
