@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/paywall", () => ({
@@ -32,12 +32,43 @@ describe("MatchChat", () => {
 
     expect(
       screen.getByText(
-        "この回答は試合データと公開レビューをもとに AI が生成しています。記録にない事実や試合外の情報は確認できません。",
+        "試合データと公開レビューをもとに、AIが答えます。記録にないことや試合外の情報は確認できません。",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("MATCH Q&A")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "この試合について質問する" }),
     ).toBeInTheDocument();
+  });
+
+  it("fills the question box from a suggested question without sending it", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <MatchChat hasFreeQuestion isLoggedIn isPremium={false} matchId="match-1" />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "この試合の得点の流れを教えて" }),
+    );
+    expect(screen.getByRole("textbox")).toHaveValue(
+      "この試合の得点の流れを教えて",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not suggest result questions before the match", () => {
+    render(
+      <MatchChat
+        hasFreeQuestion
+        isFinished={false}
+        isLoggedIn={false}
+        isPremium={false}
+        matchId="match-1"
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "この試合の見どころは？" }),
+    ).toHaveAttribute("href", "/auth/login");
+    expect(screen.queryByText(/得点の流れ/)).not.toBeInTheDocument();
   });
 });

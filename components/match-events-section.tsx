@@ -9,7 +9,6 @@ import {
   computeEventPointTotals,
   eventTotalsMatchFinalScore,
 } from "@/lib/ingestion/event-integrity";
-import { cn } from "@/lib/utils";
 
 import type { MatchEventRow } from "@/lib/db/queries/match-events";
 import type { MatchStatus } from "@/lib/format/status";
@@ -23,19 +22,40 @@ const EVENT_TYPE_LABEL: Record<string, string> = {
   yellow_card: "イエローカード",
 };
 
+const LABELS = {
+  en: {
+    allEvents: "All scores and cards",
+    first: "biggest first-half lead",
+    lead: (margin: number) => `${margin} pts`,
+    mismatch: "Only the final score is available. Scoring details are being checked.",
+    most: "biggest lead of the match",
+    title: "Score flow",
+  },
+  ja: {
+    allEvents: "すべての得点・カード",
+    first: "前半の最大リード",
+    lead: (margin: number) => `${margin}点差`,
+    mismatch: "試合結果のみ掲載。得点経過は確認中です",
+    most: "試合の最大リード",
+    title: "得点の流れ",
+  },
+} as const;
+
 type MatchEventsSectionProps = {
   awayTeamId?: string;
   awayTeamName: string;
+  awayTeamShortCode?: string;
   awayTeamSlug: string;
   events: MatchEventRow[];
   finalAwayScore: number | null;
   finalHomeScore: number | null;
   homeTeamId: string;
   homeTeamName: string;
+  homeTeamShortCode?: string;
   homeTeamSlug: string;
+  language?: "en" | "ja";
   playerLinks?: Record<string, string>;
   status?: MatchStatus;
-  variant?: "highlights" | "timeline";
 };
 
 function sortEvents(events: MatchEventRow[]): MatchEventRow[] {
@@ -69,21 +89,24 @@ function hasOnlyMatchTeams(
 export function MatchEventsSection({
   awayTeamId,
   awayTeamName,
+  awayTeamShortCode = "",
   awayTeamSlug,
   events,
   finalAwayScore,
   finalHomeScore,
   homeTeamId,
   homeTeamName,
+  homeTeamShortCode = "",
   homeTeamSlug,
+  language = "ja",
   playerLinks = {},
   status,
-  variant = "highlights",
 }: MatchEventsSectionProps) {
   if (events.length === 0) {
     return null;
   }
 
+  const labels = LABELS[language];
   const eventIntegrity =
     status !== "finished" || finalHomeScore === null || finalAwayScore === null
       ? "unavailable"
@@ -103,18 +126,14 @@ export function MatchEventsSection({
           : "mismatch";
 
   if (eventIntegrity === "mismatch") {
-    if (variant === "timeline") {
-      return null;
-    }
-
     return (
       <section
         data-spoiler-content="events"
         aria-label="得点記録"
-        className="rounded-[var(--radius-md)] bg-[var(--color-panel)] p-5 sm:p-6"
+        className="border-t border-[var(--color-ink)] pt-3"
       >
         <p className="text-sm font-medium leading-6 text-[var(--color-ink)]">
-          試合結果のみ掲載。得点経過は確認中です
+          {labels.mismatch}
         </p>
       </section>
     );
@@ -138,134 +157,94 @@ export function MatchEventsSection({
   });
   const homeEvents = sorted.filter((event) => event.teamId === homeTeamId);
   const awayEvents = sorted.filter((event) => event.teamId !== homeTeamId);
-  const teamName = (team: "home" | "away") =>
-    team === "home" ? homeTeamName : awayTeamName;
-
-  if (variant === "highlights") {
-    const chips = [
-      highlights.firstHalfMaxLead
-        ? {
-            key: "first-half",
-            label: "前半の最大リード",
-            value: `${teamName(highlights.firstHalfMaxLead.team)} ${highlights.firstHalfMaxLead.margin}点差`,
-          }
-        : null,
-      highlights.firstYellowCard
-        ? {
-            key: "yellow-card",
-            label: `${teamName(highlights.firstYellowCard.team)}${
-              highlights.firstYellowCard.event.minute === null
-                ? ""
-                : `・${highlights.firstYellowCard.event.minute}分`
-            }`,
-            value: "イエローカード",
-          }
-        : null,
-    ].filter((chip): chip is NonNullable<typeof chip> => chip !== null);
-    const primary = highlights.primary;
-    const primaryLabel = primary
-      ? primary.event.isPenaltyTry
-        ? "ペナルティトライ"
-        : (EVENT_TYPE_LABEL[primary.event.type] ?? primary.event.type)
-      : null;
-
-    if (!primary && chips.length === 0) {
-      return null;
-    }
-
-    return (
-      <section
-        data-spoiler-content="events"
-        className="tl-note-panel"
-        aria-labelledby="match-highlights-heading"
-      >
-        <h2
-          className="mb-5 text-xs font-semibold tracking-[0.12em] text-[var(--color-brass)]"
-          id="match-highlights-heading"
-        >
-          この試合の要点
-        </h2>
-        {primary && primaryLabel && (
-          <div className="flex items-center gap-5">
-            <div className="tl-turning-point shrink-0 text-center font-number leading-none text-[var(--color-brass)]">
-              {primary.event.minute === null ? (
-                <span className="text-sm">得点</span>
-              ) : (
-                <span className="text-[70px] italic">
-                  {primary.event.minute}
-                  <small className="mt-1 block font-body text-[10px]">分</small>
-                </span>
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-[var(--color-ink-muted)]">
-                {primary.label}
-              </p>
-              <p className="mt-1 text-base font-black leading-6 text-[var(--color-ink)]">
-                {primary.event.playerName !== "—"
-                  ? `${primary.event.playerName}の`
-                  : ""}
-                {primaryLabel}で {primary.score.home}–{primary.score.away} に
-              </p>
-            </div>
-          </div>
-        )}
-        {chips.length > 0 && (
-          <div className="mt-3 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-1">
-            {chips.map((chip, index) => (
-              <div
-                className={cn(
-                  "border-t border-[var(--color-rule)] pt-3",
-                  index === 1 && "text-[var(--color-ink)]",
-                )}
-                key={chip.key}
-              >
-                <p className="text-xs font-bold text-[var(--color-ink-muted)]">
-                  {chip.label}
-                </p>
-                <p
-                  className={cn(
-                    "mt-1.5 text-sm font-bold text-[var(--color-ink)]",
-                    index === 1 && "text-[var(--color-ink)]",
-                  )}
-                >
-                  {chip.value}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-    );
-  }
+  const { firstHalfMaxLead, maxLead, primary } = highlights;
+  const facts = [
+    language === "ja" && primary && primary.event.minute !== null
+      ? {
+          key: "primary",
+          text: `${
+            primary.event.isPenaltyTry || primary.event.playerName === "—"
+              ? ""
+              : `${primary.event.playerName}の`
+          }${
+            primary.event.isPenaltyTry
+              ? "ペナルティトライ"
+              : (EVENT_TYPE_LABEL[primary.event.type] ?? primary.event.type)
+          }で${primary.score.home}-${primary.score.away}`,
+          value: `${primary.event.minute}分`,
+        }
+      : null,
+    firstHalfMaxLead
+      ? {
+          key: "first-half",
+          text: labels.first,
+          value: labels.lead(firstHalfMaxLead.margin),
+        }
+      : null,
+    maxLead && maxLead.margin !== firstHalfMaxLead?.margin
+      ? {
+          key: "match",
+          text: labels.most,
+          value: labels.lead(maxLead.margin),
+        }
+      : null,
+  ].filter((fact) => fact !== null);
 
   return (
-    <section data-spoiler-content="timeline" className="tl-graph-panel mt-8 border-t border-[var(--color-rule)] pt-6">
-      <div className="mb-4">
-        <h2 className="text-base font-extrabold text-[var(--color-ink)]">
-          得点推移
-        </h2>
-      </div>
+    <section
+      aria-labelledby="score-flow-heading"
+      className="border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]"
+      data-spoiler-content="timeline"
+    >
+      <h2
+        className="font-heading text-2xl font-extrabold text-[var(--color-ink)]"
+        id="score-flow-heading"
+      >
+        {labels.title}
+      </h2>
 
       {timeline.length > 1 && (
-        <div className="mb-4">
+        <div className="mt-2">
           <ScoreGraph
-            awayTeamName={awayTeamName}
-            homeTeamName={homeTeamName}
-            awayTeamSlug={awayTeamSlug}
+            away={{
+              name: awayTeamName,
+              shortCode: awayTeamShortCode,
+              slug: awayTeamSlug,
+            }}
             finalAwayScore={finalAwayScore ?? 0}
             finalHomeScore={finalHomeScore ?? 0}
-            homeTeamSlug={homeTeamSlug}
+            home={{
+              name: homeTeamName,
+              shortCode: homeTeamShortCode,
+              slug: homeTeamSlug,
+            }}
+            language={language}
             timeline={timeline}
           />
         </div>
       )}
 
-      <details className="mt-4 rounded-[var(--radius-sm)] bg-[var(--color-panel)] px-4 py-3">
-        <summary className="cursor-pointer text-sm font-bold text-[var(--color-ink)]">
-          すべての得点・カード
+      {facts.length > 0 && (
+        <ul className="mt-2 sm:grid sm:grid-cols-3 sm:gap-6">
+          {facts.map((fact) => (
+            <li
+              className="grid grid-cols-[92px_minmax(0,1fr)] items-baseline border-t border-[var(--color-rule)] py-2 text-[15px] font-bold leading-snug sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-3"
+              key={fact.key}
+            >
+              <span className="whitespace-nowrap font-number text-2xl">
+                {fact.value}
+              </span>
+              <span>{fact.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <details className="border-t border-[var(--color-rule)]">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-bold underline underline-offset-4 hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]">
+          {labels.allEvents}
         </summary>
-        <div className="mt-4">
+        <div className="mt-2 max-w-3xl pb-2">
           <div className="mb-2 grid grid-cols-[1fr_2.5rem_1fr] gap-2 text-xs font-semibold text-[var(--color-ink-muted)]">
             <span className="min-w-0 truncate">{homeTeamName}</span>
             <span />
@@ -301,11 +280,11 @@ export function MatchEventsSection({
 
               return (
                 <div
-                  className="grid grid-cols-[1fr_2.5rem_1fr] items-center gap-2 rounded py-1.5 hover:bg-slate-50/80"
+                  className="grid grid-cols-[1fr_2.5rem_1fr] items-center gap-2 rounded py-1.5 hover:bg-card"
                   key={event.id}
                 >
                   <span
-                    className="min-w-0 truncate text-xs text-[var(--color-ink)] sm:text-sm"
+                    className="min-w-0 text-[13px] leading-snug text-[var(--color-ink)] sm:text-sm"
                     style={
                       isHome
                         ? {
@@ -322,7 +301,7 @@ export function MatchEventsSection({
                     {event.minute !== null ? `${event.minute}'` : "—"}
                   </span>
                   <span
-                    className="min-w-0 truncate text-right text-xs text-[var(--color-ink)] sm:text-sm"
+                    className="min-w-0 text-right text-[13px] leading-snug text-[var(--color-ink)] sm:text-sm"
                     style={
                       !isHome
                         ? {
@@ -340,7 +319,7 @@ export function MatchEventsSection({
             })}
           </div>
           {(homeEvents.length === 0 || awayEvents.length === 0) && (
-            <p className="mt-3 text-center text-xs text-slate-400">
+            <p className="mt-3 text-center text-xs text-[var(--color-ink-muted)]">
               {homeEvents.length === 0
                 ? `${homeTeamName}: 得点なし`
                 : `${awayTeamName}: 得点なし`}

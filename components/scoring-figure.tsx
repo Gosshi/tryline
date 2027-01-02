@@ -82,6 +82,7 @@ function BallSlot({
   y,
   radius,
   kit,
+  summaryClassName = "",
   summaryColor,
   language,
 }: {
@@ -93,13 +94,14 @@ function BallSlot({
   y: number;
   radius: number;
   kit: ResolvedTeamKit;
+  summaryClassName?: string;
   summaryColor: string;
   language: Language;
 }) {
   if (typeof slot === "number") {
     return (
       <text
-        className="tl-scoring-late"
+        className={`tl-scoring-late ${summaryClassName}`}
         data-scoring-overflow
         style={ms({ "--ball-start": end })}
         x={x}
@@ -325,10 +327,17 @@ function ScoringSide({
               direction *
                 (l.tryOffset +
                   (i % l.tryColumns) * l.tryStepX +
-                  (typeof slot === "number" ? l.radius : 0))
+                  (typeof slot === "number" && layout === "wide" ? l.radius : 0))
             }
             y={l.tryLine + l.tryTop + Math.floor(i / l.tryColumns) * l.tryStepY}
             kit={team.kit}
+            summaryClassName={
+              layout === "wide"
+                ? ""
+                : language === "ja"
+                  ? "text-[21px]"
+                  : "text-[18px]"
+            }
             summaryColor="#ffffff"
             language={language}
           />

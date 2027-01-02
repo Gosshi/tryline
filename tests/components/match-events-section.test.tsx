@@ -4,7 +4,6 @@ import "@testing-library/jest-dom/vitest";
 
 import {
   cleanup,
-  fireEvent,
   render,
   screen,
   within,
@@ -98,11 +97,10 @@ describe("MatchEventsSection", () => {
         homeTeamId="home-team"
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
-        variant="timeline"
       />,
     );
 
-    expect(screen.getByText("得点推移")).toBeInTheDocument();
+    expect(screen.getByText("得点の流れ")).toBeInTheDocument();
     expect(screen.queryByText("Scoring Timeline")).not.toBeInTheDocument();
     expect(screen.getByText("Home Scorer トライ")).toBeInTheDocument();
     expect(
@@ -123,7 +121,6 @@ describe("MatchEventsSection", () => {
         homeTeamId="home-team"
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
-        variant="timeline"
       />,
     );
 
@@ -143,7 +140,6 @@ describe("MatchEventsSection", () => {
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
         playerLinks={{ "00000000-0000-0000-0000-000000000101": "home-scorer" }}
-        variant="timeline"
       />,
     );
 
@@ -164,7 +160,6 @@ describe("MatchEventsSection", () => {
         homeTeamId="home-team"
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
-        variant="timeline"
       />,
     );
 
@@ -192,7 +187,6 @@ describe("MatchEventsSection", () => {
         homeTeamId="home-team"
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
-        variant="timeline"
       />,
     );
     const section = within(container);
@@ -221,7 +215,6 @@ describe("MatchEventsSection", () => {
         homeTeamId="home-team"
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
-        variant="timeline"
       />,
     );
 
@@ -245,7 +238,7 @@ describe("MatchEventsSection", () => {
     });
   });
 
-  it("renders a score graph and tooltip for scoring events", () => {
+  it("draws the score flow before the facts and the full list", () => {
     const { container } = render(
       <MatchEventsSection
         awayTeamName="France"
@@ -255,7 +248,7 @@ describe("MatchEventsSection", () => {
           {
             ...event,
             id: "00000000-0000-0000-0000-000000000102",
-            minute: 23,
+            minute: 53,
             playerName: "Away Kicker",
             teamId: "away-team",
             type: "penalty_goal",
@@ -266,19 +259,36 @@ describe("MatchEventsSection", () => {
         homeTeamId="home-team"
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
-        variant="timeline"
       />,
     );
-    const section = within(container);
 
     expect(
-      section.getByRole("img", { name: "スコア推移グラフ" }),
+      screen.getByRole("img", {
+        name: "得点の流れ。前半は5-0、試合終了で5-3。",
+      }),
     ).toBeInTheDocument();
+    expect(
+      [...container.querySelectorAll("li")].map((item) => item.textContent),
+    ).toEqual(["12分Home Scorerのトライで5-0", "5点差前半の最大リード"]);
+  });
 
-    const points = container.querySelectorAll("circle");
-    expect(points).toHaveLength(2);
-    fireEvent.mouseEnter(points[0]!);
-    expect(section.getByText("12' Home Scorer（try）")).toBeInTheDocument();
+  it("names the biggest lead of the match only when it differs from the first half", () => {
+    render(
+      <MatchEventsSection
+        awayTeamName="France"
+        awayTeamSlug="france"
+        events={[event, { ...event, id: "second-try", minute: 60 }]}
+        finalAwayScore={0}
+        finalHomeScore={10}
+        homeTeamId="home-team"
+        homeTeamName="Ireland"
+        homeTeamSlug="ireland"
+      />,
+    );
+
+    expect(screen.getByText("試合の最大リード").parentElement).toHaveTextContent(
+      "10点差",
+    );
   });
 
   it("does not render the score graph for non-scoring events only", () => {
@@ -297,44 +307,13 @@ describe("MatchEventsSection", () => {
         homeTeamId="home-team"
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
-        variant="timeline"
       />,
     );
     const section = within(container);
 
     expect(
-      section.queryByRole("img", { name: "スコア推移グラフ" }),
+      section.queryByRole("img", { name: /^得点の流れ/ }),
     ).not.toBeInTheDocument();
-  });
-
-  it("renders the deterministic key moment and event-derived chips", () => {
-    render(
-      <MatchEventsSection
-        awayTeamName="France"
-        awayTeamSlug="france"
-        events={[
-          event,
-          {
-            ...event,
-            id: "away-yellow",
-            minute: 26,
-            playerName: "Away Player",
-            teamId: "away-team",
-            type: "yellow_card",
-          },
-        ]}
-        finalAwayScore={0}
-        finalHomeScore={5}
-        homeTeamId="home-team"
-        homeTeamName="Ireland"
-        homeTeamSlug="ireland"
-      />,
-    );
-
-    expect(screen.getByText("この試合の要点")).toBeInTheDocument();
-    expect(screen.getByText("リードを奪った得点")).toBeInTheDocument();
-    expect(screen.getByText("前半の最大リード")).toBeInTheDocument();
-    expect(screen.getByText("イエローカード")).toBeInTheDocument();
   });
 
   it("hides the primary key moment when event scores are incomplete", () => {
@@ -351,7 +330,7 @@ describe("MatchEventsSection", () => {
       />,
     );
 
-    expect(screen.queryByText("リードを奪った得点")).not.toBeInTheDocument();
+    expect(screen.queryByText(/のトライで/)).not.toBeInTheDocument();
     expect(screen.getByText("前半の最大リード")).toBeInTheDocument();
   });
 
@@ -359,8 +338,7 @@ describe("MatchEventsSection", () => {
     const events = eventsWithTotals32To35();
 
     render(
-      <>
-        <MatchEventsSection
+      <MatchEventsSection
           awayTeamId="away-team"
           awayTeamName="France"
           awayTeamSlug="france"
@@ -371,30 +349,15 @@ describe("MatchEventsSection", () => {
           homeTeamName="Ireland"
           homeTeamSlug="ireland"
           status="finished"
-        />
-        <MatchEventsSection
-          awayTeamId="away-team"
-          awayTeamName="France"
-          awayTeamSlug="france"
-          events={events}
-          finalAwayScore={17}
-          finalHomeScore={56}
-          homeTeamId="home-team"
-          homeTeamName="Ireland"
-          homeTeamSlug="ireland"
-          status="finished"
-          variant="timeline"
-        />
-      </>,
+        />,
     );
 
     expect(
       screen.getAllByText("試合結果のみ掲載。得点経過は確認中です"),
     ).toHaveLength(1);
-    expect(screen.queryByText("この試合の要点")).not.toBeInTheDocument();
-    expect(screen.queryByText("得点推移")).not.toBeInTheDocument();
+    expect(screen.queryByText("得点の流れ")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("img", { name: "スコア推移グラフ" }),
+      screen.queryByRole("img", { name: /^得点の流れ/ }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("すべての得点・カード")).not.toBeInTheDocument();
   });
@@ -412,11 +375,10 @@ describe("MatchEventsSection", () => {
         homeTeamName="Ireland"
         homeTeamSlug="ireland"
         status="finished"
-        variant="timeline"
       />,
     );
 
-    expect(screen.getByText("得点推移")).toBeInTheDocument();
+    expect(screen.getByText("得点の流れ")).toBeInTheDocument();
     expect(screen.getByText("すべての得点・カード")).toBeInTheDocument();
     expect(container.querySelectorAll(".space-y-0\\.5 > div")).toHaveLength(
       19,

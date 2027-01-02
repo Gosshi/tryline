@@ -98,15 +98,15 @@ describe("newsletter funnel instrumentation", () => {
     render(<NewsletterSignup source="calendar" />);
 
     expect(
-      screen.getByText("今週の海外ラグビーを、見逃さず追う"),
+      screen.getByText("週に1回、まとめて届く"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "週に1回、注目試合の日程と公開した日本語レビューをまとめて送ります。",
+        "注目試合の日程と、公開した日本語レビューをメールで送ります。",
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "無料で今週のまとめを受け取る" }),
+      screen.getByRole("button", { name: "無料で受け取る" }),
     ).toBeInTheDocument();
 
     expect(observer.options).toEqual({ threshold: 0.5 });

@@ -2,25 +2,21 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CheckoutSuccessTracker } from "@/components/checkout-success-tracker";
-import { FeaturedCompetitionCard } from "@/components/featured-competition-card";
-import { HomeIntroFilm } from "@/components/home-intro-film";
-import {
-  getNextMatchCountdownLabel,
-  HomeMatchdayBoard,
-} from "@/components/home-matchday-board";
 import {
   HomepageFavoriteTeams,
   HomepagePremiumCta,
   HomepageSpoilerScore,
 } from "@/components/home-user-state";
+import { MatchBand } from "@/components/match-band";
 import { MatchPoster } from "@/components/match-poster";
 import { NewsletterSignup } from "@/components/newsletter-signup";
-import { StandingsTable } from "@/components/standings-table";
+import { SpoilerGuardToggle } from "@/components/spoiler-guard-toggle";
 import {
   TouchlineMotion,
   TouchlineTickerButton,
 } from "@/components/touchline-motion";
 import { TrackedLink } from "@/components/tracked-link";
+import { UpcomingCompetitions } from "@/components/upcoming-competitions";
 import { UserStateProvider } from "@/components/user-state-provider";
 import { PREMIUM_SALES_ENABLED } from "@/lib/billing/paywall";
 import { isRetiredCompetitionFamily } from "@/lib/competitions/retired";
@@ -33,51 +29,102 @@ import {
 import {
   getMatchesInRange,
   getNextMatchForCompetition,
+  getNextMatchForTeamSlug,
   getNextUpcomingMatch,
-  getRecentlyReviewedFamilies,
   getRecentlyReviewedCompetitionGroups,
-  getRecentlyReviewedMatchById,
   getUpcomingMatches,
 } from "@/lib/db/queries/matches";
-import {
-  getStandingPositionLookupForCompetitions,
-  getStandingsForCompetition,
-} from "@/lib/db/queries/standings";
+import { getStandingPositionLookupForCompetitions } from "@/lib/db/queries/standings";
 import { listAllTeams } from "@/lib/db/queries/teams";
-import { getFeaturedCompetition } from "@/lib/featured-competition";
 import { selectCalendarFocusMatchId } from "@/lib/format/calendar-focus";
 import {
   formatCompetitionTitle,
   formatFamilyName,
+  formatFamilyShortName,
 } from "@/lib/format/competition";
+import { getNextMatchCountdownLabel } from "@/lib/format/countdown";
 import {
-  formatKickoffJstCompact,
   formatKickoffJstDate,
   formatKickoffJstTime,
 } from "@/lib/format/kickoff";
-import { getTeamColor } from "@/lib/format/team-identity";
+import { formatRoundLabel } from "@/lib/format/round-label";
+import { getTeamDisplayName } from "@/lib/format/team";
+import { getTeamPosterName } from "@/lib/format/team-kit";
 import { getCurrentJstWeekRangeUtc } from "@/lib/format/week";
 import {
-  getHomeReviewExcerpt,
-  selectHomeBoardMatches,
+  selectHomeFutureMatches,
   selectHomeReviews,
   selectHomeTickerMatches,
 } from "@/lib/home-selection";
-import { getPrimarySampleMatchId } from "@/lib/sample-matches";
 import { SITE_URL } from "@/lib/site";
 
+import type { UpcomingCompetition } from "@/components/upcoming-competitions";
+import type { CompetitionRow } from "@/lib/db/queries/competitions";
+import type { MatchListItem, UpcomingMatch } from "@/lib/db/queries/matches";
 import type { Metadata } from "next";
 
 export const revalidate = 60;
 
-function isFeaturedCompetitionMatch(
-  match: { competition: { family: string; season: string } },
-  featuredCompetition: { family: string; season: string },
-) {
+const SECTION_CLASS =
+  "border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]";
+const HEADING_CLASS = "font-heading text-2xl font-extrabold";
+const PILL_CLASS =
+  "inline-flex min-h-11 items-center rounded-full border border-[var(--color-ink)] px-5 text-sm font-bold transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]";
+
+function CompetitionLinks({ links }: { links: Map<string, string> }) {
   return (
-    match.competition.family === featuredCompetition.family &&
-    match.competition.season === featuredCompetition.season
+    <ul className="mt-1 grid gap-x-8 sm:grid-cols-2">
+      {[...links].map(([href, label]) => (
+        <li key={href}>
+          <Link
+            className="flex min-h-12 items-center border-b border-[var(--color-rule)] text-[15px] font-bold underline-offset-4 hover:text-[var(--color-accent)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+            href={href}
+          >
+            {label}
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
+}
+
+/** 並んだ試合がどれも同じ大会の同じ節なら、その節のページへ送る。 */
+function getSharedRound(
+  matches: UpcomingMatch[],
+): { href: string; label: string } | null {
+  const first = matches[0];
+
+  if (
+    !first ||
+    first.round === null ||
+    matches.some(
+      (match) =>
+        match.round !== first.round ||
+        match.competition.slug !== first.competition.slug,
+    )
+  ) {
+    return null;
+  }
+
+  return {
+    href: `/c/${first.competition.family}/${first.competition.season}/round/${first.round}`,
+    label: `${formatRoundLabel(first.round, first.competition.family)}の全試合を見る`,
+  };
+}
+
+function getResultHeadline(match: MatchListItem): string | null {
+  if (match.homeScore === null || match.awayScore === null) return null;
+
+  const margin = match.homeScore - match.awayScore;
+  if (margin === 0) return "引き分け";
+
+  const winner = margin > 0 ? match.homeTeam : match.awayTeam;
+  const name = getTeamPosterName({
+    ...winner,
+    name: getTeamDisplayName(winner),
+  });
+
+  return `${name} ${Math.abs(margin)}点差で勝利`;
 }
 
 export const metadata: Metadata = {
@@ -102,151 +149,155 @@ export const metadata: Metadata = {
   title: { absolute: "海外ラグビー 試合結果・順位・日本語レビュー | Tryline" },
 };
 
+/** まだ始まっていない大会を、開幕の早い順に 2 つまで選ぶ。 */
+async function listUpcomingCompetitions(
+  seasons: (CompetitionRow | null)[],
+  now: Date,
+): Promise<UpcomingCompetition[]> {
+  const today = formatKickoffJstDate(now.toISOString()).slice(0, 10);
+  const waiting = seasons
+    .filter(
+      (season): season is CompetitionRow & { startDate: string } =>
+        season !== null &&
+        season.matchCount > 0 &&
+        season.startDate !== null &&
+        season.startDate > today,
+    )
+    .sort((left, right) => left.startDate.localeCompare(right.startDate))
+    .slice(0, 2);
+
+  if (waiting.length === 0) {
+    return [];
+  }
+
+  const japanMatch = await getNextMatchForTeamSlug("japan", now.toISOString());
+  const competitions = await Promise.all(
+    waiting.map(async (season) => {
+      const isJapanMatch = japanMatch?.competition.slug === season.slug;
+      const match = isJapanMatch
+        ? japanMatch
+        : await getNextMatchForCompetition({
+            family: season.family,
+            season: season.season,
+          });
+
+      return match
+        ? {
+            href: `/c/${season.family}/${season.season}`,
+            isJapanMatch,
+            match,
+            title: formatCompetitionTitle(season, season.season),
+          }
+        : null;
+    }),
+  );
+
+  return competitions.filter((competition) => competition !== null);
+}
+
 export default async function HomePage() {
+  const now = new Date();
   const weekRange = getCurrentJstWeekRangeUtc();
-  const sampleMatchId = await getPrimarySampleMatchId();
-  const featuredCompetition = await getFeaturedCompetition();
   const [
     families,
-    reviewedFamilies,
     recentReviewGroups,
-    sampleMatch,
     weeklyMatches,
     upcomingMatches,
-    featuredCompetitionNextMatch,
     allTeams,
   ] = await Promise.all([
     listFamilies(),
-    getRecentlyReviewedFamilies(4),
     getRecentlyReviewedCompetitionGroups("ja"),
-    getRecentlyReviewedMatchById(sampleMatchId, "ja"),
     getMatchesInRange(weekRange.startUtcIso, weekRange.endUtcIso),
     getUpcomingMatches(5),
-    getNextMatchForCompetition({
-      family: featuredCompetition.family,
-      season: featuredCompetition.season,
-    }),
     listAllTeams(),
   ]);
-  const recentReviewGroup =
-    recentReviewGroups.length === 1 ? recentReviewGroups[0] : null;
-  const [recentReviewStandings, recentReviewNextMatch] = recentReviewGroup
-    ? await Promise.all([
-        getStandingsForCompetition(recentReviewGroup.competition.slug),
-        getNextMatchForCompetition({
-          family: recentReviewGroup.competition.family,
-          season: recentReviewGroup.competition.season,
-        }),
-      ])
-    : [[], null];
-  const shouldShowRecentReviewStatusPane =
-    recentReviewStandings.length > 0 || recentReviewNextMatch !== null;
-  const seasonsByFamily = await listSeasonsByFamilies(families);
-  const homepageCompetitionLinks = sortHomepageCompetitionLinks(
-    (
-      await Promise.all(
-        families.filter((family) => !isRetiredCompetitionFamily(family)).map(async (family) => {
-          const latestSeason = selectLatestSeasonWithMatches(
-            seasonsByFamily.get(family) ?? [],
-          );
-
-          if (!latestSeason || latestSeason.matchCount === 0) {
-            return null;
-          }
-
-          return {
-            endDate: latestSeason.endDate,
-            family,
-            name: latestSeason.name,
-            publishedContentCount: latestSeason.publishedContentCount,
-            publishedRecapCount: latestSeason.publishedRecapCount,
-            season: latestSeason.season,
-          };
-        }),
-      )
-    ).filter((link) => link !== null),
+  const activeFamilies = families.filter(
+    (family) => !isRetiredCompetitionFamily(family),
   );
-  const now = new Date();
+  const seasonsByFamily = await listSeasonsByFamilies(activeFamilies);
+  const latestSeasons = activeFamilies.map((family) =>
+    selectLatestSeasonWithMatches(seasonsByFamily.get(family) ?? []),
+  );
+  const upcomingCompetitions = await listUpcomingCompetitions(
+    latestSeasons,
+    now,
+  );
+  const homepageCompetitionLinks = sortHomepageCompetitionLinks(
+    latestSeasons.flatMap((season) =>
+      season && season.matchCount > 0
+        ? [
+            {
+              endDate: season.endDate,
+              family: season.family,
+              name: season.name,
+              name_ja: season.nameJa,
+              publishedContentCount: season.publishedContentCount,
+              publishedRecapCount: season.publishedRecapCount,
+              season: season.season,
+            },
+          ]
+        : [],
+    ),
+  );
   const nowIso = now.toISOString();
   const tickerMatches = selectHomeTickerMatches(weeklyMatches, now);
   const homepageWeekMatches = weeklyMatches
     .filter((match) => match.kickoffAt > nowIso)
     .slice(0, 6);
-  const homepageBoardMatches = selectHomeBoardMatches({
-    weekMatches: weeklyMatches,
-    upcomingMatches,
+  const futureMatches = selectHomeFutureMatches({
     now,
+    upcomingMatches,
+    weekMatches: weeklyMatches,
   });
-  if (homepageBoardMatches.length === 0) {
+  if (futureMatches.length === 0) {
     const nextMatch = await getNextUpcomingMatch();
-    if (nextMatch) homepageBoardMatches.push(nextMatch);
+    if (nextMatch) futureMatches.push(nextMatch);
   }
-  const weekCompetitionIds = homepageBoardMatches
-    .map((match) => match.competition.id)
-    .filter((id): id is string => Boolean(id));
-  const homepageStandingPositions =
-    await getStandingPositionLookupForCompetitions(weekCompetitionIds);
-  const homepageFocusMatchId = selectCalendarFocusMatchId(
+  const focusMatchId = selectCalendarFocusMatchId(
     homepageWeekMatches,
-    homepageStandingPositions,
+    await getStandingPositionLookupForCompetitions(
+      futureMatches.flatMap((match) => match.competition.id ?? []),
+    ),
   );
-  const homepageFutureMatches = homepageBoardMatches.filter(
-    (match) => match.status === "scheduled" && match.kickoffAt > nowIso,
-  );
-  const homepageHeroMatch =
-    homepageFutureMatches.find((match) => match.id === homepageFocusMatchId) ??
-    homepageFutureMatches[0];
-  const homepageHeroNextMatch = homepageFutureMatches.find(
-    (match) => match.id !== homepageHeroMatch?.id,
-  );
-  const featuredCompetitionMatches = homepageWeekMatches.filter((match) =>
-    isFeaturedCompetitionMatch(match, featuredCompetition),
-  );
-  const featuredCompetitionLink = homepageCompetitionLinks.find(
-    (competition) =>
-      competition.family === featuredCompetition.family &&
-      competition.season === featuredCompetition.season,
-  );
-  const featuredCompetitionStats = {
-    nextMatchLabel: featuredCompetitionNextMatch
-      ? `${formatKickoffJstDate(featuredCompetitionNextMatch.kickoffAt)} ${formatKickoffJstTime(featuredCompetitionNextMatch.kickoffAt, featuredCompetitionNextMatch.kickoffTimeTbd)}`
-      : "次回日程を確認中",
-    nextMatchSubLabel: featuredCompetitionNextMatch
-      ? `${featuredCompetitionNextMatch.homeTeam.name} 対 ${featuredCompetitionNextMatch.awayTeam.name}`
-      : "今季の予定は確認でき次第反映します",
-    publishedReviewCount: featuredCompetitionLink?.publishedRecapCount ?? 0,
-    weekMatchCount: featuredCompetitionMatches.length,
-  };
-  const homeReviews = selectHomeReviews(recentReviewGroups);
-  const [leadReview, ...minorReviews] = homeReviews;
-  const exploreLinks = new Map<string, { label: string; href: string }>();
+  const heroMatch =
+    futureMatches.find((match) => match.id === focusMatchId) ??
+    futureMatches[0];
+  const nextMatches = futureMatches
+    .filter((match) => match.id !== heroMatch?.id)
+    .slice(0, 4);
+  const hasSeveralCompetitions =
+    new Set(nextMatches.map((match) => match.competition.slug)).size > 1;
+  const sharedRound = getSharedRound(nextMatches);
+  const reviews = selectHomeReviews(recentReviewGroups);
+  const today = formatKickoffJstDate(nowIso).slice(0, 10);
+  const currentLinks = new Map<string, string>();
+  const finishedLinks = new Map<string, string>();
   for (const competition of homepageCompetitionLinks) {
-    const href = `/c/${competition.family}/${competition.season}`;
-    exploreLinks.set(href, {
-      href,
-      label: `${formatFamilyName(competition.family)} ${competition.season} 最新シーズン`,
-    });
+    const isFinished =
+      competition.endDate !== null && competition.endDate < today;
+    (isFinished ? finishedLinks : currentLinks).set(
+      `/c/${competition.family}/${competition.season}`,
+      formatCompetitionTitle(
+        {
+          family: competition.family,
+          name: competition.name,
+          nameJa: competition.name_ja,
+        },
+        competition.season,
+      ),
+    );
     if (competition.family === "rwc") {
-      exploreLinks.set("/c/rwc/2027", {
-        href: "/c/rwc/2027",
-        label: "ラグビーワールドカップ 2027",
-      });
+      currentLinks.set("/c/rwc/2027", "ラグビーワールドカップ 2027");
     }
   }
-  // Keep every competition destination, including groups outside the three cards.
-  for (const competition of [
-    ...reviewedFamilies.map((item) => ({
-      family: item.family,
-      season: item.competitionSeason,
-    })),
-    ...recentReviewGroups.map((group) => group.competition),
-  ]) {
+  for (const { competition } of recentReviewGroups) {
     const href = `/c/${competition.family}/${competition.season}`;
-    if (!exploreLinks.has(href))
-      exploreLinks.set(href, {
+    if (!currentLinks.has(href) && !finishedLinks.has(href)) {
+      finishedLinks.set(
         href,
-        label: `${formatFamilyName(competition.family)} ${competition.season}`,
-      });
+        formatCompetitionTitle(competition, competition.season),
+      );
+    }
   }
   const jsonLd = [
     {
@@ -286,40 +337,20 @@ export default async function HomePage() {
         <section className="tl-home-hero overflow-clip border-b border-[var(--color-rule)]">
           <div
             className={
-              homepageHeroMatch
+              heroMatch
                 ? "grid items-center lg:grid-cols-[minmax(0,1fr)_min(57vw,900px)] lg:gap-11 lg:py-10"
                 : "mx-auto max-w-[1536px] py-8"
             }
           >
-            {homepageHeroMatch && (
+            {heroMatch && (
               <div className="min-w-0 lg:order-2">
                 <MatchPoster
                   countdownLabel={getNextMatchCountdownLabel(
-                    homepageHeroMatch.kickoffAt,
+                    heroMatch.kickoffAt,
                     now,
                   )}
-                  match={homepageHeroMatch}
+                  match={heroMatch}
                 />
-                {homepageHeroNextMatch && (
-                  <Link
-                    className="mx-4 flex min-h-11 flex-wrap items-center gap-x-4 border-b border-[var(--color-ink)] py-2 text-sm hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] sm:mx-6 lg:ml-0 lg:mr-8"
-                    href={`/matches/${homepageHeroNextMatch.id}`}
-                  >
-                    <span className="text-[13px] text-[var(--color-ink-muted)]">
-                      ほかの試合
-                    </span>
-                    <span className="font-bold">
-                      {homepageHeroNextMatch.homeTeam.name} 対{" "}
-                      {homepageHeroNextMatch.awayTeam.name}
-                    </span>
-                    <span className="tabular-nums sm:ml-auto">
-                      {formatKickoffJstCompact(
-                        homepageHeroNextMatch.kickoffAt,
-                        homepageHeroNextMatch.kickoffTimeTbd,
-                      )}
-                    </span>
-                  </Link>
-                )}
               </div>
             )}
             <div className="min-w-0 px-4 py-6 sm:px-6 md:px-8 lg:order-1 lg:pl-[max(2rem,calc((100vw-1536px)/2+2rem))] lg:pr-0">
@@ -370,7 +401,7 @@ export default async function HomePage() {
                 </TrackedLink>
                 <HomepagePremiumCta />
               </div>
-              {homepageWeekMatches.length === 0 && homepageHeroMatch && (
+              {homepageWeekMatches.length === 0 && heroMatch && (
                 <Link
                   className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-ink-muted)] underline underline-offset-4 hover:text-[var(--color-accent)]"
                   href="/?notifications=open"
@@ -444,331 +475,129 @@ export default async function HomePage() {
           </aside>
         )}
 
-        {homepageBoardMatches.length > 0 && (
-          <section
-            aria-labelledby="home-week-heading"
-            className="mx-auto max-w-[1536px] px-4 pt-6 sm:px-6 sm:pt-6 md:px-8"
-          >
-            <div className="tl-section-heading mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--color-rule)] pb-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-brass)]">
-                  Next matches / 日本時間
-                </p>
-                <h2
-                  className="mt-2 text-3xl font-extrabold"
-                  id="home-week-heading"
-                >
-                  これからの試合
-                </h2>
-              </div>
-            </div>
-            <HomeMatchdayBoard
-              focusMatchId={homepageFocusMatchId}
-              matches={homepageBoardMatches}
-              standingPositions={homepageStandingPositions}
-            />
-            <TrackedLink
-              analytics={{
-                cta_id: "home_hero_calendar",
-                cta_location: "home_hero",
-                destination: "calendar",
-                label: "今週の全試合を見る",
-              }}
-              className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-              href="/calendar"
-            >
-              今週の全試合を見る →
-            </TrackedLink>
-          </section>
-        )}
-
         <HomepageFavoriteTeams allTeams={allTeams} />
 
-        <div className="mx-auto max-w-[1536px] space-y-6 px-4 py-6 sm:px-6 sm:py-6 md:px-8">
-          <section className="tl-editorial-section space-y-3">
-            <h2 className="font-serif text-2xl font-extrabold text-[var(--color-ink)] sm:text-3xl">
-              注目大会
-            </h2>
-            <FeaturedCompetitionCard
-              description={featuredCompetition.description}
-              family={featuredCompetition.family}
-              headline={featuredCompetition.headline}
-              season={featuredCompetition.season}
-              stats={featuredCompetitionStats}
-            />
-          </section>
+        <div className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 md:px-8">
+          {nextMatches.length > 0 && (
+            <section
+              aria-labelledby="home-next-heading"
+              className={SECTION_CLASS}
+            >
+              <h2 className={HEADING_CLASS} id="home-next-heading">
+                このあとの試合
+              </h2>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-4">
+                {nextMatches.map((match) => (
+                  <MatchBand
+                    key={match.id}
+                    location="home_board"
+                    match={match}
+                    showDate
+                    tag={
+                      hasSeveralCompetitions
+                        ? formatFamilyShortName(match.competition.family)
+                        : null
+                    }
+                    venueLabel={null}
+                  />
+                ))}
+              </div>
+              <TrackedLink
+                analytics={{
+                  cta_id: "home_next_matches",
+                  cta_location: "home_next_matches",
+                  destination: sharedRound ? "round" : "calendar",
+                  label: sharedRound?.label ?? "試合カレンダーを見る",
+                }}
+                className={`mt-4 ${PILL_CLASS}`}
+                href={sharedRound?.href ?? "/calendar"}
+              >
+                {sharedRound?.label ?? "試合カレンダーを見る"}
+              </TrackedLink>
+            </section>
+          )}
 
-          {leadReview && (
+          {reviews.length > 0 && (
             <section
               aria-labelledby="home-reviews-heading"
-              className="tl-editorial-section space-y-4"
+              className={SECTION_CLASS}
             >
-              <h2
-                id="home-reviews-heading"
-                className="border-b border-[var(--color-rule)] pb-3 text-3xl font-extrabold text-[var(--color-ink)]"
-              >
-                最近のレビュー
-              </h2>
-              <div
-                className={`tl-editorial-reviews grid grid-cols-1 items-start gap-5 ${minorReviews.length > 0 || shouldShowRecentReviewStatusPane ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" : ""}`}
-              >
-                <article
-                  className="tl-review-card tl-review-lead tl-hover min-w-0"
-                  data-review-size="lead"
-                  style={
-                    {
-                      "--team-home": getTeamColor(leadReview.homeTeam.slug),
-                      "--team-away": getTeamColor(leadReview.awayTeam.slug),
-                    } as React.CSSProperties
-                  }
-                  key={leadReview.id}
+              <div className="flex items-center justify-between gap-3">
+                <h2
+                  className={`${HEADING_CLASS} max-[359px]:text-[21px]`}
+                  id="home-reviews-heading"
                 >
-                  <Link
-                    className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-accent)]"
-                    href={`/matches/${leadReview.id}`}
-                  >
-                    <div
-                      aria-label="最新レビューのスコア"
-                      className="tl-review-visual"
-                    >
-                      <span className="tl-visual-code">
-                        {leadReview.homeTeam.shortCode ||
-                          leadReview.homeTeam.name}
-                        <i aria-hidden="true">/</i>
-                        {leadReview.awayTeam.shortCode ||
-                          leadReview.awayTeam.name}
-                      </span>
-                      <strong className="tl-review-score tabular-nums">
-                        <HomepageSpoilerScore location="home_results" className="min-h-11 text-white">
-                          {leadReview.homeScore}–{leadReview.awayScore}
-                        </HomepageSpoilerScore>
-                      </strong>
-                      <span className="tl-visual-footer">
-                        <span>{leadReview.homeTeam.name}</span>
-                        <span>対</span>
-                        <span>{leadReview.awayTeam.name}</span>
-                      </span>
-                    </div>
-                    <div className="tl-review-copy">
-                      <p className="text-xs font-semibold text-[var(--color-brass)]">
-                        {formatCompetitionTitle(
-                          leadReview.competition,
-                          leadReview.competition.season,
-                        )}
-                      </p>
-                      <h3 className="mt-2 text-xl font-extrabold text-[var(--color-ink)] sm:text-2xl">
-                        {leadReview.homeTeam.name} 対 {leadReview.awayTeam.name}
-                      </h3>
-                      <p data-spoiler-outcome className="mt-3 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-                        {getHomeReviewExcerpt(leadReview.recapExcerpt)}
-                      </p>
-                      <span className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] group-hover:underline">
-                        レビューを読む →
-                      </span>
-                    </div>
-                  </Link>
-                </article>
-                {(minorReviews.length > 0 ||
-                  shouldShowRecentReviewStatusPane) && (
-                  <div className="tl-review-minors min-w-0 space-y-4">
-                    {minorReviews.map((match) => (
-                      <article
-                        className="tl-review-card tl-review-small tl-hover"
-                        data-review-size="minor"
-                        style={
-                          {
-                            "--team-home": getTeamColor(match.homeTeam.slug),
-                            "--team-away": getTeamColor(match.awayTeam.slug),
-                          } as React.CSSProperties
-                        }
-                        key={match.id}
-                      >
-                        <Link
-                          className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-accent)]"
-                          href={`/matches/${match.id}`}
-                        >
-                          <div className="tl-review-visual">
-                            <span className="tl-visual-code">
-                              {match.homeTeam.shortCode || match.homeTeam.name}
-                              <i aria-hidden="true">/</i>
-                              {match.awayTeam.shortCode || match.awayTeam.name}
-                            </span>
-                            <strong className="tl-review-score tabular-nums">
-                              <HomepageSpoilerScore location="home_results" className="min-h-11 max-w-full px-1 text-[10px] text-white">
-                                {match.homeScore}–{match.awayScore}
-                              </HomepageSpoilerScore>
-                            </strong>
-                          </div>
-                          <div className="tl-review-copy min-w-0">
-                            <p className="text-[11px] font-semibold text-[var(--color-brass)]">
-                              {formatCompetitionTitle(
-                                match.competition,
-                                match.competition.season,
-                              )}
-                            </p>
-                            <h3 className="mt-2 text-sm font-extrabold leading-relaxed text-[var(--color-ink)] sm:text-base">
-                              {match.homeTeam.name} 対 {match.awayTeam.name}
-                            </h3>
-                            <span className="mt-2 inline-flex items-center text-xs font-semibold text-[var(--color-accent)] group-hover:underline">
-                              レビューを読む →
-                            </span>
-                          </div>
-                        </Link>
-                      </article>
-                    ))}
-                    {recentReviewGroup && shouldShowRecentReviewStatusPane && (
-                      <aside className="min-w-0 border-t border-[var(--color-rule)] pt-3">
-                        <div className="flex items-center justify-between gap-3">
-                          <h3 className="text-sm font-extrabold text-[var(--color-ink)]">
-                            大会の現在地
-                          </h3>
-                          <span className="text-[11px] font-semibold text-[var(--color-ink-muted)]">
-                            {formatCompetitionTitle(
-                              recentReviewGroup.competition,
-                              recentReviewGroup.competition.season,
-                            )}
-                          </span>
-                        </div>
-                        <div
-                          className={`mt-3 grid grid-cols-1 gap-3 ${recentReviewStandings.length > 0 ? "xl:grid-cols-[minmax(0,1fr)_10rem]" : ""}`}
-                        >
-                          {recentReviewStandings.length > 0 && (
-                            <div className="min-w-0">
-                              <StandingsTable
-                                compact
-                                excerptThreshold={5}
-                                highlightedTeams={[
-                                  recentReviewGroup.hero.homeTeam.name,
-                                  recentReviewGroup.hero.awayTeam.name,
-                                ]}
-                                standings={recentReviewStandings}
-                                title="現在の順位"
-                              />
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            {recentReviewNextMatch && (
-                              <Link
-                                className="group flex min-h-11 flex-wrap content-start items-start justify-between gap-3 rounded-sm border border-[var(--color-rule)] bg-card p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
-                                href={`/matches/${recentReviewNextMatch.id}`}
-                              >
-                                <div className="min-w-0">
-                                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-ink-muted)]">
-                                    次戦
-                                  </p>
-                                  <p className="mt-1 break-words text-sm font-bold text-[var(--color-ink)] group-hover:text-[var(--color-accent)]">
-                                    {recentReviewNextMatch.homeTeam.name} 対{" "}
-                                    {recentReviewNextMatch.awayTeam.name}
-                                  </p>
-                                </div>
-                                <time
-                                  className="shrink-0 text-right text-xs tabular-nums text-[var(--color-ink-muted)]"
-                                  dateTime={
-                                    recentReviewNextMatch.kickoffTimeTbd
-                                      ? formatKickoffJstDate(
-                                          recentReviewNextMatch.kickoffAt,
-                                        ).slice(0, 10)
-                                      : recentReviewNextMatch.kickoffAt
-                                  }
-                                >
-                                  {formatKickoffJstDate(
-                                    recentReviewNextMatch.kickoffAt,
-                                  )}
-                                  <br />
-                                  {formatKickoffJstTime(
-                                    recentReviewNextMatch.kickoffAt,
-                                    recentReviewNextMatch.kickoffTimeTbd,
-                                  )}
-                                </time>
-                              </Link>
-                            )}
-                            <Link
-                              className="mt-3 inline-flex min-h-11 items-center text-sm font-bold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-                              href={`/c/${recentReviewGroup.competition.family}/${recentReviewGroup.competition.season}`}
-                            >
-                              大会ページを見る →
-                            </Link>
-                          </div>
-                        </div>
-                      </aside>
-                    )}
-                  </div>
-                )}
+                  最近のレビュー
+                </h2>
+                <SpoilerGuardToggle
+                  className="shrink-0 border-[var(--color-ink)] max-[359px]:px-2"
+                  location="home_reviews"
+                />
               </div>
-              {(sampleMatch || PREMIUM_SALES_ENABLED) && (
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-[var(--color-rule)] pt-2">
-                  {sampleMatch && (
-                    <TrackedLink
-                      analytics={{
-                        content_type: "recap",
-                        cta_id: "home_recent_reviews_sample_recap",
-                        cta_location: "home_recent_reviews",
-                        destination: "sample_match",
-                        is_sample: true,
-                        label: "無料サンプルを読む",
-                        match_id: sampleMatch.id,
-                      }}
-                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-                      href={`/matches/${sampleMatch.id}`}
-                    >
-                      無料サンプルを読む →
-                    </TrackedLink>
-                  )}
-                  {PREMIUM_SALES_ENABLED && (
-                    <TrackedLink
-                      analytics={{
-                        cta_id: "home_recent_reviews_pricing",
-                        cta_location: "home_recent_reviews",
-                        destination: "pricing",
-                        label: "他のレビューも7日間無料で読む",
-                      }}
-                      className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-                      href="/pricing"
-                    >
-                      他のレビューも 7 日間無料で読む
-                    </TrackedLink>
-                  )}
-                </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-4">
+                {reviews.map((match) => (
+                  <MatchBand
+                    headline={getResultHeadline(match)}
+                    key={match.id}
+                    location="home_results"
+                    match={match}
+                    scoreLabel={
+                      match.round !== null
+                        ? formatRoundLabel(
+                            match.round,
+                            match.competition.family,
+                          )
+                        : undefined
+                    }
+                    tag={formatFamilyShortName(match.competition.family)}
+                    venueLabel={null}
+                  />
+                ))}
+              </div>
+              {PREMIUM_SALES_ENABLED && (
+                <TrackedLink
+                  analytics={{
+                    cta_id: "home_recent_reviews_pricing",
+                    cta_location: "home_recent_reviews",
+                    destination: "pricing",
+                    label: "他のレビューも7日間無料で読む",
+                  }}
+                  className={`mt-4 ${PILL_CLASS}`}
+                  href="/pricing"
+                >
+                  他のレビューも 7 日間無料で読む
+                </TrackedLink>
               )}
             </section>
           )}
 
-          <section className="bg-[var(--color-ink-strong)] p-4 sm:p-6">
-            <div className="mx-auto max-w-3xl">
-              <HomeIntroFilm />
-            </div>
-          </section>
+          <UpcomingCompetitions competitions={upcomingCompetitions} now={now} />
 
           <NewsletterSignup source="home" />
 
           <section
             aria-labelledby="home-competitions-heading"
-            className="space-y-3 border-t border-[var(--color-rule)] pt-5"
+            className={SECTION_CLASS}
           >
-            <h2
-              id="home-competitions-heading"
-              className="text-xl font-extrabold text-[var(--color-ink)]"
-            >
+            <h2 className={HEADING_CLASS} id="home-competitions-heading">
               大会から探す
             </h2>
-            {exploreLinks.size === 0 ? (
-              <p className="text-sm text-[var(--color-ink-muted)]">
+            {currentLinks.size + finishedLinks.size === 0 ? (
+              <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
                 表示できる大会はありません
               </p>
             ) : (
-              <ul className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 md:grid-cols-4">
-                {[...exploreLinks.values()].map(({ href, label }) => (
-                  <li className="min-w-0" key={href}>
-                    <Link
-                      className="inline-flex min-h-11 items-center py-2 text-xs leading-relaxed text-[var(--color-ink-muted)] hover:text-[var(--color-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
-                      href={href}
-                      aria-label={label}
-                    >
-                      {label.replace(/ 最新シーズン$/, "")}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <CompetitionLinks links={currentLinks} />
+                {finishedLinks.size > 0 && (
+                  <details>
+                    <summary className="inline-flex min-h-12 cursor-pointer items-center text-sm font-bold underline underline-offset-4 hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]">
+                      終わった大会を見る
+                    </summary>
+                    <CompetitionLinks links={finishedLinks} />
+                  </details>
+                )}
+              </>
             )}
           </section>
         </div>

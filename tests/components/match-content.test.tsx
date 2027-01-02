@@ -56,23 +56,6 @@ describe("MatchContent", () => {
     expect(screen.getByText("項目1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tryline" })).toBeInTheDocument();
     expect(screen.getByText("列1")).toBeInTheDocument();
-    expect(
-      screen.getByText("週末の注目試合と無料サンプルは X / note で更新中"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "フォローする" })).toHaveAttribute(
-      "href",
-      "https://x.com/tryline_rugbyjp",
-    );
-    expect(screen.getByRole("link", { name: "フォローする" })).toHaveAttribute(
-      "target",
-      "_blank",
-    );
-    expect(
-      screen.getByRole("link", { name: "note @tryline_rugbyjp" }),
-    ).toHaveAttribute("href", "https://note.com/tryline_rugbyjp");
-    expect(
-      screen.getByRole("link", { name: "note @tryline_rugbyjp" }),
-    ).toHaveAttribute("target", "_blank");
   });
 
   it("does not create executable script elements", () => {
@@ -135,7 +118,7 @@ describe("MatchContent", () => {
       <MatchContent content={baseContent} contentType="preview" isPremium />,
     );
 
-    expect(screen.getByText("2027-02-04 23:12 JST 更新")).toBeInTheDocument();
+    expect(screen.getByText("2027年2月4日更新")).toBeInTheDocument();
   });
 
   it("keeps markdown within a readable inner column", () => {
@@ -148,9 +131,8 @@ describe("MatchContent", () => {
     );
 
     expect(screen.getByText("本文カラムの確認").parentElement).toHaveClass(
-      "mx-auto",
-      "max-w-[40em]",
-      "text-[15px]",
+      "max-w-[42em]",
+      "text-[17px]",
     );
   });
 
@@ -169,7 +151,6 @@ describe("MatchContent", () => {
       />,
     );
 
-    expect(screen.queryByRole("navigation", { name: "目次" })).toBeNull();
     expect(screen.getByText(/続きは Premium/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Premium で全文を読む" }),
@@ -245,16 +226,9 @@ describe("MatchContent", () => {
     );
 
     expect(screen.getByText("次のセクション")).toBeInTheDocument();
-    expect(screen.getByText("ターニングポイント →")).toBeInTheDocument();
+    expect(screen.getByText("ターニングポイント")).toBeInTheDocument();
     expect(screen.getByText(secondSectionText)).toBeInTheDocument();
     expect(screen.queryByText("ロック本文")).toBeNull();
-    expect(screen.getByRole("link", { name: "フォローする" })).toHaveAttribute(
-      "rel",
-      "noopener noreferrer",
-    );
-    expect(
-      screen.getByRole("link", { name: "note @tryline_rugbyjp" }),
-    ).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("does not lock recap content when there are only two h1 headings", () => {
@@ -294,7 +268,7 @@ describe("MatchContent", () => {
     expect(screen.getByText("無料内の小見出し")).toBeInTheDocument();
     expect(screen.getByText("小見出し本文")).toBeInTheDocument();
     expect(screen.getByText("全体像本文")).toBeInTheDocument();
-    expect(screen.getByText("有料セクション →")).toBeInTheDocument();
+    expect(screen.getByText("有料セクション")).toBeInTheDocument();
     expect(screen.queryByText("ロック本文")).toBeNull();
   });
 
@@ -381,7 +355,7 @@ describe("MatchContent", () => {
     expect(screen.getByText("ターニングポイント")).toBeInTheDocument();
   });
 
-  it("shows full content and TOC for premium users", () => {
+  it("shows full content for premium users", () => {
     const lockedText = "プレミアム本文";
 
     render(
@@ -395,9 +369,6 @@ describe("MatchContent", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("navigation", { name: "目次" }),
-    ).toBeInTheDocument();
     expect(screen.getByText(lockedText)).toBeInTheDocument();
     expect(screen.queryByText(/続きは Premium/)).toBeNull();
   });

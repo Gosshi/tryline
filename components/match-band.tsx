@@ -18,10 +18,14 @@ import type { SeasonMatchNote } from "@/lib/format/season-summary";
 
 type MatchBandProps = {
   contentStatus?: MatchContentStatus;
+  /** 帯の下に置く 1 行。結果が分かる文なので、スコアを隠すときは出さない。 */
+  headline?: string | null;
   large?: boolean;
   location?: string;
   match: MatchListItem;
   note?: SeasonMatchNote;
+  /** スコアの間に置く語。省くと「終了」など試合の状態。 */
+  scoreLabel?: string;
   showDate?: boolean;
   tag?: string | null;
   venueLabel?: string | null;
@@ -30,10 +34,12 @@ type MatchBandProps = {
 /** 両チームの色で塗り分けた帯。下の黒い段に時刻か結果を置く。 */
 export function MatchBand({
   contentStatus,
+  headline,
   large = false,
   location = "match_band",
   match,
   note,
+  scoreLabel,
   showDate = false,
   tag,
   venueLabel = match.venue ? formatVenueJa(match.venue) : null,
@@ -99,7 +105,7 @@ export function MatchBand({
                   {homeScore}
                 </span>
                 <span className="font-body text-xs text-[#d5b88b]">
-                  {getStatusPresentation(match.status).label}
+                  {scoreLabel ?? getStatusPresentation(match.status).label}
                 </span>
                 <span className={scoreClass(awayScore, homeScore)}>
                   {awayScore}
@@ -144,6 +150,14 @@ export function MatchBand({
           </span>
         )}
       </span>
+      {headline && (
+        <span
+          className="block bg-card px-3 pb-2.5 pt-2 font-heading text-lg font-extrabold leading-snug text-[var(--color-ink)] group-hover:underline group-hover:underline-offset-4"
+          data-spoiler-outcome
+        >
+          {headline}
+        </span>
+      )}
     </Link>
   );
 }

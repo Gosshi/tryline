@@ -3,13 +3,11 @@
 import Link from "next/link";
 
 import { FavoriteTeamFollowButton } from "@/components/favorite-team-follow-button";
+import { MatchBand } from "@/components/match-band";
 import { MatchHeader } from "@/components/match-header";
 import { MotionCountGate } from "@/components/touchline-motion";
 import { useUserState } from "@/components/user-state-provider";
-import {
-  formatKickoffJstDate,
-  formatKickoffJstTime,
-} from "@/lib/format/kickoff";
+import { formatFamilyShortName } from "@/lib/format/competition";
 
 import type { CalendarSubscription } from "@/lib/calendar/subscribe";
 import type {
@@ -32,12 +30,14 @@ export function MatchDetailHeader({
   headToHeadHref,
   match,
   scoring,
+  showTeamLinks,
 }: {
   calendarSubscription: CalendarSubscription | null;
   countdownLabel: string | null;
   headToHeadHref: string | null;
   match: MatchDetail;
   scoring?: ScoringFigureData | null;
+  showTeamLinks?: boolean;
 }) {
   const userState = useUserState();
 
@@ -49,6 +49,7 @@ export function MatchDetailHeader({
         headToHeadHref={headToHeadHref}
         match={match}
         scoring={scoring}
+        showTeamLinks={showTeamLinks}
       />
     </MotionCountGate>
   );
@@ -79,115 +80,49 @@ export function MatchFavoriteTeamControls({ teams }: { teams: MatchTeams }) {
 export function NextWatchSection({
   nextMatches,
   relatedRecaps,
-  teams,
 }: {
   nextMatches: TeamNextMatch[];
   relatedRecaps: RecentlyReviewedMatch[];
-  teams: MatchTeams;
 }) {
-  const userState = useUserState();
-  const nextMatchByTeam = new Map(
-    nextMatches.map((entry) => [entry.teamId, entry.match]),
-  );
+  const matches = [
+    ...new Map(nextMatches.map(({ match }) => [match.id, match])).values(),
+  ];
 
   return (
-    <section className="rounded-[var(--radius-md)] bg-white p-5 shadow-[var(--shadow-soft)] sm:p-6">
-      <div className="mb-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
-          Next
-        </p>
-        <h2 className="mt-1 text-lg font-extrabold tracking-tight text-slate-950">
-          次に見る
-        </h2>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        {teams.map((team) => {
-          const nextMatch = nextMatchByTeam.get(team.id) ?? null;
-
-          return (
-            <article
-              className="rounded-xl border border-slate-200 bg-slate-50 p-4"
-              key={team.id}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-[var(--color-ink-muted)]">
-                    {team.name} の次戦
-                  </p>
-                  {nextMatch ? (
-                    <Link
-                      className="mt-1 block text-sm font-bold text-[var(--color-ink)] transition-colors hover:text-[var(--color-accent)]"
-                      href={`/matches/${nextMatch.id}`}
-                    >
-                      {nextMatch.homeTeam.name} 対 {nextMatch.awayTeam.name}
-                    </Link>
-                  ) : (
-                    <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
-                      次戦は未定です
-                    </p>
-                  )}
-                </div>
-                {nextMatch && (
-                  <time
-                    className="shrink-0 text-right text-xs tabular-nums text-[var(--color-ink-muted)]"
-                    dateTime={
-                      nextMatch.kickoffTimeTbd
-                        ? formatKickoffJstDate(nextMatch.kickoffAt).slice(0, 10)
-                        : nextMatch.kickoffAt
-                    }
-                  >
-                    <span className="block font-semibold text-[var(--color-accent)]">
-                      {formatKickoffJstDate(nextMatch.kickoffAt)}
-                    </span>
-                    {formatKickoffJstTime(
-                      nextMatch.kickoffAt,
-                      nextMatch.kickoffTimeTbd,
-                    )}
-                  </time>
-                )}
-              </div>
-              <div className="mt-3">
-                {userState?.user ? (
-                  <FavoriteTeamFollowButton
-                    className="min-h-9 px-3 py-1.5"
-                    initialFavoriteTeamSlugs={userState.favoriteTeamSlugs}
-                    source="match_detail_next_watch"
-                    teamName={team.name}
-                    teamSlug={team.slug}
-                  />
-                ) : (
-                  <Link
-                    className="inline-flex min-h-9 items-center justify-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-ink)] transition-colors hover:border-slate-300 hover:text-[var(--color-accent)]"
-                    href={`/teams/${team.slug}`}
-                  >
-                    このチームを追う
-                  </Link>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </div>
+    <section className="border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]">
+      <h2 className="font-heading text-2xl font-extrabold text-[var(--color-ink)]">
+        両チームの次の試合
+      </h2>
+      {matches.length > 0 ? (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 sm:gap-4">
+          {matches.map((match) => (
+            <MatchBand
+              key={match.id}
+              location="match_next"
+              match={match}
+              showDate
+              tag={formatFamilyShortName(match.competition.family)}
+              venueLabel={null}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="mt-2 text-[15px]">次戦は未定です</p>
+      )}
 
       {relatedRecaps.length > 0 && (
-        <div data-spoiler-content className="mt-5 border-t border-slate-100 pt-4">
-          <h3 className="text-sm font-extrabold text-[var(--color-ink)]">
+        <div className="mt-6">
+          <h3 className="border-b border-[var(--color-ink)] pb-1.5 font-heading text-[17px] font-extrabold text-[var(--color-ink)]">
             同じ大会のレビュー
           </h3>
-          <ul className="mt-3 space-y-2">
+          <ul>
             {relatedRecaps.map((recap) => (
               <li key={recap.id}>
                 <Link
-                  className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 text-sm transition-colors hover:border-slate-200 hover:bg-slate-50"
+                  className="flex min-h-12 items-center border-b border-[var(--color-rule)] py-2 text-[15px] font-bold leading-snug underline-offset-4 hover:text-[var(--color-accent)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                   href={`/matches/${recap.id}`}
                 >
-                  <span className="min-w-0 truncate font-semibold text-[var(--color-ink)]">
-                    {recap.homeTeam.name} 対 {recap.awayTeam.name}
-                  </span>
-                  <span className="shrink-0 text-xs font-medium text-[var(--color-accent)]">
-                    読む →
-                  </span>
+                  {recap.homeTeam.name} 対 {recap.awayTeam.name}
                 </Link>
               </li>
             ))}
@@ -196,7 +131,7 @@ export function NextWatchSection({
       )}
 
       <Link
-        className="mt-5 inline-flex w-full items-center justify-center rounded-full bg-[var(--color-accent)] px-4 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90 sm:w-auto"
+        className="mt-4 inline-flex min-h-11 items-center rounded-full border border-[var(--color-ink)] px-5 text-sm font-bold transition-colors hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
         href="/calendar"
       >
         今週の全試合を見る

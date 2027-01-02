@@ -21,24 +21,10 @@ const COPY: Record<
   },
 };
 
-const ICON: Record<ContentPlaceholderProps["state"], string> = {
-  not_covered: "—",
-  pre_window: "🕐",
-  preparing: "⏳",
-  unavailable: "—",
-};
-
 export function ContentPlaceholder({ state, type }: ContentPlaceholderProps) {
   return (
-    <div className="rounded-lg border border-slate-100 bg-slate-50 px-5 py-5">
-      <div className="flex items-center gap-2">
-        <span aria-hidden className="shrink-0 text-base leading-none" role="img">
-          {ICON[state]}
-        </span>
-        <p className="text-sm font-medium text-[var(--color-ink)]">
-          {COPY[type][state]}
-        </p>
-      </div>
-    </div>
+    <p className="border-y border-[var(--color-rule)] py-3 text-[15px] font-bold text-[var(--color-ink)]">
+      {COPY[type][state]}
+    </p>
   );
 }

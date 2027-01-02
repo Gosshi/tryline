@@ -1,194 +1,180 @@
-"use client";
-
-import { useState } from "react";
-
-import { resolveMatchKits } from "@/lib/format/team-kit";
+import { getTeamPosterName, resolveMatchKits } from "@/lib/format/team-kit";
 
 import type { ScorePoint } from "@/lib/format/match-timeline";
 
+type GraphTeam = { name: string; shortCode: string; slug: string };
+
 type ScoreGraphProps = {
-  awayTeamName: string;
-  awayTeamSlug: string;
+  away: GraphTeam;
   finalAwayScore: number;
   finalHomeScore: number;
-  homeTeamName: string;
-  homeTeamSlug: string;
+  home: GraphTeam;
+  language?: "en" | "ja";
   timeline: ScorePoint[];
 };
 
-const WIDTH = 560;
-const HEIGHT = 120;
-const PADDING = { bottom: 20, left: 28, right: 8, top: 8 };
+const WIDTH = 366;
+const HEIGHT = 214;
+const PLOT = { bottom: 178, left: 6, right: 286, top: 30 };
+/** 右端の点数とチーム名どうしが重ならない間隔 */
+const LABEL_GAP = 42;
+
+const LABELS = {
+  en: { end: "Full time", half: "Half time", start: "Kick-off" },
+  ja: { end: "終了", half: "前半終了", start: "開始" },
+} as const;
 
 export function ScoreGraph({
-  awayTeamName,
-  awayTeamSlug,
+  away,
   finalAwayScore,
   finalHomeScore,
-  homeTeamName,
-  homeTeamSlug,
+  home,
+  language = "ja",
   timeline,
 }: ScoreGraphProps) {
-  const [tooltip, setTooltip] = useState<{
-    text: string;
-    x: number;
-    y: number;
-  } | null>(null);
-  const maxMinute = Math.max(...timeline.map((point) => point.minute), 80);
-  const maxScore = Math.max(finalHomeScore, finalAwayScore, 20) + 5;
-  const { home, away, dashAwayLine } = resolveMatchKits(homeTeamSlug, awayTeamSlug);
-  const homeColor = home.lineColor;
-  const awayColor = away.lineColor;
+  const labels = LABELS[language];
+  const kits = resolveMatchKits(home.slug, away.slug);
+  const maxMinute = Math.max(80, ...timeline.map((point) => point.minute));
+  const maxScore = Math.max(finalHomeScore, finalAwayScore, 10);
   const toX = (minute: number) =>
-    PADDING.left +
-    (minute / maxMinute) * (WIDTH - PADDING.left - PADDING.right);
+    PLOT.left + (minute / maxMinute) * (PLOT.right - PLOT.left);
   const toY = (score: number) =>
-    PADDING.top +
-    (1 - score / maxScore) * (HEIGHT - PADDING.top - PADDING.bottom);
-  function stepPath(scoreKey: "homeScore" | "awayScore") {
-    let path = `M${toX(0)},${toY(0)}`;
-    for (const point of timeline) {
-      path += ` H${toX(point.minute)} V${toY(point[scoreKey])}`;
-    }
-    return path + ` H${toX(maxMinute)}`;
-  }
-  const homePath = stepPath("homeScore");
-  const awayPath = stepPath("awayScore");
+    PLOT.bottom - (score / maxScore) * (PLOT.bottom - PLOT.top);
+  const half = timeline.filter((point) => point.minute <= 40).at(-1);
+  const halfScore = `${half?.homeScore ?? 0}-${half?.awayScore ?? 0}`;
+  const sides = [
+    {
+      kit: kits.home,
+      name: getTeamPosterName(home, language),
+      score: finalHomeScore,
+      scoreKey: "homeScore" as const,
+    },
+    {
+      kit: kits.away,
+      name: getTeamPosterName(away, language),
+      score: finalAwayScore,
+      scoreKey: "awayScore" as const,
+    },
+    // 点の多いほうを奥に塗り、少ないほうが隠れないようにする。
+  ].sort((left, right) => right.score - left.score);
+  const line = (scoreKey: "awayScore" | "homeScore") =>
+    timeline.reduce(
+      (path, point) =>
+        `${path}H${toX(point.minute).toFixed(1)}V${toY(point[scoreKey]).toFixed(1)}`,
+      `M${toX(0)} ${toY(0)}`,
+    ) + `H${toX(maxMinute)}`;
+  const topLabelY = Math.min(
+    toY(sides[0]!.score) + 8,
+    toY(sides[1]!.score) + 8 - LABEL_GAP,
+  );
+  const labelY = [
+    Math.max(topLabelY, 22),
+    Math.max(toY(sides[1]!.score) + 8, Math.max(topLabelY, 22) + LABEL_GAP),
+  ];
+  // いちばん下の名前が時間の目盛りに重なる分だけ、両方を持ち上げる。
+  const lift = Math.max(0, labelY[1]! - (PLOT.bottom - 18));
 
   return (
-    <div className="tl-score-graph relative w-full overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-panel)] px-2 pt-2">
-      <svg
-        data-tl-motion="chart"
-        aria-label="スコア推移グラフ"
-        className="w-full"
-        role="img"
-        style={{ height: "144px" }}
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+    <svg
+      aria-label={
+        language === "ja"
+          ? `得点の流れ。前半は${halfScore}、試合終了で${finalHomeScore}-${finalAwayScore}。`
+          : `Score flow. ${halfScore} at half time, ${finalHomeScore}-${finalAwayScore} at full time.`
+      }
+      className="tl-score-graph block h-auto w-full max-w-[640px]"
+      data-tl-motion="chart"
+      role="img"
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+    >
+      <g data-tl-lines strokeLinejoin="round">
+        {sides.map(({ kit, scoreKey }) => (
+          <path
+            d={`${line(scoreKey)}V${PLOT.bottom}Z`}
+            fill={kit.ground}
+            key={scoreKey}
+          />
+        ))}
+        {sides.map(({ scoreKey }) => (
+          <path
+            d={line(scoreKey)}
+            fill="none"
+            key={scoreKey}
+            stroke="#20232a"
+            strokeWidth={1.25}
+          />
+        ))}
+      </g>
+      <path
+        d={`M${toX(40)} 20V${PLOT.bottom}`}
+        stroke="#20232a"
+        strokeDasharray="3 4"
+      />
+      <path
+        d={`M${PLOT.left} ${PLOT.bottom}H${PLOT.right}`}
+        stroke="#20232a"
+        strokeWidth={2}
+      />
+      <text
+        className="font-number font-bold"
+        fill="#20232a"
+        fontSize={16}
+        textAnchor="middle"
+        x={toX(40)}
+        y={14}
       >
-        {[0, Math.round(maxScore / 2), maxScore].map((score) => (
-          <g key={score}>
-            <line
-              stroke="#d8d5ce"
-              strokeWidth={0.5}
-              x1={PADDING.left}
-              x2={WIDTH - PADDING.right}
-              y1={toY(score)}
-              y2={toY(score)}
+        {halfScore}
+      </text>
+      {[
+        { anchor: "start", label: labels.start, minute: 0 },
+        { anchor: "middle", label: labels.half, minute: 40 },
+        { anchor: "end", label: labels.end, minute: maxMinute },
+      ].map(({ anchor, label, minute }) => (
+        <text
+          className="font-body font-bold"
+          fill="#5c6069"
+          fontSize={12}
+          key={label}
+          textAnchor={anchor as "end" | "middle" | "start"}
+          x={toX(minute)}
+          y={PLOT.bottom + 20}
+        >
+          {label}
+        </text>
+      ))}
+      {sides.map(({ kit, name, score, scoreKey }, index) => {
+        const y = labelY[index]! - lift;
+
+        return (
+          <g key={scoreKey}>
+            <rect
+              fill={kit.ground}
+              height={33}
+              stroke="#20232a"
+              width={5}
+              x={PLOT.right + 6}
+              y={y - 17}
             />
             <text
-              fill="#606269"
-              fontSize={11}
-              textAnchor="end"
-              x={PADDING.left - 4}
-              y={toY(score) + 4}
+              className="font-number font-bold"
+              fill="#20232a"
+              fontSize={23}
+              x={PLOT.right + 16}
+              y={y}
             >
               {score}
             </text>
-          </g>
-        ))}
-        <line
-          stroke="#d8d5ce"
-          strokeDasharray="3,3"
-          strokeWidth={0.5}
-          x1={toX(80)}
-          x2={toX(80)}
-          y1={PADDING.top}
-          y2={HEIGHT - PADDING.bottom}
-        />
-        <g data-tl-lines>
-          <path
-            d={homePath}
-            fill="none"
-            stroke={homeColor}
-            strokeLinejoin="round"
-            strokeWidth={3}
-          />
-          <path
-            d={awayPath}
-            fill="none"
-            stroke={awayColor}
-            strokeDasharray={dashAwayLine ? "6 4" : undefined}
-            strokeLinejoin="round"
-            strokeWidth={3}
-          />
-          {timeline
-            .filter((point) => point.type !== "kickoff")
-            .map((point, index) => {
-              const cx = toX(point.minute);
-              const cy = toY(
-                point.team === "home" ? point.homeScore : point.awayScore,
-              );
-              const color = point.team === "home" ? homeColor : awayColor;
-
-              return (
-                <circle
-                  className="cursor-pointer"
-                  cx={cx}
-                  cy={cy}
-                  fill={color}
-                  key={`${point.minute}-${point.type}-${index}`}
-                  onMouseEnter={() =>
-                    setTooltip({
-                      text: `${point.minute}' ${point.playerName ?? ""}（${point.type}）`,
-                      x: cx,
-                      y: cy,
-                    })
-                  }
-                  onMouseLeave={() => setTooltip(null)}
-                  r={3}
-                />
-              );
-            })}
-        </g>
-        {[0, 20, 40, 60, 80].map((minute) => (
-          <text
-            fill="#606269"
-            fontSize={11}
-            key={minute}
-            textAnchor="middle"
-            x={toX(minute)}
-            y={HEIGHT - 4}
-          >
-            {`${minute}'`}
-          </text>
-        ))}
-        {tooltip && (
-          <g>
-            <rect
-              fill="#1f2530"
-              height={18}
-              opacity={0.85}
-              rx={3}
-              width={tooltip.text.length * 6 + 8}
-              x={tooltip.x + 6}
-              y={tooltip.y - 20}
-            />
             <text
-              fill="white"
-              fontSize={10}
-              x={tooltip.x + 10}
-              y={tooltip.y - 7}
+              className="font-body font-bold"
+              fill="#20232a"
+              fontSize={11}
+              x={PLOT.right + 16}
+              y={y + 14}
             >
-              {tooltip.text}
+              {name}
             </text>
           </g>
-        )}
-      </svg>
-      <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-[var(--color-rule)] py-3 text-xs text-[var(--color-ink-muted)]">
-        {[
-          { name: homeTeamName, color: homeColor },
-          { name: awayTeamName, color: awayColor, dashed: dashAwayLine },
-        ].map(({ name, color, dashed }) => (
-          <span className="inline-flex items-center gap-2" key={name}>
-            <i
-              aria-hidden="true"
-              className="w-5"
-              style={{ borderTop: `3px ${dashed ? "dashed" : "solid"} ${color}` }}
-            />
-            {name}
-          </span>
-        ))}
-      </div>
-    </div>
+        );
+      })}
+    </svg>
   );
 }

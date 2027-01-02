@@ -224,7 +224,7 @@ describe("/calendar page", () => {
     ).toHaveAttribute("href", "#subscribe");
     expect(document.getElementById("subscribe")).not.toBeNull();
     expect(
-      screen.getByText("今週の海外ラグビーを、見逃さず追う"),
+      screen.getByText("週に1回、まとめて届く"),
     ).toBeInTheDocument();
     expect(screen.getByText("試合開始前に通知します")).toBeInTheDocument();
     expect(
@@ -234,7 +234,7 @@ describe("/calendar page", () => {
       "https://apps.apple.com/jp/app/id6791587357?ct=calendar",
     );
     expect(
-      screen.getByRole("button", { name: "無料で今週のまとめを受け取る" }),
+      screen.getByRole("button", { name: "無料で受け取る" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("大会別に見る")).not.toBeInTheDocument();
     expect(screen.getByText(/今週は試合がありません/)).toBeInTheDocument();

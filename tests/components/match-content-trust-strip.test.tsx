@@ -34,16 +34,16 @@ describe("MatchContentTrustStrip", () => {
     );
 
     expect(screen.getByText("ラインアップ確認済み")).toBeInTheDocument();
-    expect(screen.getAllByText("出典: en.wikipedia.org")).toHaveLength(1);
-    expect(screen.getByText("出典: rugby-japan.jp")).toHaveAttribute(
+    expect(screen.getAllByText("en.wikipedia.org")).toHaveLength(1);
+    expect(screen.getByText("rugby-japan.jp")).toHaveAttribute(
       "href",
       "https://www.rugby-japan.jp/news/example",
     );
-    expect(screen.getByText("出典: en.wikipedia.org")).toHaveAttribute(
+    expect(screen.getByText("en.wikipedia.org")).toHaveAttribute(
       "target",
       "_blank",
     );
-    expect(screen.getByText("出典: en.wikipedia.org")).toHaveAttribute(
+    expect(screen.getByText("en.wikipedia.org")).toHaveAttribute(
       "rel",
       "noopener noreferrer",
     );
@@ -57,9 +57,8 @@ describe("MatchContentTrustStrip", () => {
       />,
     );
 
-    expect(screen.getByText("出典: en.wikipedia.org")).not.toHaveAttribute(
-      "href",
-    );
+    expect(screen.getByText("出典: en.wikipedia.org")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("adds a neutral integrity disclosure without changing existing trust labels", () => {
@@ -82,7 +81,7 @@ describe("MatchContentTrustStrip", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("ラインアップ確認済み")).toBeInTheDocument();
-    expect(screen.getByText("出典: rugby-japan.jp")).toHaveAttribute(
+    expect(screen.getByText("rugby-japan.jp")).toHaveAttribute(
       "href",
       "https://www.rugby-japan.jp/news/example",
     );
