@@ -7,6 +7,7 @@ import {
   containsUngroundedPlayerReference,
   containsUnsupportedStatistic,
   hasConfirmedSourcedFactLineup,
+  hasSourcedSelectionFact,
 } from "@/lib/content/fabrication-guard";
 import { buildJrfuLineupSourcedFacts } from "@/lib/llm/sourced-facts/fetch";
 
@@ -226,6 +227,26 @@ describe("containsUnsupportedStatistic", () => {
     ).toBe(false);
   });
 
+  it("allows a penalty mentioned as an incident or as an unknown cause", () => {
+    for (const text of [
+      "特定の反則が19点に直接つながったとは特定できない。",
+      "モールを守る際に反則を犯していた。",
+      "ラインアウトのミスや反則で相手に勢いを与えたと話した。",
+    ]) {
+      expect(containsUnsupportedStatistic(text)).toBe(false);
+    }
+  });
+
+  it("still requires a source for a penalty count", () => {
+    for (const text of [
+      "横浜は22反則を記録した",
+      "反則は栃木が12だった",
+      "反則数は12だった",
+    ]) {
+      expect(containsUnsupportedStatistic(text)).toBe(true);
+    }
+  });
+
   it("does not treat penalty goal wording as an unsupported statistic", () => {
     expect(
       containsUnsupportedStatistic("アイルランドはペナルティゴールを決めた"),
@@ -308,5 +329,28 @@ describe("containsContradictedZeroStatClaim", () => {
         null,
       ),
     ).toBe(false);
+  });
+});
+
+describe("hasSourcedSelectionFact", () => {
+  const fact = (text: string, confidence: "high" | "medium" = "high") =>
+    ({ confidence, fact: text }) as SourcedFactInput;
+
+  it("accepts one high-confidence fact naming a selected player", () => {
+    expect(
+      hasSourcedSelectionFact([fact("ベイリン・サリヴァンが13番で先発する。")]),
+    ).toBe(true);
+  });
+
+  it("rejects medium confidence, no selection, and no facts", () => {
+    expect(
+      hasSourcedSelectionFact([
+        fact("ベイリン・サリヴァンが13番で先発する。", "medium"),
+      ]),
+    ).toBe(false);
+    expect(hasSourcedSelectionFact([fact("両チームは昨季2度対戦した。")])).toBe(
+      false,
+    );
+    expect(hasSourcedSelectionFact([])).toBe(false);
   });
 });

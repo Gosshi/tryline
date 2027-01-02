@@ -28,7 +28,11 @@ type ZeroClaimTeamStats = {
 };
 
 const UNSUPPORTED_STATISTIC_PATTERN =
-  /\d+\s*%|成功率|テリトリー|支配率|ポゼッション|ランメートル|ラインブレイク|獲得率|スティール率|22m進入|\d+回中\d+回|反則/;
+  /\d+\s*%|成功率|テリトリー|支配率|ポゼッション|ランメートル|ラインブレイク|獲得率|スティール率|22m進入|\d+回中\d+回/;
+// Only how many penalties a side gave away needs a source. "反則" alone is also
+// used for a single incident or to say that the cause is unknown.
+const PENALTY_COUNT_CLAIM_PATTERN =
+  /\d+\s*(?:つの|回の|個の)?反則|反則[^。、\d]{0,12}\d+(?![\d分点])|反則(?:数|の数)?(?:が|は|を|も)?\s*(?:なし|ゼロ|無|犯さ|少な|多|最多|最少|重ね|抑え)/;
 const KEY_PLAYER_CONTEXT_PATTERN =
   /キープレイヤー|注目選手|注目のマッチアップ|マッチアップ|スタメン|先発|出場メンバー/;
 const RUGBY_POSITION_PATTERN =
@@ -37,6 +41,8 @@ const PLAYER_WITH_POSITION_PATTERN =
   /[一-龥々ァ-ヶーA-Za-z][一-龥々ァ-ヶーA-Za-z・\s]{1,30}[（(]\s*(?:プロップ|フッカー|ロック|フランカー|ナンバー8|スクラムハーフ|フライハーフ|センター|ウイング|フルバック|PR|HO|LO|FL|No\.?\s*8|SH|SO|CTB|WTB|FB)\s*[）)]/;
 const LINEUP_FACT_PATTERN =
   /先発|起用|リザーブ|スタメン|出場メンバー|starting XV|replacements/i;
+const SELECTION_FACT_PATTERN =
+  /先発|起用|リザーブ|スタメン|出場メンバー|主将|復帰|\d{1,2}番|starting|starts? at|named at|captain|bench|replacements|fly-half|scrum-half|full-?back|wing|centre|hooker|prop|lock|flanker/i;
 const PERSON_LIKE_NAME_PATTERN =
   /[一-龥々ぁ-んァ-ヶー]{2,}|[A-Z][a-z]+(?:[ -][A-Z][a-z]+)+/;
 const NUMBERED_PLAYER_NAME_PATTERN =
@@ -75,11 +81,13 @@ function extractStatisticSignals(text: string): string[] {
     "獲得率",
     "スティール率",
     "22m進入",
-    "反則",
   ]) {
     if (text.includes(keyword)) {
       signals.add(keyword);
     }
+  }
+  if (PENALTY_COUNT_CLAIM_PATTERN.test(text)) {
+    signals.add("反則");
   }
 
   return [...signals];
@@ -113,7 +121,10 @@ export function containsUnsupportedStatistic(
   text: string,
   supportedFacts: string[] = [],
 ): boolean {
-  if (!UNSUPPORTED_STATISTIC_PATTERN.test(text)) {
+  if (
+    !UNSUPPORTED_STATISTIC_PATTERN.test(text) &&
+    !PENALTY_COUNT_CLAIM_PATTERN.test(text)
+  ) {
     return false;
   }
 
@@ -182,6 +193,26 @@ export function hasConfirmedSourcedFactLineup(
   });
 }
 
+/**
+ * Previews written before the full team sheet is out rely on facts such as
+ * "X starts at fly-half". Every name is checked separately against the input,
+ * so one sourced selection fact is enough to allow player references.
+ */
+export function hasSourcedSelectionFact(
+  sourcedFacts: readonly SourcedFactInput[],
+): boolean {
+  return sourcedFacts.some((sourcedFact) => {
+    const fact = sourcedFact?.fact;
+
+    return (
+      sourcedFact?.confidence === "high" &&
+      typeof fact === "string" &&
+      SELECTION_FACT_PATTERN.test(fact) &&
+      PERSON_LIKE_NAME_PATTERN.test(fact)
+    );
+  });
+}
+
 export function containsRosterEnumeration(text: string): boolean {
   const normalized = text.trim();
 
@@ -192,12 +223,15 @@ export function containsRosterEnumeration(text: string): boolean {
   const rosterEnumerationLength = normalized
     .split("。")
     .reduce((total, sentence) => {
-      const pairCount = sentence.match(NUMBERED_PLAYER_NAME_PATTERN)?.length ?? 0;
+      const pairCount =
+        sentence.match(NUMBERED_PLAYER_NAME_PATTERN)?.length ?? 0;
 
       return pairCount >= 3 ? total + sentence.length + 1 : total;
     }, 0);
 
-  return rosterEnumerationLength / normalized.length > ROSTER_ENUMERATION_MIN_RATIO;
+  return (
+    rosterEnumerationLength / normalized.length > ROSTER_ENUMERATION_MIN_RATIO
+  );
 }
 
 export function containsUngroundedPlayerReference(

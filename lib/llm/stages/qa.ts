@@ -619,6 +619,7 @@ function applyDeterministicQaGuards(
 
   if (
     options.contentType !== "recap" ||
+    options.language === "en" ||
     !options.hasEvents ||
     options.narrative.includes("# ターニングポイント")
   ) {
