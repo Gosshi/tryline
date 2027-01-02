@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
         "/api/home/",
         "/api/user/",
         "/api/chat/",
+        "/api/research/",
       ],
       userAgent: "*",
     },

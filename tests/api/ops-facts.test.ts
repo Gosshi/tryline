@@ -167,6 +167,7 @@ describe("ops page", () => {
         "/api/home/",
         "/api/user/",
         "/api/chat/",
+        "/api/research/",
       ],
     });
   });

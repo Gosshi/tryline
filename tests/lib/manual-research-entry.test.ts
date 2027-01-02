@@ -141,4 +141,32 @@ describe("manual entry", () => {
       onConflict: "match_id,content_type,fact",
     });
   });
+  it.each([
+    ["ops_bulk_paste", 1],
+    ["claude_research", 0],
+  ] as const)(
+    "accepts a source that refuses the check only when a person read it: %s",
+    async (entryPath, savedCount) => {
+      mocks.validate.mockResolvedValue({
+        ok: false,
+        reason: "HTTP 403",
+        status: 403,
+      });
+      const result = await saveManualResearchFacts({
+        entryPath,
+        matchId: "match-id",
+        paste: {
+          skippedLines: [],
+          sources: [
+            {
+              facts: [{ fact: "事実", lineNumber: 1 }],
+              sourceUrl: "https://example.com/a",
+            },
+          ],
+        },
+      });
+      expect(result.savedCount).toBe(savedCount);
+      expect(result.rejectedSources).toHaveLength(1 - savedCount);
+    },
+  );
 });

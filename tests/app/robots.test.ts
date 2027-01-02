@@ -19,6 +19,7 @@ describe("robots user-specific API exclusions", () => {
       "/api/home/",
       "/api/user/",
       "/api/chat/",
+      "/api/research/",
     ]);
   });
 
