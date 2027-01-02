@@ -14,6 +14,7 @@ import {
   getV1BroadcastsForMatches,
 } from "@/lib/api/v1/server";
 import { buildNewsItems } from "@/lib/api/v1/stories";
+import { publishesMatchArticles } from "@/lib/competitions/article-policy";
 import { getMatchEventsForMatch } from "@/lib/db/queries/match-events";
 import { getMatchLineupsForMatch } from "@/lib/db/queries/match-lineups";
 import {
@@ -225,6 +226,7 @@ export async function GET(
         }),
       ),
       pool_name: match.poolName,
+      publishes_articles: publishesMatchArticles(match.competition.family),
       related_news: [
         ...buildNewsItems(match, sourcedFacts, "pre"),
         ...buildNewsItems(match, sourcedFacts, "post"),

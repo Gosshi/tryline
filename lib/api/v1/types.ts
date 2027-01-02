@@ -161,6 +161,8 @@ export type V1MatchDetail = {
   lineups: V1MatchLineupPlayer[];
   next_team_matches: V1NextReadMatch[];
   pool_name: string | null;
+  /** 試合ごとのプレビュー・レビューを載せる大会か */
+  publishes_articles: boolean;
   related_news: V1StoryItem[];
   related_recaps: V1NextReadMatch[];
   result_headline: string | null;

@@ -18,7 +18,7 @@ iOS アプリを Web と同じ見た目（チームカラー、ゴールポス�
 - `V1CalendarMatch.result_headline`: 結果の 1 行。`calendar` で終わった試合だけに入る。`stories` と大会の試合一覧では null
 - 大会（`V1Competition`）: `teams`（色の帯）、`progress`（終わった節と全体の節）、`next_match`、`retired`
   - `teams`、`progress`、`next_match` は、更新を続けていて、終了日を過ぎていない大会だけに入る。過去の大会の試合は読み込まない
-- 試合の詳細（`V1MatchDetail`）: `venue_ja`、`result_headline`、`score_facts`、`scoring_figure`
+- 試合の詳細（`V1MatchDetail`）: `venue_ja`、`result_headline`、`score_facts`、`scoring_figure`、`publishes_articles`（試合ごとの記事を載せる大会か）
   - 得点の記録が最終スコアと合わない試合では、`score_facts` は空、`scoring_figure` は null
 
 `result_headline`、`score_facts`、`scoring_figure` は結果が分かる項目。スコアを隠しているとき、アプリは表示も読み上げもしない。

@@ -298,6 +298,7 @@ describe("GET /api/v1/matches/[id]", () => {
     expect(body.data.match.events).toEqual([]);
     expect(body.data.match.scoring_figure).toBeNull();
     expect(body.data.match.score_facts).toEqual([]);
+    expect(body.data.match.publishes_articles).toBe(true);
   });
 
   it("returns the 19 events when their 32–35 total matches the first match", async () => {
