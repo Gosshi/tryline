@@ -474,6 +474,7 @@ describe("competition hub indexing", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText(/63–14/)).toBeInTheDocument();
     expect(screen.getByText("最終順位")).toBeInTheDocument();
+    expect(screen.queryByText("順位表")).not.toBeInTheDocument();
     expect(screen.getByText("優勝: Fiji")).toBeInTheDocument();
   });
 

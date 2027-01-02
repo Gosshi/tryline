@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { CompetitionTitle } from "@/components/competition-title";
 import { CompetitionViewingGuide } from "@/components/competition-viewing-guide";
 import { FixtureDays } from "@/components/fixture-days";
 import { JapanMatchesBlock } from "@/components/japan-matches-block";
@@ -364,13 +365,7 @@ export default async function CompetitionHubPage({ params }: Props) {
               ))}
             </div>
             <h1 className="text-balance pb-2.5 pt-3.5 font-heading text-[28px] font-extrabold leading-tight [overflow-wrap:anywhere] [word-break:keep-all] min-[360px]:text-[30px] sm:text-[46px]">
-              {formatFamilyName(competition)
-                .split(/(?<=・)/)
-                .map((part, index) => (
-                  <span className="inline-block" key={index}>
-                    {part}
-                  </span>
-                ))}
+              <CompetitionTitle name={formatFamilyName(competition)} />
             </h1>
             {teams.length > 0 && (
               <div aria-hidden className="flex h-3.5">
@@ -461,6 +456,7 @@ export default async function CompetitionHubPage({ params }: Props) {
                   compact
                   accentColor={getCompetitionFamilyColor(competition)}
                   standings={excerptStandings}
+                  title={null}
                 />
               )}
               {hasStandings && (

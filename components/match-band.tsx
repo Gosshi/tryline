@@ -15,6 +15,7 @@ import { formatVenueJa } from "@/lib/format/venue-ja";
 import type { MatchContentStatus } from "@/lib/db/queries/match-content";
 import type { MatchListItem } from "@/lib/db/queries/matches";
 import type { SeasonMatchNote } from "@/lib/format/season-summary";
+import type { CSSProperties } from "react";
 
 type MatchBandProps = {
   contentStatus?: MatchContentStatus;
@@ -65,9 +66,15 @@ export function MatchBand({
 
   return (
     <Link
-      className="group flex flex-col border border-[var(--color-ink-strong)] bg-[var(--color-ink-strong)] font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2"
+      className="group relative flex flex-col border border-[var(--color-ink-strong)] bg-[var(--color-ink-strong)] font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2"
       data-match-layout="band"
       href={`/matches/${match.id}`}
+      style={
+        {
+          "--team-away": kits.away.ground,
+          "--team-home": kits.home.ground,
+        } as CSSProperties
+      }
     >
       <span className="grid flex-1 grid-cols-2">
         {[

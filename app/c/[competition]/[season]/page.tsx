@@ -4,6 +4,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { CalendarSubscribe } from "@/components/calendar-subscribe";
+import { CompetitionTitle } from "@/components/competition-title";
 import { CompetitionViewingGuide } from "@/components/competition-viewing-guide";
 import { IosAppCta } from "@/components/ios-app-cta";
 import { JapanMatchesBlock } from "@/components/japan-matches-block";
@@ -762,7 +763,7 @@ export default async function SeasonPage({ params }: Props) {
             )}
           </div>
           <h1 className="text-balance pb-2.5 pt-3.5 font-heading text-[30px] font-extrabold leading-tight [word-break:keep-all] sm:text-[46px]">
-            {competitionTitle}
+            <CompetitionTitle name={competitionTitle} />
           </h1>
           {seasonTeams.length > 0 && (
             <div aria-hidden className="flex h-3.5">
