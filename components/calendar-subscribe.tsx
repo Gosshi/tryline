@@ -176,71 +176,42 @@ export function CalendarSubscribePicker({
 }: {
   teams: CalendarSubscription[];
 }) {
+  const options = [JAPAN_SUBSCRIPTION, ALL_MATCHES_SUBSCRIPTION, ...teams];
   const [selected, setSelected] =
     useState<CalendarSubscription>(JAPAN_SUBSCRIPTION);
-  const selectedTeam = teams.find((team) => team.feed === selected.feed);
 
   return (
     <section
-      className="scroll-mt-24 space-y-4 border border-[var(--color-rule)] bg-card px-4 py-5 sm:px-6"
+      className="scroll-mt-20 border-t-[3px] border-[var(--color-ink)] pt-3.5 [border-top-style:double]"
       id="subscribe"
     >
-      <h2
-        aria-live="polite"
-        className="text-balance text-xl font-extrabold text-[var(--color-ink)]"
-      >
-        {getHeading(selected.subject)}
+      <h2 className="font-heading text-[23px] font-extrabold">
+        試合を自分のカレンダーに入れる
       </h2>
-      <div
-        aria-label="カレンダーに入れる試合"
-        className="flex flex-wrap gap-2"
-        role="group"
-      >
-        {[JAPAN_SUBSCRIPTION, ALL_MATCHES_SUBSCRIPTION].map((option) => (
-          <button
-            aria-pressed={selected.feed === option.feed}
-            className={`min-h-11 border px-4 text-sm font-bold transition-colors ${FOCUS_CLASS} ${
-              selected.feed === option.feed
-                ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-white"
-                : "border-[var(--color-rule)] bg-card text-[var(--color-ink)] hover:border-[var(--color-ink)]"
-            }`}
-            key={option.feed}
-            onClick={() => setSelected(option)}
-            type="button"
-          >
-            {option.subject}
-          </button>
-        ))}
+      <div className="mt-2.5 space-y-3 border border-[var(--color-ink)] bg-card p-4 sm:px-6">
         <select
-          aria-label="リーグワンのチーム"
-          className={`min-h-11 max-w-full border bg-card px-3 text-base font-bold text-[var(--color-ink)] sm:text-sm ${FOCUS_CLASS} ${
-            selectedTeam
-              ? "border-[var(--color-ink)]"
-              : "border-[var(--color-rule)]"
-          }`}
+          aria-label="カレンダーに入れる試合"
+          className={`bg-paper min-h-11 max-w-full rounded-full border border-[var(--color-ink)] px-4 text-base font-bold text-[var(--color-ink)] ${FOCUS_CLASS}`}
           onChange={(event) => {
-            const team = teams.find(
-              (option) => option.feed === event.target.value,
+            const option = options.find(
+              ({ feed }) => feed === event.target.value,
             );
-            if (team) setSelected(team);
+            if (option) setSelected(option);
           }}
-          value={selectedTeam?.feed ?? ""}
+          value={selected.feed}
         >
-          <option disabled value="">
-            リーグワンのチーム
-          </option>
-          {teams.map((team) => (
-            <option key={team.feed} value={team.feed}>
-              {team.subject}
+          {options.map((option) => (
+            <option key={option.feed} value={option.feed}>
+              {option.subject}の試合
             </option>
           ))}
         </select>
+        <SubscribeActions
+          key={selected.feed}
+          location="calendar"
+          subscription={selected}
+        />
       </div>
-      <SubscribeActions
-        key={selected.feed}
-        location="calendar"
-        subscription={selected}
-      />
     </section>
   );
 }

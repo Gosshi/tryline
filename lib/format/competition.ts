@@ -93,6 +93,11 @@ export function formatFamilyName(family: string): string {
   );
 }
 
+/** 狭い一覧や絞り込みに使う短い大会名。 */
+export function formatFamilyShortName(family: string): string {
+  return family === "league-one" ? "リーグワン" : formatFamilyName(family);
+}
+
 const POOL_DISPLAY_NAMES: Record<string, string> = {
   "Northern Hemisphere": "北半球",
   "Southern Hemisphere": "南半球",

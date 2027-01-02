@@ -148,20 +148,20 @@ export function PitchFigure({
   showBall,
 }: {
   away: PitchTeam;
-  desktop: "panorama" | "wide";
+  desktop: "narrow" | "panorama" | "wide";
   home: PitchTeam;
   language?: "en" | "ja";
   showBall: boolean;
 }) {
   const kits = resolveMatchKits(home.slug, away.slug);
 
-  return (["narrow", desktop] as const).map((layout) => {
+  return [...new Set(["narrow", desktop] as const)].map((layout) => {
     const pitch = LAYOUTS[layout];
 
     return (
       <svg
         aria-hidden
-        className={`h-auto w-full ${layout === "narrow" ? "sm:hidden" : "hidden sm:block"}`}
+        className={`h-auto w-full ${desktop === "narrow" ? "" : layout === "narrow" ? "sm:hidden" : "hidden sm:block"}`}
         data-pitch-figure={layout}
         key={layout}
         viewBox={`0 0 ${pitch.width} ${pitch.height}`}
