@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { Suspense } from "react";
 
+import { CalendarSubscribe } from "@/components/calendar-subscribe";
 import { CompetitionViewingGuide } from "@/components/competition-viewing-guide";
+import { MatchBand } from "@/components/match-band";
 import { PoolTeamGrid } from "@/components/pool-team-grid";
 import { SeasonMatchGroups } from "@/components/season-match-groups";
 import { StandingsTable } from "@/components/standings-table";
+import { TouchlineMotion } from "@/components/touchline-motion";
+import { JAPAN_SUBSCRIPTION } from "@/lib/calendar/subscribe";
 import {
   getCompetitionBySlug,
   getCompetitionGuide,
@@ -16,15 +19,21 @@ import {
   type MatchListItem,
 } from "@/lib/db/queries/matches";
 import { getPoolStandingsForCompetition } from "@/lib/db/queries/standings";
+import { formatPoolName } from "@/lib/format/competition";
 import {
   formatKickoffJstDate,
   formatKickoffJstTime,
+  getCountdownLabel,
 } from "@/lib/format/kickoff";
-import { groupMatchesByRound } from "@/lib/format/match-groups";
+import {
+  getRoundFilterValue,
+  groupMatchesByRound,
+} from "@/lib/format/match-groups";
 import {
   formatCompetitionBroadcastSentence,
   getSeasonBroadcastGuide,
 } from "@/lib/format/season-summary";
+import { listSeasonTeams } from "@/lib/format/season-teams";
 
 import type { Metadata } from "next";
 
@@ -34,6 +43,24 @@ const RWC2027_OFFICIAL_URL =
   "https://www.rugbyworldcup.com/en/news/976797/about-mens-rugby-world-cup-2027";
 const RWC2027_TOURNAMENT_DATES = "2027年10月1日〜11月13日";
 const RWC2027_TOURNAMENT_MATCH_COUNT = 52;
+const SECTION_CLASS =
+  "border-t-[3px] border-[var(--color-ink)] pt-3 [border-top-style:double]";
+const VENUE_CITIES_JA: Record<string, string> = {
+  Adelaide: "アデレード",
+  Brisbane: "ブリスベン",
+  Melbourne: "メルボルン",
+  Newcastle: "ニューカッスル",
+  Perth: "パース",
+  Sydney: "シドニー",
+  Townsville: "タウンズビル",
+};
+
+/** 「Newcastle Stadium, Newcastle」から都市名を取り出す。 */
+function getRwcVenueCity(venue: string | null): string | null {
+  const city = venue?.split(",").at(-1)?.trim();
+
+  return city ? (VENUE_CITIES_JA[city] ?? city) : null;
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const title =
@@ -113,16 +140,16 @@ function formatMatchKickoffJst(
 function PendingState({ matchCount }: { matchCount?: number }) {
   return (
     <div className="tl-rwc-pending mx-auto max-w-2xl px-6 py-16 text-center">
-      <p className="text-xs font-semibold uppercase tracking-widest text-[var(--color-accent)]">
-        Coming Soon
+      <p className="text-xs font-semibold text-[var(--color-accent)]">
+        準備中
       </p>
       <h1 className="mt-4 font-heading text-4xl font-extrabold text-[var(--color-ink)]">
-        Rugby World Cup 2027
+        ラグビーワールドカップ2027
       </h1>
       <p className="mt-6 text-base leading-relaxed text-[var(--color-ink-muted)]">
         2027年10〜11月、オーストラリア開催。
         <br />
-        プール振り分け・フィクスチャー確定後に順次公開予定です。
+        組分けと日程が決まりしだい掲載します。
       </p>
       {matchCount !== undefined && (
         <div className="mt-6 text-left">
@@ -195,6 +222,9 @@ export default async function RWC2027Page() {
     ),
   ];
   const nextJapanMatch = findNextJapanMatch(matches);
+  const japanMatches = matches
+    .filter((match) => isJapanMatch(match) && match.status !== "cancelled")
+    .sort((left, right) => left.kickoffAt.localeCompare(right.kickoffAt));
   const rwcFaqs = [
     {
       answer: `ラグビーワールドカップ2027は${RWC2027_TOURNAMENT_DATES}に開催されます。`,
@@ -229,69 +259,128 @@ export default async function RWC2027Page() {
   };
 
   return (
-    <main className="tl-scope tl-rwc-page bg-paper min-h-screen">
+    <TouchlineMotion
+      className="tl-rwc-page bg-paper min-h-screen"
+      page="season"
+    >
       <script
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(rwcFaqJsonLd),
         }}
         type="application/ld+json"
       />
-      <header className="tl-season-band tl-rwc-band relative overflow-hidden bg-[var(--color-ink-strong)] text-white">
-        <div
-          aria-hidden="true"
-          className="tl-band-art pointer-events-none absolute inset-0"
-        />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 md:px-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em]">
-            Rugby World Cup
-          </p>
-          <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-            ラグビーワールドカップ2027
-          </h1>
-          <Link
-            className="tl-rwc-band-link mt-4 inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-            href="/c/rwc/2027/bracket"
-          >
-            ノックアウトブラケット →
-          </Link>
-        </div>
-      </header>
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 sm:px-6 md:px-8">
-        {!tournamentStarted && (
-          <PreTournamentBanner matchCount={matches.length} />
-        )}
-
-        {tournamentStarted && poolStandings.length > 0 && (
-          <section className="tl-rwc-standings space-y-6">
-            {poolStandings.map((pool) => (
-              <div className="space-y-3" key={pool.poolName}>
-                <h2 className="font-heading text-2xl font-extrabold text-[var(--color-ink)]">
-                  {pool.poolName} 順位表
-                </h2>
-                <StandingsTable standings={pool.standings} />
-              </div>
-            ))}
-          </section>
-        )}
-
-        <div className="tl-rwc-schedule space-y-5">
-          <Suspense>
-            <SeasonMatchGroups
-              contentStatusMap={Object.fromEntries(contentStatusMap)}
-              family="rwc"
-              groupedMatches={groupedMatches}
-            />
-          </Suspense>
-        </div>
-
-        {!tournamentStarted && (
-          <div className="tl-rwc-pools">
-            <PoolTeamGrid
-              ariaLabel="RWC 2027 プール分け"
-              poolStandings={poolStandings}
-            />
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-4 sm:px-6 sm:py-6 md:px-8">
+        <header>
+          <div className="flex flex-wrap gap-x-4 border-b border-t-[3px] border-[var(--color-rule)] border-t-[var(--color-ink)] py-2 text-[13px] font-bold [border-top-style:double]">
+            <p>10月1日〜11月13日</p>
+            <p>オーストラリア</p>
+            <p>24チーム</p>
           </div>
-        )}
+          <h1 className="pb-2 pt-3.5 font-heading text-[32px] font-extrabold leading-tight [word-break:keep-all] sm:text-[46px]">
+            ラグビー
+            <wbr />
+            ワールドカップ
+            <wbr />
+            2027
+          </h1>
+          {japanMatches.length > 0 && (
+            <section aria-labelledby="japan-heading">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-[var(--color-ink)] py-3">
+                <h2
+                  className="font-heading text-2xl font-extrabold"
+                  id="japan-heading"
+                >
+                  日本の{japanMatches.length}試合
+                </h2>
+                {nextJapanMatch && (
+                  <p className="text-[13px] font-bold text-[var(--color-brass)]">
+                    {nextJapanMatch.id === japanMatches[0]?.id
+                      ? "初戦"
+                      : "次の試合"}{" "}
+                    {getCountdownLabel(nextJapanMatch.kickoffAt, Date.now())}
+                  </p>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {japanMatches.map((match) => (
+                  <MatchBand
+                    contentStatus={contentStatusMap.get(match.id)}
+                    key={match.id}
+                    large
+                    location="rwc_japan"
+                    match={match}
+                    showDate
+                    venueLabel={getRwcVenueCity(match.venue)}
+                  />
+                ))}
+              </div>
+              <p className="mt-2 text-[13px] leading-6 text-[var(--color-ink-muted)]">
+                時刻は日本時間です。
+              </p>
+              {nextJapanMatch && (
+                <div className="mt-3">
+                  <CalendarSubscribe
+                    button
+                    buttonLabel="日本の試合をカレンダーに追加"
+                    location="hub_hero"
+                    subscription={JAPAN_SUBSCRIPTION}
+                  />
+                </div>
+              )}
+            </section>
+          )}
+        </header>
+
+        {tournamentStarted
+          ? poolStandings.length > 0 && (
+              <section className="tl-rwc-standings space-y-6">
+                {poolStandings.map((pool) => (
+                  <div className="space-y-3" key={pool.poolName}>
+                    <h2 className="font-heading text-2xl font-extrabold text-[var(--color-ink)]">
+                      {formatPoolName(pool.poolName)} 順位表
+                    </h2>
+                    <StandingsTable standings={pool.standings} />
+                  </div>
+                ))}
+              </section>
+            )
+          : poolStandings.length > 0 && (
+              <section className={SECTION_CLASS}>
+                <h2 className="font-heading text-2xl font-extrabold">組分け</h2>
+                <p className="mb-3 mt-1 text-[13px] text-[var(--color-ink-muted)]">
+                  プールを押すと、そのプールの日程が見られます。
+                </p>
+                <PoolTeamGrid
+                  ariaLabel="RWC 2027 プール分け"
+                  getPoolHref={(poolName) =>
+                    `/c/rwc/2027?round=${getRoundFilterValue(poolName)}#schedule`
+                  }
+                  poolStandings={poolStandings}
+                  teams={listSeasonTeams(matches)}
+                />
+              </section>
+            )}
+
+        <section className={`scroll-mt-16 space-y-4 ${SECTION_CLASS}`} id="schedule">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <h2 className="font-heading text-2xl font-extrabold">日程</h2>
+            <Link
+              className="inline-flex min-h-11 items-center text-sm font-bold text-[var(--color-accent)] underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+              href="/c/rwc/2027/bracket"
+            >
+              決勝トーナメント表
+            </Link>
+          </div>
+          <SeasonMatchGroups
+            contentStatusMap={Object.fromEntries(contentStatusMap)}
+            family="rwc"
+            groupedMatches={groupedMatches}
+            initialNow={new Date().toISOString()}
+          />
+          {!tournamentStarted && (
+            <PreTournamentBanner matchCount={matches.length} />
+          )}
+        </section>
 
         {venues.length > 0 && (
           <section
@@ -359,6 +448,6 @@ export default async function RWC2027Page() {
           />
         </div>
       </div>
-    </main>
+    </TouchlineMotion>
   );
 }

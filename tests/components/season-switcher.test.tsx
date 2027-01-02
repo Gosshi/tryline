@@ -37,9 +37,8 @@ describe("SeasonSwitcher", () => {
 
     const current = screen.getByText("2025");
 
-    expect(screen.getByRole("list")).toHaveClass("overflow-x-auto");
+    expect(current.closest("summary")).not.toBeNull();
     expect(current).toHaveAttribute("aria-current", "page");
-    expect(current).toHaveClass("bg-[var(--color-ink-strong)]", "text-white");
   });
 
   it("links non-current seasons to their season pages", () => {

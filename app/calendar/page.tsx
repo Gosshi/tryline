@@ -265,8 +265,12 @@ export default async function CalendarPage({
               ) : (
                 <CalendarMatchRow
                   broadcasts={sharedBroadcasts ? null : names}
+                  label={
+                    hasSeveralCompetitions
+                      ? formatFamilyShortName(match.competition.family)
+                      : null
+                  }
                   match={match}
-                  showCompetition={hasSeveralCompetitions}
                 />
               ),
           };

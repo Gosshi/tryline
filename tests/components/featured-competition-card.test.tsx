@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { FeaturedCompetitionCard } from "@/components/featured-competition-card";
@@ -46,5 +46,28 @@ describe("FeaturedCompetitionCard", () => {
     expect(
       screen.getByRole("link", { name: "大会ページを見る →" }),
     ).toHaveAttribute("href", "/c/rwc/2027");
+    expect(screen.getByText("12本")).toBeInTheDocument();
+    expect(screen.getByText("1試合")).toBeInTheDocument();
+  });
+
+  it("hides counts while they are zero", () => {
+    cleanup();
+    render(
+      <FeaturedCompetitionCard
+        description="日本の次の試合は、対戦カードの確定後に表示します。"
+        family="rwc"
+        headline="ラグビーワールドカップ 2027を追う"
+        season="2027"
+        stats={{
+          nextMatchLabel: "2027-10-01 (金) 19:45 JST",
+          nextMatchSubLabel: "",
+          publishedReviewCount: 0,
+          weekMatchCount: 0,
+        }}
+      />,
+    );
+
+    expect(screen.queryByText("レビュー")).not.toBeInTheDocument();
+    expect(screen.queryByText("今週")).not.toBeInTheDocument();
   });
 });

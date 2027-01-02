@@ -12,9 +12,6 @@ import {
   getRoundFilters,
   getMatchClassification,
   getDefaultOpenGroupIndex,
-  getDefaultOpenGroupIndexes,
-  getSeasonGroupDisplayOrder,
-  shouldCollapseRoundGroups,
 } from "@/components/season-match-groups";
 import { TouchlineMotion } from "@/components/touchline-motion";
 
@@ -22,10 +19,12 @@ import type { MatchListItem } from "@/lib/db/queries/matches";
 import type { GroupKey } from "@/lib/format/match-groups";
 import type { AnchorHTMLAttributes } from "react";
 
+const navigation = vi.hoisted(() => ({ search: "" }));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/c/premiership/2024-25",
   useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 vi.mock("next/link", () => ({
   default: ({
@@ -43,6 +42,7 @@ const scrollIntoViewMock = vi.fn();
 
 beforeEach(() => {
   cleanup();
+  navigation.search = "";
   scrollIntoViewMock.mockClear();
   Element.prototype.scrollIntoView = scrollIntoViewMock;
 });
@@ -238,7 +238,7 @@ describe("season match groups", () => {
     ]);
   });
 
-  it("filters the already rendered match groups when a pool tab is selected", () => {
+  it("filters the already rendered match groups when a pool button is selected", () => {
     const groupedMatches = [
       buildPoolGroup("Pool A", 1),
       buildPoolGroup("Pool B", 2),
@@ -255,27 +255,10 @@ describe("season match groups", () => {
     expect(screen.getByText("Home Pool A")).toBeInTheDocument();
     expect(screen.getByText("Home Pool B")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "プールA" }));
+    fireEvent.click(screen.getByRole("button", { name: "プールA" }));
 
     expect(screen.getByText("Home Pool A")).toBeInTheDocument();
     expect(screen.queryByText("Home Pool B")).not.toBeInTheDocument();
-  });
-
-  it("collapses only round-based competitions with at least ten groups", () => {
-    expect(
-      shouldCollapseRoundGroups(
-        Array.from({ length: 10 }, (_, index) =>
-          buildGroup(index + 1, "2026-01-01T00:00:00.000Z"),
-        ),
-      ),
-    ).toBe(true);
-    expect(
-      shouldCollapseRoundGroups(
-        Array.from({ length: 5 }, (_, index) =>
-          buildGroup(index + 1, "2026-01-01T00:00:00.000Z"),
-        ),
-      ),
-    ).toBe(false);
   });
 
   it("opens the next future round after the latest completed round", () => {
@@ -293,82 +276,8 @@ describe("season match groups", () => {
     ).toBe(2);
   });
 
-  it("opens the default round and neighboring rounds by default", () => {
-    const groupedMatches = [
-      buildGroup(1, "2026-01-01T00:00:00.000Z"),
-      buildGroup(2, "2026-01-08T00:00:00.000Z"),
-      buildGroup(3, "2026-01-15T00:00:00.000Z"),
-      buildGroup(4, "2026-01-22T00:00:00.000Z"),
-    ];
-
-    expect([
-      ...getDefaultOpenGroupIndexes(
-        groupedMatches,
-        new Date("2026-01-10T00:00:00.000Z"),
-      ),
-    ]).toEqual([1, 2, 3]);
-  });
-
-  it("opens the first two rounds when all matches are in the future", () => {
-    const groupedMatches = [
-      buildGroup(1, "2026-01-08T00:00:00.000Z"),
-      buildGroup(2, "2026-01-15T00:00:00.000Z"),
-      buildGroup(3, "2026-01-22T00:00:00.000Z"),
-    ];
-
-    expect([
-      ...getDefaultOpenGroupIndexes(
-        groupedMatches,
-        new Date("2026-01-01T00:00:00.000Z"),
-      ),
-    ]).toEqual([0, 1]);
-  });
-
-  it("opens the final two rounds when the season has fully started", () => {
-    const groupedMatches = [
-      buildGroup(1, "2026-01-01T00:00:00.000Z"),
-      buildGroup(2, "2026-01-08T00:00:00.000Z"),
-      buildGroup(3, "2026-01-15T00:00:00.000Z"),
-    ];
-
-    expect([
-      ...getDefaultOpenGroupIndexes(
-        groupedMatches,
-        new Date("2026-01-22T00:00:00.000Z"),
-      ),
-    ]).toEqual([1, 2]);
-  });
-
-  it.each([
-    ["middle", new Set([3, 4, 5]), [4, 5, 6, 7, 8, 9, 10, 3, 2, 1]],
-    ["preseason", new Set([0, 1]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
-    ["finished", new Set([8, 9]), [9, 10, 8, 7, 6, 5, 4, 3, 2, 1]],
-  ])(
-    "orders %s rounds without mutating chronological data",
-    (_, open, expected) => {
-      const groups = Array.from({ length: 10 }, (_, index) =>
-        buildGroup(index + 1, "2026-01-01T00:00:00.000Z"),
-      );
-      const original = [...groups];
-      expect(
-        getSeasonGroupDisplayOrder(groups, open).map((index) => index + 1),
-      ).toEqual(expected);
-      expect(groups).toEqual(original);
-    },
-  );
-
-  it("keeps a single group and an empty season unchanged", () => {
-    expect(
-      getSeasonGroupDisplayOrder(
-        [buildGroup(1, "2026-01-01T00:00:00.000Z")],
-        new Set([0]),
-      ),
-    ).toEqual([0]);
-    expect(getSeasonGroupDisplayOrder([], new Set())).toEqual([]);
-  });
-
   it.each(["top-14", "rwc"])(
-    "keeps every %s round and match link in server HTML in display order",
+    "keeps every %s round and match link in server HTML and shows one round",
     (family) => {
       const groups = Array.from({ length: 10 }, (_, index) =>
         buildGroup(
@@ -376,7 +285,8 @@ describe("season match groups", () => {
           new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
         ),
       );
-      const html = renderToStaticMarkup(
+      const dom = document.createElement("div");
+      dom.innerHTML = renderToStaticMarkup(
         <SeasonMatchGroups
           contentStatusMap={{}}
           family={family}
@@ -385,142 +295,72 @@ describe("season match groups", () => {
           roundHubBasePath={`/c/${family}/2027`}
         />,
       );
-      const dom = document.createElement("div");
-      dom.innerHTML = html;
+
       expect(
         [...dom.querySelectorAll("button[data-round-index]")].map(
           (button) => Number(button.getAttribute("data-round-index")) + 1,
         ),
-      ).toEqual([4, 5, 6, 7, 8, 9, 10, 3, 2, 1]);
+      ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
       expect(dom.querySelectorAll('a[href^="/matches/"]')).toHaveLength(10);
       expect(
         dom.querySelectorAll(`a[href^="/c/${family}/2027/round/"]`),
       ).toHaveLength(10);
-      const past = dom.querySelector("h3");
-      expect(past).toHaveTextContent("これまでの節");
-      expect(past?.parentElement?.querySelector("button")).toHaveAttribute(
-        "data-round-index",
-        "2",
-      );
-      expect(dom.querySelector('button[data-round-index="3"]')).toHaveAttribute(
-        "aria-expanded",
-        "true",
-      );
-      expect(dom.querySelector('button[data-round-index="2"]')).toHaveAttribute(
-        "aria-expanded",
-        "false",
-      );
+      expect(
+        [...dom.querySelectorAll("[data-round-panel]:not([hidden])")].map(
+          (panel) => panel.getAttribute("data-round-panel"),
+        ),
+      ).toEqual(["4"]);
     },
   );
 
-  it("puts current rounds first even when only six rounds are available", () => {
-    const groups = Array.from({ length: 6 }, (_, index) =>
-      buildGroup(
-        index + 1,
-        new Date(Date.UTC(2026, 8, 6 + index * 7)).toISOString(),
-      ),
+  it("switches rounds from the strip and with the next and previous buttons", () => {
+    const groups = Array.from({ length: 3 }, (_, index) =>
+      buildGroup(index + 1, `2026-01-0${index + 1}T00:00:00.000Z`),
     );
-    const html = renderToStaticMarkup(
-      <SeasonMatchGroups
-        contentStatusMap={{}}
-        groupedMatches={groups}
-        initialNow="2026-10-04T01:00:00.000Z"
-        roundHubBasePath="/c/top-14/2026-27"
-      />,
-    );
-    const dom = document.createElement("div");
-    dom.innerHTML = html;
-    expect(
-      [...dom.querySelectorAll('a[href^="/matches/"]')].map((link) =>
-        link.getAttribute("href"),
-      ),
-    ).toEqual([
-      "/matches/5",
-      "/matches/6",
-      "/matches/4",
-      "/matches/3",
-      "/matches/2",
-      "/matches/1",
-    ]);
-    expect(
-      dom.querySelectorAll('a[href^="/c/top-14/2026-27/round/"]'),
-    ).toHaveLength(6);
-    expect(dom.querySelector("h3")).toHaveTextContent("これまでの節");
-    expect(dom.querySelector("[data-round-number]")).toHaveTextContent("05");
-    expect(dom.querySelector('a[href="/matches/5"]')).toHaveAttribute(
-      "data-match-layout",
-      "row",
-    );
-    expect(
-      dom.querySelector('a[href="/matches/1"]')?.closest(".hidden"),
-    ).toBeNull();
-  });
-
-  it("toggles a collapsible round section", () => {
-    const groupedMatches = Array.from({ length: 10 }, (_, index) =>
-      buildGroup(
-        index + 1,
-        `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
-      ),
-    );
-
     const { container } = render(
       <SeasonMatchGroups
         contentStatusMap={{}}
-        groupedMatches={groupedMatches}
+        groupedMatches={groups}
+        initialNow="2025-12-01T00:00:00.000Z"
       />,
     );
+    const shown = () =>
+      [...container.querySelectorAll("[data-round-panel]:not([hidden])")].map(
+        (panel) => panel.getAttribute("data-round-panel"),
+      );
 
-    const roundNineButton = screen.getByRole("button", { name: "第9節" });
-    const roundOneLink = container.querySelector('a[href="/matches/1"]');
-
-    expect(roundOneLink?.closest(".hidden")).toBeInTheDocument();
-    expect(roundNineButton).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(roundNineButton);
-    expect(roundNineButton).toHaveAttribute("aria-expanded", "false");
+    expect(shown()).toEqual(["0"]);
+    expect(
+      screen.queryByRole("button", { name: "前の節" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "第3節" }));
+    expect(shown()).toEqual(["2"]);
+    expect(
+      screen.queryByRole("button", { name: "次の節" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "前の節" }));
+    expect(shown()).toEqual(["1"]);
   });
 
-  it("scrolls to the center default-open round when groups are collapsible", () => {
-    const groupedMatches = Array.from({ length: 10 }, (_, index) =>
-      buildGroup(
-        index + 1,
-        `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
-      ),
-    );
-
+  it("adds a Japan filter that crosses the pools", () => {
+    const pools = [buildPoolGroup("Pool A", 1), buildPoolGroup("Pool E", 2)];
+    pools[1]![1][0]!.homeTeam.slug = "japan";
+    navigation.search = "round=japan";
     render(
       <SeasonMatchGroups
         contentStatusMap={{}}
-        groupedMatches={groupedMatches}
+        family="rwc"
+        groupedMatches={pools}
+        initialNow="2025-12-01T00:00:00.000Z"
       />,
     );
 
-    expect(screen.getByRole("button", { name: "第10節" })).toHaveAttribute(
-      "data-round-index",
-      "9",
+    expect(screen.getByRole("button", { name: "日本" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
-    expect(scrollIntoViewMock).toHaveBeenCalledWith({
-      behavior: "smooth",
-      block: "start",
-    });
-  });
-
-  it("does not auto-scroll when groups are not collapsible", () => {
-    const groupedMatches = Array.from({ length: 5 }, (_, index) =>
-      buildGroup(
-        index + 1,
-        `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
-      ),
-    );
-
-    render(
-      <SeasonMatchGroups
-        contentStatusMap={{}}
-        groupedMatches={groupedMatches}
-      />,
-    );
-
-    expect(scrollIntoViewMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("Home Pool A")).not.toBeInTheDocument();
+    expect(screen.getByText("Away Pool E")).toBeInTheDocument();
   });
 
   it("links numeric round headings to round hub pages", () => {
@@ -564,9 +404,9 @@ describe("season match groups", () => {
 
     expect(screen.getByText("テストマッチ")).toBeInTheDocument();
     expect(screen.getByText("ツアー戦")).toBeInTheDocument();
-    expect(container.querySelector('[data-match-type="test"]')).toHaveClass(
-      "border-2",
-    );
+    expect(
+      container.querySelector('[data-match-type="test"]'),
+    ).toHaveTextContent("テストマッチ");
     expect(getMatchClassification("greatest-rivalry", testMatch)).toBe("test");
     expect(getMatchClassification("greatest-rivalry", tourMatch)).toBe("tour");
   });

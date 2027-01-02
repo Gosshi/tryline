@@ -83,10 +83,10 @@ describe("PlayerPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("出場")).toBeInTheDocument();
     expect(screen.getByText("トライ")).toBeInTheDocument();
-    expect(screen.getByText("コンバージョン")).toBeInTheDocument();
-    expect(screen.getByText("PG")).toBeInTheDocument();
-    expect(screen.getByText("獲得ポイント")).toBeInTheDocument();
-    expect(screen.getAllByText("1")).toHaveLength(3);
+    expect(screen.getByText("コンバージョン 1")).toBeInTheDocument();
+    expect(screen.getByText("PG 1")).toBeInTheDocument();
+    expect(screen.getByText("得点")).toBeInTheDocument();
+    expect(screen.getByText("1")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("10")).toBeInTheDocument();
   });
@@ -159,14 +159,14 @@ describe("PlayerPage", () => {
     );
 
     expect(
-      screen.getByRole("heading", { level: 2, name: "次に見る" }),
+      screen.getByRole("heading", { level: 2, name: "次の試合" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Kobelco Kobe Steelersを見る" }),
+      screen.getByRole("link", { name: "Kobelco Kobe Steelers" }),
     ).toHaveAttribute("href", "/teams/kobelco-kobe-steelers");
     expect(
       screen.getByRole("link", {
-        name: "Kobelco Kobe Steelers 対 Saitama Wild Knights",
+        name: /^対 Saitama Wild Knights/,
       }),
     ).toHaveAttribute("href", "/matches/next-match");
     expect(screen.getByRole("link", { name: /Same Position/ })).toHaveAttribute(
@@ -195,7 +195,7 @@ describe("PlayerPage", () => {
 
     expect(screen.getByText("次戦は未定です")).toBeInTheDocument();
     expect(
-      screen.queryByRole("heading", { level: 3, name: "同じチームの選手" }),
+      screen.queryByRole("heading", { level: 2, name: "同じチームの選手" }),
     ).not.toBeInTheDocument();
   });
 });

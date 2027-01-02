@@ -19,19 +19,27 @@ export type PlayerDetail = {
   teamSlug: string;
 };
 
+export type PlayerMatchTeam = {
+  name: string;
+  nameJa: string | null;
+  shortCode: string;
+  slug: string;
+};
+
 export type PlayerMatchRow = {
   awayScore: number | null;
-  awayTeamName: string;
+  awayTeam: PlayerMatchTeam;
   competitionFamily: string;
   competitionName: string;
   competitionSeason: string;
   homeScore: number | null;
-  homeTeamName: string;
+  homeTeam: PlayerMatchTeam;
   isStarter: boolean;
   jerseyNumber: number;
   kickoffAt: string;
   kickoffTimeTbd: boolean;
   matchId: string;
+  playerSide: "away" | "home";
   status: string;
 };
 
@@ -58,20 +66,29 @@ type PlayerDetailRow = {
   team: { id: string; name: string; slug: string } | null;
 };
 
+type PlayerMatchTeamRow = {
+  id: string;
+  name: string;
+  name_ja: string | null;
+  short_code: string;
+  slug: string;
+};
+
 type PlayerLineupRow = {
   is_starter: boolean;
   jersey_number: number;
   match: {
     away_score: number | null;
-    away_team: { name: string } | null;
+    away_team: PlayerMatchTeamRow | null;
     competition: { family: string; name: string; season: string } | null;
     home_score: number | null;
-    home_team: { name: string } | null;
+    home_team: PlayerMatchTeamRow | null;
     id: string;
     kickoff_at: string;
     kickoff_time_tbd: boolean;
     status: string;
   } | null;
+  team_id: string;
 };
 
 type PlayerAliasTeamRow = {
@@ -489,6 +506,17 @@ export async function getPlayerBySlug(
   };
 }
 
+const PLAYER_MATCH_LIMIT = 30;
+
+function toPlayerMatchTeam(team: PlayerMatchTeamRow | null): PlayerMatchTeam {
+  return {
+    name: team?.name ?? "",
+    nameJa: team?.name_ja ?? null,
+    shortCode: team?.short_code ?? "",
+    slug: team?.slug ?? "",
+  };
+}
+
 export async function getMatchesForPlayer(
   playerId: string,
 ): Promise<PlayerMatchRow[]> {
@@ -505,6 +533,7 @@ export async function getMatchesForPlayer(
       `
         jersey_number,
         is_starter,
+        team_id,
         match:matches!match_lineups_match_id_fkey (
           id,
           kickoff_at,
@@ -512,8 +541,8 @@ export async function getMatchesForPlayer(
           status,
           home_score,
           away_score,
-          home_team:teams!matches_home_team_id_fkey ( name ),
-          away_team:teams!matches_away_team_id_fkey ( name ),
+          home_team:teams!matches_home_team_id_fkey ( id, name, name_ja, short_code, slug ),
+          away_team:teams!matches_away_team_id_fkey ( id, name, name_ja, short_code, slug ),
           competition:competitions!matches_competition_id_fkey (
             name,
             season,
@@ -522,40 +551,45 @@ export async function getMatchesForPlayer(
         )
       `,
     )
-    .in("player_id", playerIds.length > 0 ? playerIds : [playerId])
-    .order("kickoff_at", {
-      ascending: false,
-      foreignTable: "matches",
-    })
-    .limit(30);
+    .in("player_id", playerIds.length > 0 ? playerIds : [playerId]);
 
   if (error || !data) {
     return [];
   }
 
-  return (data as PlayerLineupRow[]).flatMap((row) => {
+  // 結合先の kickoff_at では親の行が並ばないので、ここで新しい順にしてから切る。
+  const rows = new Map<string, PlayerMatchRow>();
+
+  for (const row of data as unknown as PlayerLineupRow[]) {
     const match = row.match;
 
-    if (!match) {
-      return [];
+    if (!match || rows.has(match.id)) {
+      continue;
     }
 
-    return {
+    rows.set(match.id, {
       awayScore: match.away_score,
-      awayTeamName: match.away_team?.name ?? "",
+      awayTeam: toPlayerMatchTeam(match.away_team),
       competitionFamily: match.competition?.family ?? "",
       competitionName: match.competition?.name ?? "",
       competitionSeason: match.competition?.season ?? "",
       homeScore: match.home_score,
-      homeTeamName: match.home_team?.name ?? "",
+      homeTeam: toPlayerMatchTeam(match.home_team),
       isStarter: row.is_starter,
       jerseyNumber: row.jersey_number,
       kickoffAt: match.kickoff_at,
       kickoffTimeTbd: match.kickoff_time_tbd ?? false,
       matchId: match.id,
+      playerSide: row.team_id === match.away_team?.id ? "away" : "home",
       status: match.status,
-    };
-  });
+    });
+  }
+
+  return [...rows.values()]
+    .sort(
+      (left, right) => Date.parse(right.kickoffAt) - Date.parse(left.kickoffAt),
+    )
+    .slice(0, PLAYER_MATCH_LIMIT);
 }
 
 export async function listAllPlayerSlugs(): Promise<string[]> {

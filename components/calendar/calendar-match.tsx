@@ -12,7 +12,11 @@ import { getTeamColor } from "@/lib/format/team-identity";
 import { resolveTeamKit } from "@/lib/format/team-kit";
 import { formatVenueJa } from "@/lib/format/venue-ja";
 
-import type { CalendarMatch, UpcomingMatch } from "@/lib/db/queries/matches";
+import type {
+  CalendarMatch,
+  MatchListItem,
+  UpcomingMatch,
+} from "@/lib/db/queries/matches";
 import type { CSSProperties } from "react";
 
 const FOCUS_CLASS =
@@ -50,14 +54,21 @@ export function CalendarMatchMarks({ match }: { match: CalendarMatch }) {
   ));
 }
 
+type CalendarRowMatch = MatchListItem & {
+  hasPreview: boolean;
+  hasRecap: boolean;
+};
+
 export function CalendarMatchRow({
   broadcasts,
+  label,
+  location = "calendar",
   match,
-  showCompetition,
 }: {
   broadcasts: string | null;
-  match: CalendarMatch;
-  showCompetition: boolean;
+  label: string | null;
+  location?: string;
+  match: CalendarRowMatch;
 }) {
   const home = toTeam(match.homeTeam);
   const away = toTeam(match.awayTeam);
@@ -127,7 +138,7 @@ export function CalendarMatchRow({
         <SpoilerScore
           className="min-h-11 px-1.5"
           label="結果"
-          location="calendar"
+          location={location}
         >
           <span className="sr-only">
             {`${home.name} ${homeScore} - ${awayScore} ${away.name}`}
@@ -163,10 +174,8 @@ export function CalendarMatchRow({
             {content} <span aria-hidden>→</span>
           </span>
         )}
-        {showCompetition && (
-          <span className="font-bold text-[var(--color-brass)]">
-            {formatFamilyShortName(match.competition.family)}
-          </span>
+        {label && (
+          <span className="font-bold text-[var(--color-brass)]">{label}</span>
         )}
         {match.venue && <span>{formatVenueJa(match.venue)}</span>}
         {broadcasts && <span>{broadcasts}</span>}

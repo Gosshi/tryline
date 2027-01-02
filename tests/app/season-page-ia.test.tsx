@@ -389,9 +389,7 @@ describe("season page information architecture", () => {
     const faq = getFaqJsonLd(container);
 
     expect(screen.queryByText("首位")).not.toBeInTheDocument();
-    const heroBand = screen.getByText("開幕戦").closest(".grid");
-    expect(heroBand).not.toBeNull();
-    expect(heroBand).not.toHaveClass("sm:grid-cols-2", "sm:grid-cols-3");
+    expect(screen.getByText("開幕戦").closest("header")).not.toBeNull();
     expect(standingsSection).toHaveTextContent("参加チーム");
     expect(standingsSection).not.toHaveTextContent("順位表");
     expect(standingsSection).not.toHaveTextContent("勝点");
@@ -472,10 +470,8 @@ describe("season page information architecture", () => {
     try {
       const { container } = render(await SeasonPage(props));
       const guide = screen.getByRole("region", { name: "日本での視聴方法" });
-      const calendar = guide.nextElementSibling!;
-      expect(calendar).toHaveTextContent("今週の全試合を見る");
-      expect(guide.previousElementSibling?.tagName).toBe("HEADER");
-      expect(calendar.compareDocumentPosition(screen.getByTestId("season-match-groups")) &
+      expect(guide.previousElementSibling?.previousElementSibling?.tagName).toBe("HEADER");
+      expect(guide.compareDocumentPosition(screen.getByTestId("season-match-groups")) &
         Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(screen.getAllByRole("heading", { level: 2, name: "日本での視聴方法" })).toHaveLength(1);
       expect(container.querySelector("#guide a")).toBeNull();
@@ -768,8 +764,8 @@ describe("season page information architecture", () => {
     expect(screen.queryByLabelText("日程掲載状況")).not.toBeInTheDocument();
   });
 
-  it("uses the family visual and derives the hero progress without another query", async () => {
-    const { container } = render(
+  it("derives the hero progress without another query", async () => {
+    render(
       await SeasonPage({
         params: Promise.resolve({
           competition: "premiership",
@@ -778,20 +774,8 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(screen.getByRole("img", { name: "プレミアシップ" })).toHaveAttribute(
-      "data-src",
-      "/visuals/premiership.jpg",
-    );
     expect(screen.queryByText("進行")).not.toBeInTheDocument();
     expect(screen.getByText("開幕戦")).toBeInTheDocument();
-    const scrimStyle = container
-      .querySelector("header > div > .absolute.inset-0")
-      ?.getAttribute("style");
-
-    expect(scrimStyle).toContain("rgba(23, 25, 31, 0.92)");
-    expect(scrimStyle).toContain("rgba(23, 25, 31, 0.78)");
-    expect(scrimStyle).toContain("rgba(23, 25, 31, 0.45)");
-    expect(scrimStyle).not.toContain("color-mix");
     expect(matchesMocks.listMatchesForCompetition).toHaveBeenCalledTimes(1);
   });
 
@@ -811,9 +795,7 @@ describe("season page information architecture", () => {
 
     expect(screen.queryByText("進行")).not.toBeInTheDocument();
     expect(screen.getAllByText("首位")).toHaveLength(1);
-    const heroBand = screen.getByText("首位").closest(".grid");
-    expect(heroBand).not.toBeNull();
-    expect(heroBand).not.toHaveClass("sm:grid-cols-2", "sm:grid-cols-3");
+    expect(screen.getByText("首位").closest("header")).not.toBeNull();
   });
 
   it("omits the hero band when both leader and progress are unavailable", async () => {
@@ -916,9 +898,6 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(
-      screen.getByRole("link", { name: "今週の全試合を見る →" }),
-    ).toHaveAttribute("href", "/calendar");
     expect(
       screen.getByRole("link", { name: "他の大会も含めた今週の試合 →" }),
     ).toHaveAttribute("href", "/calendar");
@@ -1184,7 +1163,7 @@ describe("season page information architecture", () => {
       }),
     );
 
-    expect(screen.getByText("リポビタンDチャレンジカップ")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("season-match-groups")).toBeInTheDocument();
     const schedule = container.querySelector("#schedule");
     const guide = container.querySelector("#guide");

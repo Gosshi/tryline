@@ -15,15 +15,15 @@ export function SeasonWatchGuide({
   return (
     <section
       aria-labelledby="season-watch-guide-heading"
-      className="rounded-[var(--radius-md)] bg-white p-4 shadow-[var(--shadow-soft)] sm:p-6"
+      className="border-t border-[var(--color-ink)] pt-3"
     >
       <h2
         id="season-watch-guide-heading"
-        className="font-heading text-xl font-extrabold text-[var(--color-ink)] sm:text-2xl"
+        className="text-[13px] font-bold text-[var(--color-brass)]"
       >
         日本での視聴方法
       </h2>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-x-5">
         {guide.services.map((service) => (
           <TrackedLink
             analytics={{
@@ -34,7 +34,7 @@ export function SeasonWatchGuide({
               competition_slug: competitionSlug,
               season,
             }}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--color-accent)] px-3 text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-panel)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-bold underline underline-offset-4 hover:text-[var(--color-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
             href={service.url}
             key={service.serviceName}
             rel="noopener noreferrer"
@@ -47,7 +47,7 @@ export function SeasonWatchGuide({
           </TrackedLink>
         ))}
       </div>
-      <p className="mt-2 text-sm leading-6 text-[var(--color-ink-muted)]">
+      <p className="text-[13px] leading-6 text-[var(--color-ink-muted)]">
         {guide.answer}
       </p>
     </section>
