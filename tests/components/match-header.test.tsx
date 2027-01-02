@@ -212,6 +212,14 @@ describe("MatchHeader", () => {
     expect(Number(name.getAttribute("font-size")) * 8).toBeLessThanOrEqual(126);
   });
 
+  it("does not restart the figure when the header renders again", () => {
+    const { container, rerender } = render(<MatchHeader match={match} />);
+    const ball = container.querySelector(".tl-kick-x");
+    rerender(<MatchHeader match={{ ...match }} />);
+    expect(ball).not.toBeNull();
+    expect(container.querySelector(".tl-kick-x")).toBe(ball);
+  });
+
   it("opens the calendar subscription only for scheduled matches", () => {
     const calendarSubscription = { feed: "six-nations-2027", subject: "大会" };
     const { rerender } = render(
