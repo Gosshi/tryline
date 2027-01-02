@@ -317,6 +317,33 @@ describe("generateNarrative", () => {
     );
   });
 
+  it.each(["A", "B"] as const)(
+    "passes the previous draft's issues to variant %s",
+    async (promptVariant) => {
+      openAIMock.createTextResponse.mockResolvedValue({
+        text: "# preview",
+        model: "gpt-4o-2024-11-20",
+        usage: { inputTokens: 10, outputTokens: 20 },
+      });
+
+      await generateNarrative({
+        additionalSignals: [],
+        assembled,
+        attempt: 1,
+        contentType: "preview",
+        entityViolationSurfaces: ["架空太郎"],
+        language: "ja",
+        promptVariant,
+        qaFeedback: ["試合データに無い数値: 236得点"],
+        tacticalPoints: [],
+      });
+
+      const input = openAIMock.createTextResponse.mock.calls.at(-1)?.[0].input;
+      expect(input).toContain("- 試合データに無い数値: 236得点");
+      expect(input).toContain("架空太郎");
+    },
+  );
+
   it("strips wrapping code fences from generated content", async () => {
     openAIMock.createTextResponse.mockResolvedValue({
       text: "```markdown\n# preview\n本文\n```",

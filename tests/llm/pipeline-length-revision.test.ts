@@ -943,5 +943,10 @@ describe("generateMatchContent length revision", () => {
     expect(result.status).toBe("draft");
     expect(result.qa?.verdict).toBe("reject");
     expect(generateNarrativeMock.reviseNarrativeLength).not.toHaveBeenCalled();
+    const calls = generateNarrativeMock.generateNarrative.mock.calls;
+    expect(calls[0]?.[0]).toMatchObject({ qaFeedback: [] });
+    expect(calls[1]?.[0]).toMatchObject({
+      qaFeedback: ["データに存在しない統計値を含む"],
+    });
   });
 });

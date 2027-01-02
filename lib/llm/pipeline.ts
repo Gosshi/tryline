@@ -10,7 +10,11 @@ import {
   buildAllowedPersonEntities,
   buildKnownNonPersonNames,
 } from "@/lib/content/allowed-entities";
-import { hasConfirmedSourcedFactLineup } from "@/lib/content/fabrication-guard";
+import {
+  hasConfirmedSourcedFactLineup,
+  UNGROUNDED_ENTITY_ISSUE,
+} from "@/lib/content/fabrication-guard";
+import { findUnsupportedTeamTotals } from "@/lib/content/team-total-guard";
 import {
   countHeadToHeadMatches,
   getRoundFromExternalIds,
@@ -19,6 +23,7 @@ import {
 import { getSupabaseServerClient } from "@/lib/db/server";
 import { formatKickoffJst } from "@/lib/format/kickoff";
 import {
+  CONTENT_LENGTH_ISSUE,
   getContentLengthRequirement,
   measureContentLength,
 } from "@/lib/llm/content-length";
@@ -154,6 +159,14 @@ export type PipelineResult = {
     | "match_finished";
   trial?: PipelineTrialDetails;
 };
+
+// What the next draft should look at. Names and length have their own path.
+function getRevisionFeedback(result: QaResult): string[] {
+  return result.issues.filter(
+    (issue) =>
+      issue !== CONTENT_LENGTH_ISSUE && issue !== UNGROUNDED_ENTITY_ISSUE,
+  );
+}
 
 function hashInput(input: unknown) {
   return createHash("sha256").update(JSON.stringify(input)).digest("hex");
@@ -332,6 +345,14 @@ export async function runQualityGateForNarrative(input: {
       model: input.qaModel,
       narrative: input.narrative,
       retryCount: input.retryCount,
+      ...(language === "ja"
+        ? {
+            unsupportedTotals: findUnsupportedTeamTotals(
+              input.narrative,
+              usable,
+            ),
+          }
+        : {}),
     }),
   ]);
   const entityViolations =
@@ -556,6 +577,7 @@ export async function generateMatchContent(
   let narrativeAttempts = 0;
   let entityViolationFeedback: string[] = [];
   let entityGatePassed = true;
+  let qaFeedback: string[] = [];
   let comparisonQa: QaResult | null = null;
   let comparisonQaCostUsd = 0;
 
@@ -573,6 +595,7 @@ export async function generateMatchContent(
       additionalSignals: [],
       attempt,
       entityViolationSurfaces: entityViolationFeedback,
+      qaFeedback,
       language,
       model: options.models?.narrative,
       promptVariant: options.promptVariant,
@@ -675,6 +698,7 @@ export async function generateMatchContent(
     }
 
     finalQa = qaResponse.result;
+    qaFeedback = getRevisionFeedback(qaResponse.result);
     entityViolationFeedback =
       entityVerification?.result.ungroundedSurfaces ?? [];
 
