@@ -632,7 +632,7 @@ describe("HomePage", () => {
     ).toHaveAttribute("href", "/matches/next-match");
     expect(screen.queryByText("7月第3週")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("試合と結果")).not.toBeInTheDocument();
-    expect(screen.getByText("次の試合まであと3日")).toBeInTheDocument();
+    expect(screen.getByText("次の試合まであと3日 07:30:00")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Japan 対 Ireland の試合ページ" }),
     ).toHaveAttribute("href", "/matches/next-match");

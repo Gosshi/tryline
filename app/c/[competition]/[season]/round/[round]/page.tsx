@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { HomepageSpoilerScore } from "@/components/home-user-state";
 import { StatusBadge } from "@/components/status-badge";
+import { TouchlineMotion } from "@/components/touchline-motion";
 import { UserStateProvider } from "@/components/user-state-provider";
 import {
   getCompetitionBySlug,
@@ -113,6 +114,7 @@ function RoundMatchRow({
   return (
     <li style={rowStyle}>
       <Link
+        data-match-layout="round"
         className="tl-round-row tl-hover grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-accent)] sm:grid-cols-[5.25rem_minmax(0,1fr)_auto] sm:px-4"
         href={`/matches/${match.id}`}
       >
@@ -287,7 +289,7 @@ export default async function RoundHubPage({ params }: Props) {
 
   return (
     <UserStateProvider>
-      <main className="tl-scope tl-round bg-paper min-h-screen">
+      <TouchlineMotion page="round" className="tl-round bg-paper min-h-screen">
         <script
           dangerouslySetInnerHTML={{
             __html: JSON.stringify(breadcrumbJsonLd),
@@ -427,7 +429,7 @@ export default async function RoundHubPage({ params }: Props) {
             </p>
           )}
         </div>
-      </main>
+      </TouchlineMotion>
     </UserStateProvider>
   );
 }

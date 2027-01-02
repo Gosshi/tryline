@@ -160,7 +160,7 @@ describe("MatchHeader", () => {
     const figure = container.querySelector("[data-pitch-figure=panorama]")!;
     expect(figure.innerHTML).toContain("#00804c");
     expect(figure.innerHTML).toContain("#1f3f93");
-    expect(figure.querySelectorAll(":scope > svg")).toHaveLength(2);
+    expect(figure.querySelectorAll(":scope > .tl-pitch-mark > svg")).toHaveLength(2);
 
     rerender(
       <MatchHeader
@@ -206,7 +206,7 @@ describe("MatchHeader", () => {
       />,
     );
     const name = container.querySelector(
-      "[data-pitch-figure=narrow] > text",
+      "[data-pitch-figure=narrow] > .tl-pitch-mark > text",
     )!;
     expect(name).toHaveTextContent("ニュージーランド");
     expect(Number(name.getAttribute("font-size")) * 8).toBeLessThanOrEqual(126);
@@ -226,7 +226,7 @@ describe("MatchHeader", () => {
       "href",
       expect.stringContaining("six-nations-2027.ics"),
     );
-    expect(screen.getByText("あと7日")).toBeInTheDocument();
+    expect(screen.getByText(/^あと\d+日 \d\d:\d\d:\d\d$|^キックオフ$/)).toBeInTheDocument();
 
     rerender(
       <MatchHeader

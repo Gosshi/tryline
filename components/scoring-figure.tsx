@@ -1,7 +1,13 @@
-import { Fragment } from "react";
+import { Fragment, type CSSProperties } from "react";
 
 import { KitBadge } from "@/components/kit-badge";
+import { ScoringReplay } from "@/components/scoring-replay";
 import { ballSlots, type Ball } from "@/lib/format/scoring-balls";
+import {
+  BALL_MS,
+  buildScoringTimeline,
+  type ScoreStep,
+} from "@/lib/format/scoring-timeline";
 import { getTeamFlagSvg } from "@/lib/format/team-identity";
 import { getTeamBadgeText } from "@/lib/format/team-kit";
 
@@ -18,6 +24,12 @@ type Team = {
   kit: ResolvedTeamKit;
 };
 type Language = "ja" | "en";
+type Timeline = ReturnType<typeof buildScoringTimeline>;
+
+const ms = (values: Record<string, number>) =>
+  Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [name, `${value}ms`]),
+  ) as CSSProperties;
 
 const CENTER = 450;
 const GOLD = "#ffcf5c";
@@ -62,6 +74,9 @@ const layouts = {
 };
 
 function BallSlot({
+  end,
+  kind,
+  side,
   slot,
   x,
   y,
@@ -70,6 +85,9 @@ function BallSlot({
   summaryColor,
   language,
 }: {
+  end: number;
+  kind: "kick" | "try";
+  side: -1 | 1;
   slot: Ball | number;
   x: number;
   y: number;
@@ -80,33 +98,52 @@ function BallSlot({
 }) {
   if (typeof slot === "number") {
     return (
-      <text data-scoring-overflow x={x} y={y + 8} fill={summaryColor}>
+      <text
+        className="tl-scoring-late"
+        data-scoring-overflow
+        style={ms({ "--ball-start": end })}
+        x={x}
+        y={y + 8}
+        fill={summaryColor}
+      >
         {language === "en" ? `+${slot} more` : `ほか${slot}`}
       </text>
     );
   }
   return (
-    <g data-scoring-ball>
-      <ellipse
-        transform={`translate(${x} ${y}) rotate(-18)`}
-        rx={radius}
-        ry={radius * 0.7}
-        fill={kit.accent}
-        stroke={kit.ballStroke}
-        strokeWidth={2.5}
-      />
-      <text x={x} y={y + 8} fill={kit.ballTextColor}>
-        {slot.minute ?? "–"}
-      </text>
-      {slot.mark && (
-        <text
-          x={x}
-          y={y + (slot.mark === "DG" ? 38 : 37)}
-          fill={slot.mark === "DG" ? kit.accent : GOLD}
-        >
-          {slot.mark}
+    <g
+      className="tl-ball-x"
+      data-scoring-ball
+      style={
+        {
+          ...ms({ "--ball-start": slot.start ?? 0, "--ball-time": BALL_MS }),
+          "--ball-x": `${side * (kind === "kick" ? 90 : 330)}px`,
+          "--ball-y": kind === "kick" ? "430px" : "-150px",
+        } as CSSProperties
+      }
+    >
+      <g className={kind === "kick" ? "tl-ball-kick" : "tl-ball-try"}>
+        <ellipse
+          transform={`translate(${x} ${y}) rotate(-18)`}
+          rx={radius}
+          ry={radius * 0.7}
+          fill={kit.accent}
+          stroke={kit.ballStroke}
+          strokeWidth={2.5}
+        />
+        <text x={x} y={y + 8} fill={kit.ballTextColor}>
+          {slot.minute ?? "–"}
         </text>
-      )}
+        {slot.mark && (
+          <text
+            x={x}
+            y={y + (slot.mark === "DG" ? 38 : 37)}
+            fill={slot.mark === "DG" ? kit.accent : GOLD}
+          >
+            {slot.mark}
+          </text>
+        )}
+      </g>
     </g>
   );
 }
@@ -179,8 +216,10 @@ function ScoringSide({
   layout,
   home,
   language,
+  timeline,
 }: {
   team: Team;
+  timeline: Timeline;
   side: ScoringFigureSide;
   layout: keyof typeof layouts;
   home: boolean;
@@ -193,6 +232,7 @@ function ScoringSide({
   const kicks = ballSlots(
     side.kicks.map((kick) => ({
       minute: kick.minute,
+      start: timeline.startOf.get(kick),
       mark: kick.kind === "drop_goal" ? "DG" : undefined,
     })),
     KICK_LIMIT,
@@ -202,6 +242,7 @@ function ScoringSide({
   const tries = ballSlots(
     side.tries.map((attempt) => ({
       minute: attempt.minute,
+      start: timeline.startOf.get(attempt),
       mark: attempt.isPenaltyTry ? "PT" : attempt.converted ? "+2" : undefined,
     })),
     l.tryLimit,
@@ -243,7 +284,10 @@ function ScoringSide({
           const englishOverflow = language === "en" && typeof slot === "number";
           return (
             <BallSlot
+              end={timeline.end}
               key={i}
+              kind="kick"
+              side={direction}
               slot={slot}
               x={
                 CENTER +
@@ -270,7 +314,10 @@ function ScoringSide({
       <g data-scoring-tries className="font-number">
         {tries.map((slot, i) => (
           <BallSlot
+            end={timeline.end}
             key={i}
+            kind="try"
+            side={direction}
             slot={slot}
             radius={l.radius}
             x={
@@ -353,7 +400,38 @@ function scoringLabel(
   return (head + describe(home, data.home) + describe(away, data.away)).trim();
 }
 
+function RunningScore({
+  anchor,
+  steps,
+  x,
+}: {
+  anchor: "end" | "start";
+  steps: ScoreStep[];
+  x: number;
+}) {
+  return steps.map(({ from, until, value }) => (
+    <text
+      aria-hidden
+      className="tl-score-step"
+      data-score-step
+      key={from}
+      style={
+        {
+          ...ms({ "--step-from": from, "--step-time": until - from }),
+          "--step-color": value ? "#ffcf5c" : "#ffffff",
+        } as CSSProperties
+      }
+      textAnchor={anchor}
+      x={x}
+      y={602}
+    >
+      {value}
+    </text>
+  ));
+}
+
 function FigureSvg({
+  timeline,
   layout,
   data,
   home,
@@ -361,6 +439,7 @@ function FigureSvg({
   label,
   language,
 }: {
+  timeline: Timeline;
   layout: keyof typeof layouts;
   data: ScoringFigureData;
   home: Team;
@@ -386,6 +465,7 @@ function FigureSvg({
       <ScoringSide
         home
         team={home}
+        timeline={timeline}
         side={data.home}
         layout={layout}
         language={language}
@@ -393,6 +473,7 @@ function FigureSvg({
       <ScoringSide
         home={false}
         team={away}
+        timeline={timeline}
         side={data.away}
         layout={layout}
         language={language}
@@ -406,7 +487,11 @@ function FigureSvg({
         fill="#ffffff"
         letterSpacing={-3}
       >
+        <RunningScore anchor="end" steps={timeline.steps.home} x={424} />
+        <RunningScore anchor="start" steps={timeline.steps.away} x={474} />
         <text
+          className="tl-score-final"
+          style={ms({ "--ball-start": timeline.end })}
           x={424}
           y={602}
           textAnchor="end"
@@ -416,6 +501,8 @@ function FigureSvg({
           {data.home.score}
         </text>
         <text
+          className="tl-score-final"
+          style={ms({ "--ball-start": timeline.end })}
           x={474}
           y={602}
           textAnchor="start"
@@ -453,6 +540,7 @@ export function ScoringFigure({
   language: Language;
 }) {
   const label = scoringLabel(data, home, away, language);
+  const timeline = buildScoringTimeline(data);
   const margin = data.home.score - data.away.score;
   const winner = margin > 0 ? home : away;
   const sides = [data.home, data.away];
@@ -467,60 +555,68 @@ export function ScoringFigure({
   );
   return (
     <div data-spoiler-content="scoring-figure">
-      <div className="tl-scoring-layout">
-        <div className="tl-scoring-art">
-          <div className="tl-scoring-frame">
-            <FigureSvg
-              layout="wide"
-              data={data}
-              home={home}
-              away={away}
-              label={label}
-              language={language}
-            />
-            <FigureSvg
-              layout="narrow"
-              data={data}
-              home={home}
-              away={away}
-              label={label}
-              language={language}
-            />
+      <ScoringReplay language={language}>
+        <div className="tl-scoring-layout">
+          <div className="tl-scoring-art">
+            <div className="tl-scoring-frame">
+              <FigureSvg
+                layout="wide"
+                timeline={timeline}
+                data={data}
+                home={home}
+                away={away}
+                label={label}
+                language={language}
+              />
+              <FigureSvg
+                layout="narrow"
+                timeline={timeline}
+                data={data}
+                home={home}
+                away={away}
+                label={label}
+                language={language}
+              />
+            </div>
           </div>
+          {language === "ja" && (
+            <p
+              className="tl-scoring-headline tl-scoring-late"
+              data-scoring-headline
+              style={ms({ "--ball-start": timeline.end })}
+            >
+              {margin === 0 ? (
+                "引き分け"
+              ) : (
+                <>
+                  <span>
+                    {verticalText(winner.kit.label ?? winner.shortCode)}
+                  </span>
+                  <span>{verticalText(`${Math.abs(margin)}点差で勝利`)}</span>
+                </>
+              )}
+            </p>
+          )}
         </div>
-        {language === "ja" && (
-          <p className="tl-scoring-headline" data-scoring-headline>
-            {margin === 0 ? (
-              "引き分け"
-            ) : (
-              <>
-                <span>
-                  {verticalText(winner.kit.label ?? winner.shortCode)}
-                </span>
-                <span>{verticalText(`${Math.abs(margin)}点差で勝利`)}</span>
-              </>
-            )}
-          </p>
-        )}
-      </div>
-      <p className="mt-2 text-xs leading-relaxed text-[var(--color-ink-muted)]">
-        {language === "ja" ? (
-          <>
-            ポールの間がペナルティゴール、芝の上がトライ。数字は決めた時刻（分）。位置はイメージ。
-            {hasDrop && "（DGはドロップゴール）"}
-            {hasConversion && "（+2はコンバージョン成功）"}
-            {hasPenaltyTry && "（PTはペナルティトライ、7点）"}
-          </>
-        ) : (
-          <>
-            Penalty goals are between the posts and tries are on the grass.
-            Numbers show the scoring minute. Positions are illustrative.
-            {hasDrop && " (DG: drop goal)"}
-            {hasConversion && " (+2: successful conversion)"}
-            {hasPenaltyTry && " (PT: penalty try, 7 points)"}
-          </>
-        )}
-      </p>
+        <p className="mt-2 text-xs leading-relaxed text-[var(--color-ink-muted)]">
+          {language === "ja" ? (
+            <>
+              ポールの間がペナルティゴール、芝の上がトライ。数字は決めた時刻（分）。位置はイメージ。
+              {hasDrop && "（DGはドロップゴール）"}
+              {hasConversion && "（+2はコンバージョン成功）"}
+              {hasPenaltyTry && "（PTはペナルティトライ、7点）"}
+            </>
+          ) : (
+            <>
+              Penalty goals are between the posts and tries are on the grass.
+              Numbers show the scoring minute. Positions are illustrative.
+              {hasDrop && " (DG: drop goal)"}
+              {hasConversion && " (+2: successful conversion)"}
+              {hasPenaltyTry && " (PT: penalty try, 7 points)"}
+            </>
+          )}
+        </p>
+      </ScoringReplay>
     </div>
   );
 }

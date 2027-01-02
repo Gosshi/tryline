@@ -94,7 +94,7 @@ function TeamMark({
   };
 
   return (
-    <>
+    <g className="tl-pitch-mark">
       {flag ? (
         <>
           <svg
@@ -126,7 +126,7 @@ function TeamMark({
       >
         {name}
       </text>
-    </>
+    </g>
   );
 }
 

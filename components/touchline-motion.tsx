@@ -107,7 +107,7 @@ export function TouchlineMotion({
 }: {
   children: ReactNode;
   className?: string;
-  page: "home" | "season" | "match";
+  page: "calendar" | "home" | "match" | "round" | "season";
 }) {
   const ref = useRef<HTMLElement>(null);
   const seen = useRef(new WeakSet<Element>());
@@ -155,6 +155,7 @@ export function TouchlineMotion({
 
     const observer = new IntersectionObserver(
       (entries) => {
+        let rowsStarted = 0;
         for (const entry of entries) {
           const node = entry.target as HTMLElement;
           if (!entry.isIntersecting || seen.current.has(node)) continue;
@@ -167,13 +168,21 @@ export function TouchlineMotion({
           seen.current.add(node);
           observer.unobserve(node);
           if (reduced.matches) continue;
+          const isMatchRow = node.hasAttribute("data-match-layout");
+          if (isMatchRow) {
+            // 同時に画面へ入った行を上から順に動かす。
+            node.style.setProperty(
+              "--tl-delay",
+              `${Math.min(rowsStarted++, 6) * 110}ms`,
+            );
+          }
           node.classList.add("tl-running");
           node.dispatchEvent(new Event(START));
           // Animationend is primary; the timer restores final content even if
           // an animation is cancelled or the document becomes inactive.
           active.set(
             node,
-            setTimeout(() => finish(node), 600),
+            setTimeout(() => finish(node), isMatchRow ? 1400 : 600),
           );
         }
       },
@@ -242,10 +251,11 @@ export function TouchlineMotion({
                 ),
               )
             : [node];
-          node.style.setProperty(
-            "--tl-delay",
-            `${Math.min(rows.indexOf(node) * 25, 225)}ms`,
-          );
+          if (!node.hasAttribute("data-match-layout"))
+            node.style.setProperty(
+              "--tl-delay",
+              `${Math.min(rows.indexOf(node) * 25, 225)}ms`,
+            );
         });
       root
         .querySelectorAll(

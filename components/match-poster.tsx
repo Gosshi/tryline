@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { KickoffCountdown } from "@/components/kickoff-countdown";
 import { PitchFigure } from "@/components/pitch-figure";
 import { formatCompetitionTitle } from "@/lib/format/competition";
 import { formatKickoffPoster } from "@/lib/format/kickoff";
@@ -35,10 +36,15 @@ export function MatchPoster({
               match.competition.season,
             )}
           </span>
-          <span>{countdownLabel}</span>
+          <KickoffCountdown
+            initialLabel={countdownLabel}
+            kickoffAt={match.kickoffAt}
+            kickoffTimeTbd={match.kickoffTimeTbd}
+            prefix="次の試合まで"
+          />
         </p>
         <p className="flex items-baseline justify-between gap-3 font-bold">
-          <span className="flex flex-wrap items-baseline gap-x-2 sm:gap-x-3">
+          <span className="tl-pitch-when flex flex-wrap items-baseline gap-x-2 sm:gap-x-3">
             <span className="text-lg">{kickoff.date}</span>
             {match.kickoffTimeTbd ? (
               <span className="text-lg">時刻未定</span>

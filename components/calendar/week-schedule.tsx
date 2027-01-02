@@ -166,6 +166,7 @@ function MobileMatchRow({
     <div
       className={`tl-calendar-mobile-match tl-hover ${rowClassName}`}
       data-calendar-highlighted={isHighlighted}
+      data-match-layout="calendar"
       style={
         {
           "--team-home": getTeamColor(match.homeTeam.slug),
@@ -292,6 +293,7 @@ function BoardMatch({
           ? "bg-[var(--color-accent)]/10"
           : "border-y border-y-slate-200"
       }`}
+      data-match-layout="calendar"
       data-testid="calendar-board-match"
       data-calendar-highlighted={isHighlighted}
       style={

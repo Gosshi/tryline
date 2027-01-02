@@ -40,9 +40,13 @@ class FakeObserver {
   disconnect = () => {
     this.targets.clear();
   };
-  enter(target: Element, isIntersecting = true) {
+  enter(targets: Element | Element[], isIntersecting = true) {
     this.callback(
-      [{ target, isIntersecting } as IntersectionObserverEntry],
+      [targets]
+        .flat()
+        .map(
+          (target) => ({ target, isIntersecting }) as IntersectionObserverEntry,
+        ),
       this as unknown as IntersectionObserver,
     );
   }
@@ -296,7 +300,7 @@ describe("Touchline motion", () => {
     );
   });
 
-  it("preserves readable schedule/rank ancestors and caps row staggering at 225ms", () => {
+  it("preserves readable schedule/rank ancestors and staggers the rows that enter the screen together", () => {
     render(fixture());
     const critical = screen.getByLabelText("日程と順位");
     expect(critical).not.toHaveAttribute("data-tl-motion", "reveal");
@@ -307,9 +311,11 @@ describe("Touchline motion", () => {
     const rows = critical.querySelectorAll<HTMLElement>(
       '[data-match-layout="row"]',
     );
+    act(() => observers[0]!.enter([...rows]));
     expect(rows[0]!.style.getPropertyValue("--tl-delay")).toBe("0ms");
-    expect(rows[1]!.style.getPropertyValue("--tl-delay")).toBe("25ms");
-    expect(rows[11]!.style.getPropertyValue("--tl-delay")).toBe("225ms");
+    expect(rows[1]!.style.getPropertyValue("--tl-delay")).toBe("110ms");
+    expect(rows[11]!.style.getPropertyValue("--tl-delay")).toBe("660ms");
+    expect(rows[11]).toHaveClass("tl-running");
   });
 
   it("pauses loops offscreen and in inactive tabs without replaying finite motion", () => {

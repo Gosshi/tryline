@@ -37,18 +37,18 @@ export function buildPitchShapes({
   const crossbar = getCrossbarY(tryLine, postHalfWidth);
   const ballY = Math.round((postTop + crossbar) / 2);
   const post = (direction: -1 | 1, color: string) =>
-    `<path d="M${center + direction * postHalfWidth} ${postTop}V${tryLine}M${center} ${crossbar}H${center + direction * postHalfWidth}" fill="none" stroke="${color}" stroke-width="${strokeWidth}"/>`;
+    `<path class="tl-pitch-post" d="M${center + direction * postHalfWidth} ${postTop}V${tryLine}M${center} ${crossbar}H${center + direction * postHalfWidth}" fill="none" stroke="${color}" stroke-width="${strokeWidth}"/>`;
   const grassTop = tryLine - strokeWidth * 1.6;
 
   return [
-    `<rect width="${center + 1}" height="${tryLine}" fill="${home.ground}"/>`,
-    `<rect x="${center}" width="${center}" height="${tryLine}" fill="${away.ground}"/>`,
+    `<rect class="tl-pitch-home" width="${center + 1}" height="${tryLine}" fill="${home.ground}"/>`,
+    `<rect class="tl-pitch-away" x="${center}" width="${center}" height="${tryLine}" fill="${away.ground}"/>`,
     `<rect y="${grassTop}" width="${width}" height="${height - grassTop}" fill="#2c6344"/>`,
     post(-1, home.accent),
     post(1, away.accent),
     `<path d="M0 ${tryLine}H${width}" stroke="${PAPER}" stroke-width="${strokeWidth * 0.8}"/>`,
     ballRadius
-      ? `<g transform="translate(${center} ${ballY}) rotate(-18)" stroke="${INK}" stroke-width="3"><ellipse rx="${ballRadius}" ry="${ballRadius * 0.7}" fill="${PAPER}"/><path d="M${-ballRadius * 0.6} 0H${ballRadius * 0.6}"/></g>`
+      ? `<g transform="translate(${center} ${ballY})"><g class="tl-kick-x" style="--kick-x:${Math.round(width * -0.17)}px"><g class="tl-kick-y" style="--kick-y:${Math.round(height * 0.62)}px"><g class="tl-kick-spin"><g transform="rotate(-18)" stroke="${INK}" stroke-width="3"><ellipse rx="${ballRadius}" ry="${ballRadius * 0.7}" fill="${PAPER}"/><path d="M${-ballRadius * 0.6} 0H${ballRadius * 0.6}"/></g></g></g></g></g>`
       : "",
   ].join("");
 }
